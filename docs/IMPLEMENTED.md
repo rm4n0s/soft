@@ -60,3 +60,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: none
 - **Manual checks**: none
 - **Glutter issues**: none
+
+## Step 1.1: The Go command
+- **Date**: 2026-11-27
+- **Branch**: feat/step-1.1-gotool
+- **Summary**: `internal/core/gotool`: `Find` (the `--go` flag, `SOFT_GO`, then `PATH` of the given environment), `Tool` with `Env`, `Install`, `Resolve` and `Download`. The Go command runs in the work folder, in its own process group that a cancel kills whole; each line it prints is made safe, cut at 4096 bytes and passed on, and its last 16 KiB are the `output` of a failure. `gotool/gotooltest`: `Require`, and `Proxy` (`NewProxy`, `Add`, `Env`, `MainModule`), a module proxy on disk with a module cache of the test's own and the machine's build cache.
+- **Decisions**: each of the four functions refuses a value that Soft never gives (empty, starting with `-`, with a space or a control character) with its own Tag before anything runs, as a second guard behind SPEC §6. Newer Go commands answer `go env GOBIN` with the folder they would use when it is not set, so `BinDir` gives the same folder either way. Each function's output callback is a parameter (`Output`, may be nil), because `Check` runs several at once for different programs.
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests, error tags: none untested).
+- **Tests**: with a fake `go` script: the arguments, folder and environment it gets; each answer, each failure, a start failure and a cancelled context by route; hostile and long lines; the tail; a cancel that kills the command and the program it started (route across `errors.Async`). With the real Go command and a proxy on disk: `Env`, an install, `Resolve` of `latest`, `v1`, `v1.0` and a version before and after a new version is added, `Download`, a module that does not exist, a package that is not `main`, a cancelled context. The proxy's files and zip.
+- **Proof**: none
+- **Manual checks**: none
+- **Glutter issues**: none

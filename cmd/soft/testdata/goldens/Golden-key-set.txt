@@ -1,0 +1,5 @@
+$ soft key set
+--- exit status 0
+--- standard output
+The key is stored in the keyring.
+--- standard error

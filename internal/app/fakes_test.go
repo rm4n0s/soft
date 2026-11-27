@@ -17,6 +17,7 @@ import (
 	"github.com/rm4n0s/soft/internal/core/binfo"
 	"github.com/rm4n0s/soft/internal/core/desktop/desktoptest"
 	"github.com/rm4n0s/soft/internal/core/gotool"
+	"github.com/rm4n0s/soft/internal/core/keyring"
 	"github.com/rm4n0s/soft/internal/core/pkgarg"
 	"github.com/rm4n0s/soft/internal/core/storage/storagetest"
 )
@@ -256,13 +257,14 @@ type fixture struct {
 	iso  storagetest.Isolated
 	go_  *fakeGo
 	desk *desktoptest.Fake
+	keys *fakeKeyring
 	now  time.Time
 	mu   sync.Mutex
 }
 
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
-	return &fixture{iso: storagetest.Isolate(t), go_: newFakeGo(t), desk: desktoptest.New(),
+	return &fixture{iso: storagetest.Isolate(t), go_: newFakeGo(t), desk: desktoptest.New(), keys: &fakeKeyring{},
 		now: time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC)}
 }
 
@@ -283,7 +285,7 @@ func (f *fixture) advance(d time.Duration) {
 // open opens an application over the fixture; change may change the options first.
 func (f *fixture) open(t *testing.T, change func(*Options)) *App {
 	t.Helper()
-	opts := Options{Program: "soft", Env: f.iso.Env, Now: f.clock, Go: f.go_, Desktop: f.desk, ReadInfo: fakeReadInfo}
+	opts := Options{Program: "soft", Env: f.iso.Env, Now: f.clock, Go: f.go_, Desktop: f.desk, Keyring: f.keys, ReadInfo: fakeReadInfo}
 	if change != nil {
 		change(&opts)
 	}
@@ -334,4 +336,50 @@ func (f *fixture) appModule(t *testing.T, version string) {
 		"packaging/app-256.png": pngData(t, 256),
 		"packaging/logo.svg":    "<svg/>",
 	})
+}
+
+// fakeKeyring is a keyring in memory; err, when set, is what every call returns.
+type fakeKeyring struct {
+	mu  sync.Mutex
+	key string
+	err error
+}
+
+func (k *fakeKeyring) Status(context.Context) (bool, error) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return k.key != "", k.err
+}
+
+func (k *fakeKeyring) Get(context.Context) (string, error) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if k.err != nil {
+		return "", k.err
+	}
+	if k.key == "" {
+		return "", &errors.Error{Tag: keyring.TagKeyMissing}
+	}
+	return k.key, nil
+}
+
+func (k *fakeKeyring) Set(_ context.Context, key string) error {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if k.err != nil {
+		return k.err
+	}
+	k.key = key
+	return nil
+}
+
+func (k *fakeKeyring) Remove(context.Context) (bool, error) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if k.err != nil {
+		return false, k.err
+	}
+	had := k.key != ""
+	k.key = ""
+	return had, nil
 }

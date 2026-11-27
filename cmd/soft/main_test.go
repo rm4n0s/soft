@@ -25,7 +25,10 @@ var when = time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC)
 
 // fakeApp is an application with fixed content that records what it was asked.
 type fakeApp struct {
-	opts      app.Options
+	opts app.Options
+	// typed is what soft key set reads; keyStored says whether a key is stored.
+	typed     string
+	keyStored bool
 	calls     []string
 	failWith  error
 	settings  map[string]any
@@ -118,6 +121,22 @@ func (f *fakeApp) Set(_ context.Context, key string, value any) error {
 	return f.failWith
 }
 
+func (f *fakeApp) KeyStatus(context.Context) (bool, error) {
+	f.record("keystatus")
+	return f.keyStored, f.failWith
+}
+
+func (f *fakeApp) SetKey(_ context.Context, key string) error {
+	// The key itself is not recorded, as Soft never prints it; its length is.
+	f.record("setkey", len(key))
+	return f.failWith
+}
+
+func (f *fakeApp) RemoveKey(context.Context) (bool, error) {
+	f.record("removekey")
+	return f.keyStored, f.failWith
+}
+
 func (f *fakeApp) Close() error {
 	f.record("close")
 	return f.closeErr
@@ -127,7 +146,8 @@ func (f *fakeApp) Close() error {
 func runOver(t *testing.T, f *fakeApp, args ...string) (string, string, int) {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
-	status := realMain(args, []string{"HOME=/home/someone", "PATH=/usr/bin"}, &stdout, &stderr,
+	readKey := func(io.Writer) (string, error) { return f.typed, nil }
+	status := realMain(args, []string{"HOME=/home/someone", "PATH=/usr/bin"}, readKey, &stdout, &stderr,
 		func(_ context.Context, opts app.Options) (application, error) {
 			f.opts = opts
 			return f, nil
@@ -183,6 +203,13 @@ func TestCommandsGolden(t *testing.T) {
 		{"too-many-arguments", &fakeApp{}, []string{"info", "a", "b"}},
 		{"bad-flag", &fakeApp{}, []string{"list", "--nope"}},
 		{"help", &fakeApp{}, []string{"--help"}},
+		{"key", &fakeApp{keyStored: true}, []string{"key"}},
+		{"key-none", &fakeApp{}, []string{"key"}},
+		{"key-set", &fakeApp{typed: "sk-ant-api03-not-printed"}, []string{"key", "set"}},
+		{"key-set-refused", &fakeApp{typed: "two words", failWith: &errors.Error{Tag: "KeyInvalid"}}, []string{"key", "set"}},
+		{"key-remove", &fakeApp{keyStored: true}, []string{"key", "remove"}},
+		{"key-remove-none", &fakeApp{}, []string{"key", "remove"}},
+		{"key-unknown", &fakeApp{}, []string{"key", "show"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -237,25 +264,25 @@ func TestRunErrors(t *testing.T) {
 		return func(context.Context, app.Options) (application, error) { return f, nil }
 	}
 	t.Run("a result that cannot be printed", func(t *testing.T) {
-		err := run(ctx, []string{"list"}, env, closedWriter{}, io.Discard, fake(&fakeApp{}))
+		err := run(ctx, []string{"list"}, env, nil, closedWriter{}, io.Discard, fake(&fakeApp{}))
 		errtest.Route(t, err, "cli.printf.SoftPrintFailed")
 	})
 	t.Run("a warning that cannot be printed", func(t *testing.T) {
-		err := run(ctx, []string{"install", "x"}, env, io.Discard, closedWriter{}, fake(&fakeApp{}))
+		err := run(ctx, []string{"install", "x"}, env, nil, io.Discard, closedWriter{}, fake(&fakeApp{}))
 		errtest.Route(t, err, "cli.warnf.SoftWarnFailed")
 	})
 	t.Run("the version cannot be printed", func(t *testing.T) {
-		err := run(ctx, []string{"version"}, env, closedWriter{}, io.Discard, fake(&fakeApp{}))
+		err := run(ctx, []string{"version"}, env, nil, closedWriter{}, io.Discard, fake(&fakeApp{}))
 		errtest.Route(t, err, "cli.printf.SoftPrintFailed")
 	})
 	t.Run("the application cannot be opened", func(t *testing.T) {
-		err := run(ctx, []string{"list"}, env, io.Discard, io.Discard, func(context.Context, app.Options) (application, error) {
+		err := run(ctx, []string{"list"}, env, nil, io.Discard, io.Discard, func(context.Context, app.Options) (application, error) {
 			return nil, errors.New("Opening", "no")
 		})
 		errtest.Route(t, err, "run->", "Opening")
 	})
 	t.Run("the application cannot be closed", func(t *testing.T) {
-		err := run(ctx, []string{"list"}, env, io.Discard, io.Discard, fake(&fakeApp{closeErr: errors.New("Closing", "no")}))
+		err := run(ctx, []string{"list"}, env, nil, io.Discard, io.Discard, fake(&fakeApp{closeErr: errors.New("Closing", "no")}))
 		if appErr, ok := errors.FromError(err); !ok || appErr.Tag != "Closing" {
 			t.Errorf("error = %v", err)
 		}
@@ -270,15 +297,15 @@ func TestRunErrors(t *testing.T) {
 			"--log-level=loud list": "Flags.Finish->ParseLevel.LogLevelInvalid",
 			"--log-level=loud":      "Flags.Finish->ParseLevel.LogLevelInvalid",
 		} {
-			err := run(ctx, strings.Fields(args), env, io.Discard, io.Discard, fake(&fakeApp{}))
+			err := run(ctx, strings.Fields(args), env, nil, io.Discard, io.Discard, fake(&fakeApp{}))
 			errtest.Route(t, err, route)
 		}
 	})
 	t.Run("nothing can be told", func(t *testing.T) {
-		if got := realMain([]string{"frobnicate"}, nil, io.Discard, closedWriter{}, fake(&fakeApp{})); got != 1 {
+		if got := realMain([]string{"frobnicate"}, nil, nil, io.Discard, closedWriter{}, fake(&fakeApp{})); got != 1 {
 			t.Errorf("status = %d", got)
 		}
-		if got := realMain([]string{"--help"}, nil, closedWriter{}, io.Discard, fake(&fakeApp{})); got != 1 {
+		if got := realMain([]string{"--help"}, nil, nil, closedWriter{}, io.Discard, fake(&fakeApp{})); got != 1 {
 			t.Errorf("status = %d", got)
 		}
 	})

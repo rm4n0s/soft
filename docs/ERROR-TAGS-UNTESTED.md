@@ -18,3 +18,6 @@ Every error Tag has a test that asserts its route (CLAUDE.md "Definition of done
 - `InstanceChmodFailed`: `chmod` of a socket that the program has just made in its own folder does not fail
 - `InstanceCloseFailed`: closing a Unix listener that is open does not fail, and `Close` closes it once
 - `InstanceDeadlineFailed`: setting the deadline of a Unix connection that was just made does not fail
+- `KeyringPromptWatchFailed`: adding a match rule on a bus that has just answered the session's call fails only when the bus goes away between the two calls
+- `SoftKeyAskFailed`: writing the question for the key to standard error happens only on a terminal, which a test does not have
+- `SoftKeyEchoFailed`: turning the echo of a terminal off fails only on a terminal that refuses it after it gave its settings, which a test does not have

@@ -32,6 +32,8 @@ const (
 	tagPrintFailed = "SoftPrintFailed"
 	// tagWarnFailed is the error of a warning or a line of output that could not be printed.
 	tagWarnFailed = "SoftWarnFailed"
+	// tagKeyActionUnknown is the error of soft key with something else than set or remove.
+	tagKeyActionUnknown = "SoftKeyActionUnknown"
 )
 
 // application is what the commands use of the application; tests give a fake.
@@ -43,6 +45,9 @@ type application interface {
 	Programs(ctx context.Context) ([]app.Program, error)
 	Settings(ctx context.Context) (settings.Snapshot, error)
 	Set(ctx context.Context, key string, value any) error
+	KeyStatus(ctx context.Context) (bool, error)
+	SetKey(ctx context.Context, key string) error
+	RemoveKey(ctx context.Context) (bool, error)
 	Close() error
 }
 
@@ -55,15 +60,15 @@ func openApp(ctx context.Context, opts app.Options) (application, error) {
 }
 
 func main() {
-	os.Exit(realMain(os.Args[1:], os.Environ(), os.Stdout, os.Stderr, openApp))
+	os.Exit(realMain(os.Args[1:], os.Environ(), stdinKey(os.Stdin), os.Stdout, os.Stderr, openApp))
 }
 
 // realMain is main without os.Exit. It returns the exit status: 0 for success, 2 for a command
 // line that cannot be used (the usage is printed), 1 for anything else.
-func realMain(args, environ []string, stdout, stderr io.Writer, open opener) int {
+func realMain(args, environ []string, readKey keyInput, stdout, stderr io.Writer, open opener) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	err := run(ctx, args, storage.EnvFromList(environ), stdout, stderr, open)
+	err := run(ctx, args, storage.EnvFromList(environ), readKey, stdout, stderr, open)
 	if err == nil {
 		return 0
 	}
@@ -96,7 +101,7 @@ func isUsageError(err error) bool {
 		return true
 	}
 	appErr, ok := errors.FromError(err)
-	return ok && (appErr.Tag == tagCommandMissing || appErr.Tag == tagCommandUnknown || appErr.Tag == tagArgumentCount)
+	return ok && (appErr.Tag == tagCommandMissing || appErr.Tag == tagCommandUnknown || appErr.Tag == tagArgumentCount || appErr.Tag == tagKeyActionUnknown)
 }
 
 // usage is the text of soft's help.
@@ -110,6 +115,8 @@ Commands:
   info <name>                                       everything Soft knows of one program
   remove <name>...                                  take programs and their menu entries away
   settings [<key> [<value>]]                        show or change the settings
+  key [set | remove]                                whether a Claude API key is in the keyring;
+                                                    set reads one from standard input and stores it
   version                                           print the version
 
 Flags, before or after the command:
@@ -122,7 +129,9 @@ Flags, before or after the command:
 // cli is one run of the command line.
 type cli struct {
 	stdout, stderr io.Writer
-	quiet          bool
+	// readKey reads the key that soft key set stores.
+	readKey keyInput
+	quiet   bool
 	// err is the first failure to print, kept so that printing stops after it.
 	err error
 }
@@ -179,9 +188,9 @@ func parseArgs(fs *flag.FlagSet, args []string) ([]string, error) {
 
 // run is the program with its arguments, environment and streams given, so that tests can call
 // it.
-func run(ctx context.Context, args []string, env storage.Env, stdout, stderr io.Writer, open opener) error {
+func run(ctx context.Context, args []string, env storage.Env, readKey keyInput, stdout, stderr io.Writer, open opener) error {
 	var flags app.Flags
-	c := &cli{stdout: stdout, stderr: stderr}
+	c := &cli{stdout: stdout, stderr: stderr, readKey: readKey}
 	global := app.NewFlagSet(program)
 	flags.Register(global)
 	global.BoolVar(&c.quiet, "quiet", false, "")
@@ -222,6 +231,8 @@ func run(ctx context.Context, args []string, env storage.Env, stdout, stderr io.
 		min, max = 1, -1
 	case "settings":
 		max = 2
+	case "key":
+		max = 1
 	case "version", "help":
 	default:
 		return errors.New(tagCommandUnknown, "there is no command "+command, "command", command)
@@ -243,6 +254,9 @@ func run(ctx context.Context, args []string, env storage.Env, stdout, stderr io.
 	}
 	if len(rest) < min || (max >= 0 && len(rest) > max) {
 		return errors.New(tagArgumentCount, "soft "+command+" was given too few or too many arguments", "command", command, "count", len(rest))
+	}
+	if command == "key" && len(rest) == 1 && rest[0] != "set" && rest[0] != "remove" {
+		return errors.New(tagKeyActionUnknown, "soft key takes set or remove", "action", rest[0])
 	}
 	a, err := open(ctx, flags.Options(program, env))
 	if err != nil {
@@ -277,6 +291,8 @@ func (c *cli) command(ctx context.Context, a application, command string, cf com
 		return c.remove(ctx, a, args)
 	case "settings":
 		return c.settings(ctx, a, args)
+	case "key":
+		return c.key(ctx, a, args)
 	}
 	return nil
 }

@@ -1,0 +1,20 @@
+$ soft key
+--- exit status 0
+--- standard output
+No Claude API key is stored in the keyring. Store one with: soft key set
+--- standard error
+$ soft key set
+--- exit status 0
+--- standard output
+The key is stored in the keyring.
+--- standard error
+$ soft key
+--- exit status 0
+--- standard output
+A Claude API key is stored in the keyring.
+--- standard error
+$ soft key remove
+--- exit status 0
+--- standard output
+The key was removed from the keyring.
+--- standard error

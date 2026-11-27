@@ -168,6 +168,27 @@ var messages = map[string]string{
 	"AutostartRemoveFailed":     "The autostart entry {path} cannot be removed: {cause}.",
 	"AutostartStatFailed":       "The autostart entry {path} cannot be looked at: {cause}.",
 
+	// The keyring and the API key.
+	"KeyringNoBus":               "There is no session bus, so Soft cannot reach the keyring. Run Soft in your desktop session.",
+	"KeyringConnectFailed":       "Soft cannot connect to the session bus to reach the keyring: {cause}.",
+	"KeyringUnavailable":         "No keyring answers on the session bus. Start GNOME Keyring or KWallet (or KeePassXC with its Secret Service on), then try again.",
+	"KeyringOpenSessionFailed":   "The keyring refused to talk to Soft: {cause}.",
+	"KeyringSearchFailed":        "The keyring cannot be searched: {cause}.",
+	"KeyringUnlockFailed":        "The keyring cannot be unlocked: {cause}.",
+	"KeyringPromptWatchFailed":   "Soft cannot wait for the keyring's prompt: {cause}.",
+	"KeyringPromptFailed":        "The keyring cannot show its prompt: {cause}.",
+	"KeyringPromptCancelled":     "Soft stopped waiting for the keyring's prompt.",
+	"KeyringPromptAnswerInvalid": "The keyring's prompt answered something Soft cannot read.",
+	"KeyringDismissed":           "The keyring stayed locked: its prompt was dismissed.",
+	"KeyringGetSecretFailed":     "The key cannot be read from the keyring: {cause}.",
+	"KeyringSecretUnreadable":    "The key in the keyring is not one Soft can use. Store it again: soft key set.",
+	"KeyringReadAliasFailed":     "The keyring's default collection cannot be found: {cause}.",
+	"KeyringNoCollection":        "The keyring has no default collection to keep the key in. Make one in your keyring's settings (for example the login keyring).",
+	"KeyringCreateItemFailed":    "The key cannot be stored in the keyring: {cause}.",
+	"KeyringDeleteFailed":        "The key cannot be removed from the keyring: {cause}.",
+	"KeyMissing":                 "No Claude API key is stored. Store one with: soft key set (or in the settings of tsoft or gsoft).",
+	"KeyInvalid":                 "That is not a key Soft can store: a key is 1 to 1000 characters, without spaces.",
+
 	// Settings.
 	"SettingUnknown":     "There is no setting {key}.",
 	"SettingInvalid":     "That value does not fit the setting {key}.",

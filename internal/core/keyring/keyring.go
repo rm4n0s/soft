@@ -1,0 +1,304 @@
+// Package keyring keeps Soft's Claude API key in the desktop's keyring: the Secret Service on the
+// session bus (GNOME Keyring, KWallet, KeePassXC), over D-Bus (docs/SPEC.md §7.6, D21). The key
+// is read when it is needed and kept nowhere else; no error of this package holds it.
+package keyring
+
+import (
+	"context"
+	"unicode"
+
+	"github.com/godbus/dbus/v5"
+	"github.com/rm4n0s/errors"
+	"github.com/rm4n0s/soft/internal/core/storage"
+)
+
+// The Tags of this package's errors.
+const (
+	TagNoBus               = "KeyringNoBus"
+	TagConnectFailed       = "KeyringConnectFailed"
+	TagUnavailable         = "KeyringUnavailable"
+	TagOpenSessionFailed   = "KeyringOpenSessionFailed"
+	TagSearchFailed        = "KeyringSearchFailed"
+	TagUnlockFailed        = "KeyringUnlockFailed"
+	TagPromptWatchFailed   = "KeyringPromptWatchFailed"
+	TagPromptFailed        = "KeyringPromptFailed"
+	TagPromptCancelled     = "KeyringPromptCancelled"
+	TagPromptAnswerInvalid = "KeyringPromptAnswerInvalid"
+	TagDismissed           = "KeyringDismissed"
+	TagGetSecretFailed     = "KeyringGetSecretFailed"
+	TagSecretUnreadable    = "KeyringSecretUnreadable"
+	TagReadAliasFailed     = "KeyringReadAliasFailed"
+	TagNoCollection        = "KeyringNoCollection"
+	TagCreateItemFailed    = "KeyringCreateItemFailed"
+	TagDeleteFailed        = "KeyringDeleteFailed"
+	TagKeyMissing          = "KeyMissing"
+	TagKeyInvalid          = "KeyInvalid"
+)
+
+// MaxKeyRunes is the longest key Soft stores.
+const MaxKeyRunes = 1000
+
+// The names of the Secret Service API.
+const (
+	serviceName                       = "org.freedesktop.secrets"
+	servicePath       dbus.ObjectPath = "/org/freedesktop/secrets"
+	ifaceService                      = "org.freedesktop.Secret.Service"
+	ifaceCollection                   = "org.freedesktop.Secret.Collection"
+	ifaceItem                         = "org.freedesktop.Secret.Item"
+	ifacePrompt                       = "org.freedesktop.Secret.Prompt"
+	ifaceSession                      = "org.freedesktop.Secret.Session"
+	propLabel                         = "org.freedesktop.Secret.Item.Label"
+	propAttributes                    = "org.freedesktop.Secret.Item.Attributes"
+	noObject          dbus.ObjectPath = "/"
+	errServiceUnknown                 = "org.freedesktop.DBus.Error.ServiceUnknown"
+)
+
+// label is the name of the key in the keyring's own windows.
+const label = "Soft: Claude API key"
+
+// attributes are what Soft's key is found by.
+func attributes() map[string]string {
+	return map[string]string{"application": "soft", "service": "claude-api"}
+}
+
+// secret is a secret as the Secret Service sends it: (oayays).
+type secret struct {
+	Session     dbus.ObjectPath
+	Parameters  []byte
+	Value       []byte
+	ContentType string
+}
+
+// Keyring is the Secret Service of one session bus.
+type Keyring struct {
+	address string
+}
+
+// New returns the keyring of the session bus that the environment names
+// (DBUS_SESSION_BUS_ADDRESS); the process's own environment is not read.
+func New(env storage.Env) Keyring {
+	return Keyring{address: env["DBUS_SESSION_BUS_ADDRESS"]}
+}
+
+// ValidKey says whether a key is one Soft stores: 1 to MaxKeyRunes characters, none of them a
+// space or a control character.
+func ValidKey(key string) bool {
+	n := 0
+	for _, r := range key {
+		if unicode.IsSpace(r) || unicode.IsControl(r) || r == unicode.ReplacementChar {
+			return false
+		}
+		n++
+	}
+	return n >= 1 && n <= MaxKeyRunes
+}
+
+// Status says whether a key is stored, without reading it.
+func (k Keyring) Status(ctx context.Context) (bool, error) {
+	s, err := k.open(ctx)
+	if err != nil {
+		return false, err
+	}
+	defer s.close()
+	unlocked, locked, err := s.search(ctx)
+	if err != nil {
+		return false, err
+	}
+	return len(unlocked)+len(locked) > 0, nil
+}
+
+// Get returns the stored key, unlocking the keyring through its prompt when it is locked.
+func (k Keyring) Get(ctx context.Context) (string, error) {
+	s, err := k.open(ctx)
+	if err != nil {
+		return "", err
+	}
+	defer s.close()
+	unlocked, locked, err := s.search(ctx)
+	if err != nil {
+		return "", err
+	}
+	var item dbus.ObjectPath
+	switch {
+	case len(unlocked) > 0:
+		item = unlocked[0]
+	case len(locked) > 0:
+		item = locked[0]
+		if err := s.unlock(ctx, []dbus.ObjectPath{item}); err != nil {
+			return "", err
+		}
+	default:
+		return "", errors.New(TagKeyMissing, "no Claude API key is stored in the keyring")
+	}
+	var sec secret
+	if err := s.conn.Object(serviceName, item).CallWithContext(ctx, ifaceItem+".GetSecret", 0, s.path).Store(&sec); err != nil {
+		return "", errors.NewErr(TagGetSecretFailed, err).SetMetadata("item", string(item))
+	}
+	key := string(sec.Value)
+	if !ValidKey(key) {
+		return "", errors.New(TagSecretUnreadable, "the key in the keyring is not one Soft can use; store it again", "item", string(item))
+	}
+	return key, nil
+}
+
+// Set stores the key in the keyring's default collection, replacing the one stored before.
+func (k Keyring) Set(ctx context.Context, key string) error {
+	if !ValidKey(key) {
+		return errors.New(TagKeyInvalid, "a key is 1 to 1000 characters without spaces or control characters")
+	}
+	s, err := k.open(ctx)
+	if err != nil {
+		return err
+	}
+	defer s.close()
+	var collection dbus.ObjectPath
+	if err := s.service().CallWithContext(ctx, ifaceService+".ReadAlias", 0, "default").Store(&collection); err != nil {
+		return errors.NewErr(TagReadAliasFailed, err)
+	}
+	if collection == noObject {
+		return errors.New(TagNoCollection, "the keyring has no default collection")
+	}
+	if err := s.unlock(ctx, []dbus.ObjectPath{collection}); err != nil {
+		return err
+	}
+	props := map[string]dbus.Variant{
+		propLabel:      dbus.MakeVariant(label),
+		propAttributes: dbus.MakeVariant(attributes()),
+	}
+	sec := secret{Session: s.path, Parameters: []byte{}, Value: []byte(key), ContentType: "text/plain"}
+	var item, prompt dbus.ObjectPath
+	if err := s.conn.Object(serviceName, collection).CallWithContext(ctx, ifaceCollection+".CreateItem", 0, props, sec, true).Store(&item, &prompt); err != nil {
+		return errors.NewErr(TagCreateItemFailed, err).SetMetadata("collection", string(collection))
+	}
+	if prompt != noObject {
+		return s.prompt(ctx, prompt)
+	}
+	return nil
+}
+
+// Remove removes the stored key, and says whether there was one.
+func (k Keyring) Remove(ctx context.Context) (bool, error) {
+	s, err := k.open(ctx)
+	if err != nil {
+		return false, err
+	}
+	defer s.close()
+	unlocked, locked, err := s.search(ctx)
+	if err != nil {
+		return false, err
+	}
+	if len(locked) > 0 {
+		if err := s.unlock(ctx, locked); err != nil {
+			return false, err
+		}
+	}
+	for _, item := range append(unlocked, locked...) {
+		var prompt dbus.ObjectPath
+		if err := s.conn.Object(serviceName, item).CallWithContext(ctx, ifaceItem+".Delete", 0).Store(&prompt); err != nil {
+			return false, errors.NewErr(TagDeleteFailed, err).SetMetadata("item", string(item))
+		}
+		if prompt != noObject {
+			if err := s.prompt(ctx, prompt); err != nil {
+				return false, err
+			}
+		}
+	}
+	return len(unlocked)+len(locked) > 0, nil
+}
+
+// session is a connection to the bus with a session of the Secret Service.
+type session struct {
+	conn *dbus.Conn
+	path dbus.ObjectPath
+}
+
+// open connects to the bus and opens a session with the plain algorithm: the bus is the user's
+// own, so the secret needs no encryption on its way.
+func (k Keyring) open(ctx context.Context) (*session, error) {
+	if k.address == "" {
+		return nil, errors.New(TagNoBus, "there is no session bus: DBUS_SESSION_BUS_ADDRESS is not set")
+	}
+	conn, err := dbus.Connect(k.address, dbus.WithContext(ctx))
+	if err != nil {
+		return nil, errors.NewErr(TagConnectFailed, err)
+	}
+	s := &session{conn: conn}
+	var output dbus.Variant
+	err = s.service().CallWithContext(ctx, ifaceService+".OpenSession", 0, "plain", dbus.MakeVariant("")).Store(&output, &s.path)
+	if err != nil {
+		_ = conn.Close() // the session's error is the one that matters
+		var dbusErr dbus.Error
+		if errors.As(err, &dbusErr) && dbusErr.Name == errServiceUnknown {
+			return nil, errors.NewErr(TagUnavailable, err)
+		}
+		return nil, errors.NewErr(TagOpenSessionFailed, err)
+	}
+	return s, nil
+}
+
+// close closes the session and the connection. Their errors are lost: the work is done, and the
+// service closes a session whose connection went.
+func (s *session) close() {
+	_ = s.conn.Object(serviceName, s.path).Call(ifaceSession+".Close", 0).Err
+	_ = s.conn.Close()
+}
+
+// service is the Secret Service's own object.
+func (s *session) service() dbus.BusObject {
+	return s.conn.Object(serviceName, servicePath)
+}
+
+// search finds the items of Soft's key, unlocked and locked.
+func (s *session) search(ctx context.Context) (unlocked, locked []dbus.ObjectPath, err error) {
+	if err := s.service().CallWithContext(ctx, ifaceService+".SearchItems", 0, attributes()).Store(&unlocked, &locked); err != nil {
+		return nil, nil, errors.NewErr(TagSearchFailed, err)
+	}
+	return unlocked, locked, nil
+}
+
+// unlock unlocks objects, through the service's prompt when it asks for one.
+func (s *session) unlock(ctx context.Context, objects []dbus.ObjectPath) error {
+	var unlocked []dbus.ObjectPath
+	var prompt dbus.ObjectPath
+	if err := s.service().CallWithContext(ctx, ifaceService+".Unlock", 0, objects).Store(&unlocked, &prompt); err != nil {
+		return errors.NewErr(TagUnlockFailed, err)
+	}
+	if prompt == noObject {
+		return nil
+	}
+	return s.prompt(ctx, prompt)
+}
+
+// prompt shows a prompt of the service (the desktop draws it) and waits until it is completed.
+func (s *session) prompt(ctx context.Context, path dbus.ObjectPath) error {
+	signals := make(chan *dbus.Signal, 8)
+	s.conn.Signal(signals)
+	defer s.conn.RemoveSignal(signals)
+	if err := s.conn.AddMatchSignalContext(ctx, dbus.WithMatchObjectPath(path), dbus.WithMatchInterface(ifacePrompt), dbus.WithMatchMember("Completed")); err != nil {
+		return errors.NewErr(TagPromptWatchFailed, err).SetMetadata("prompt", string(path))
+	}
+	if err := s.conn.Object(serviceName, path).CallWithContext(ctx, ifacePrompt+".Prompt", 0, "").Err; err != nil {
+		return errors.NewErr(TagPromptFailed, err).SetMetadata("prompt", string(path))
+	}
+	for {
+		select {
+		case <-ctx.Done():
+			return errors.NewErr(TagPromptCancelled, ctx.Err()).SetMetadata("prompt", string(path))
+		case sig := <-signals:
+			if sig.Path != path || sig.Name != ifacePrompt+".Completed" {
+				continue
+			}
+			dismissed, ok := false, len(sig.Body) == 2
+			if ok {
+				dismissed, ok = sig.Body[0].(bool)
+			}
+			if !ok {
+				return errors.New(TagPromptAnswerInvalid, "the keyring's prompt answered something Soft cannot read", "prompt", string(path))
+			}
+			if dismissed {
+				return errors.New(TagDismissed, "the keyring's prompt was dismissed", "prompt", string(path))
+			}
+			return nil
+		}
+	}
+}

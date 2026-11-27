@@ -19,3 +19,18 @@ The automatic tests use a fake desktop and a watcher of their own; these need th
    log out and in. Expected: gsoft starts, in the tray when the tray is on, else with its window.
    Turn the setting off again afterwards, and remove gsoft with `soft remove gsoft` if you do not
    keep it.
+
+## Step 6.1: the key in the real keyring
+
+On your desktop (GNOME Keyring or KWallet running), with a test key (any text without spaces will do; it is not sent anywhere in this step):
+
+```sh
+go build -o /tmp/soft ./cmd/soft
+/tmp/soft key                      # "No Claude API key is stored in the keyring."
+/tmp/soft key set                  # type the key: nothing is shown while you type
+/tmp/soft key                      # "A Claude API key is stored in the keyring."
+/tmp/soft key remove               # "The key was removed from the keyring."
+```
+
+While the key is stored, it shows in your keyring's window (Seahorse, KWalletManager) as "Soft: Claude API key". Say whether each line did what it says, and whether the keyring asked to be unlocked when it was locked.
+

@@ -1,0 +1,5 @@
+$ soft key remove
+--- exit status 0
+--- standard output
+The key was removed from the keyring.
+--- standard error

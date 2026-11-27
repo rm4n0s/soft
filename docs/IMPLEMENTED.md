@@ -325,3 +325,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: none (the step has no proof item)
 - **Manual checks**: none
 - **Glutter issues**: none
+
+## Step 6.1: The keyring
+- **Date**: 2026-11-28
+- **Branch**: feat/step-6.1-keyring
+- **Summary**: `internal/core/keyring`: the Claude API key in the Secret Service of the session bus that the environment names (godbus v5.2.4): `Status` (without reading the secret), `Get`, `Set` (the default collection, label "Soft: Claude API key", attributes `application=soft`, `service=claude-api`, replacing the key before) and `Remove`, with the `plain` session and the service's prompts for a locked keyring; `ValidKey`. `app.KeyStatus`, `SetKey`, `RemoveKey` (`Options.Keyring`, the real keyring of the environment's bus by default; the log says that a key was stored, never the key). `soft key [set | remove]`: `set` reads the key from standard input, without echo on a terminal. Archtest rule 11 (godbus only under `internal/core/keyring`); CLAUDE.md lists the dependency.
+- **Decisions**: the fake Secret Service and its private bus live in the keyring package's own test files, because starting `dbus-daemon` needs `os/exec`, which rule 6 allows only in tests; `internal/app` is tested over a fake keyring. godbus's `Export` is not safe for concurrent use (the race detector found it in the fake), so the fake makes its exports one at a time.
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests as a release build, error tags: `KeyringPromptWatchFailed`, `SoftKeyAskFailed` and `SoftKeyEchoFailed` added to the exceptions with their reasons).
+- **Tests**: against a fake Secret Service on a private bus: store, read, replace and remove, every session closed; status of an unlocked and a locked keyring without reading the secret or prompting; a locked keyring unlocked by its prompt for get, set and remove; a dismissed prompt, a prompt whose answer cannot be read, a prompt that fails, a prompt that never ends until the context does; each call of the service failing; no bus, a bus that is not there, a bus without a Secret Service, no default collection, a stored key Soft cannot use, keys refused before the keyring is asked; the key in no error. `app`: the key methods over a fake, the log without the key, the default keyring of an environment without a bus. `soft key`: goldens of every form, reading from a pipe and a closed file, the key never printed.
+- **Proof**: [6.1-key.txt](implemented-proof-images/6.1-key.txt) (the goldens of `soft key`, `soft key set` and `soft key remove`)
+- **Manual checks**: pending, see docs/MANUAL-CHECKS.md (storing, reading and removing the key in the real GNOME Keyring or KWallet)
+- **Glutter issues**: none

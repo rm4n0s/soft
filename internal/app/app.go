@@ -13,6 +13,7 @@ import (
 	"github.com/rm4n0s/soft/internal/core/binfo"
 	"github.com/rm4n0s/soft/internal/core/desktop"
 	"github.com/rm4n0s/soft/internal/core/gotool"
+	"github.com/rm4n0s/soft/internal/core/keyring"
 	"github.com/rm4n0s/soft/internal/core/logging"
 	"github.com/rm4n0s/soft/internal/core/storage"
 	"github.com/rm4n0s/soft/internal/core/store"
@@ -36,6 +37,18 @@ type GoTool interface {
 	Download(ctx context.Context, module, version string, out gotool.Output) (string, error)
 }
 
+// Keyring is where the API key is kept (keyring.Keyring); tests give a fake.
+type Keyring interface {
+	// Status says whether a key is stored, without reading it.
+	Status(ctx context.Context) (bool, error)
+	// Get returns the stored key.
+	Get(ctx context.Context) (string, error)
+	// Set stores a key, replacing the one before.
+	Set(ctx context.Context, key string) error
+	// Remove removes the stored key and says whether there was one.
+	Remove(ctx context.Context) (bool, error)
+}
+
 // Options are what Open needs.
 type Options struct {
 	// Program is the name of the program that opens the application: "soft", "tsoft" or
@@ -57,6 +70,9 @@ type Options struct {
 	Go GoTool
 	// Desktop writes menu entries; desktop.New when nil. For tests.
 	Desktop desktop.Desktop
+	// Keyring keeps the API key; the Secret Service of the environment's session bus when nil.
+	// For tests.
+	Keyring Keyring
 	// ReadInfo reads a built program's build information; binfo.Read when nil. For tests.
 	ReadInfo func(ctx context.Context, path string) (binfo.Info, error)
 	// CheckTimeout bounds each question of a check; 60 seconds when zero (docs/SPEC.md §12.2).
@@ -75,6 +91,7 @@ type App struct {
 	log      *slog.Logger
 	logFile  io.Closer
 	desktop  desktop.Desktop
+	keyring  Keyring
 	readInfo func(ctx context.Context, path string) (binfo.Info, error)
 	store    *store.Store
 	timeout  time.Duration
@@ -102,7 +119,7 @@ func Open(ctx context.Context, opts Options) (*App, error) {
 	}
 	a := &App{
 		program: opts.Program, env: opts.Env, goPath: opts.GoPath, now: opts.Now, log: opts.Logger,
-		desktop: opts.Desktop, readInfo: opts.ReadInfo, dirs: dirs, tool: opts.Go, timeout: opts.CheckTimeout,
+		desktop: opts.Desktop, keyring: opts.Keyring, readInfo: opts.ReadInfo, dirs: dirs, tool: opts.Go, timeout: opts.CheckTimeout,
 		executable: opts.Executable,
 	}
 	if a.timeout == 0 {
@@ -113,6 +130,9 @@ func Open(ctx context.Context, opts Options) (*App, error) {
 	}
 	if a.desktop == nil {
 		a.desktop = desktop.New(dirs)
+	}
+	if a.keyring == nil {
+		a.keyring = keyring.New(opts.Env)
 	}
 	if a.readInfo == nil {
 		a.readInfo = binfo.Read

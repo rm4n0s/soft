@@ -10,6 +10,8 @@ Commands:
   info <name>                                       everything Soft knows of one program
   remove <name>...                                  take programs and their menu entries away
   settings [<key> [<value>]]                        show or change the settings
+  key [set | remove]                                whether a Claude API key is in the keyring;
+                                                    set reads one from standard input and stores it
   version                                           print the version
 
 Flags, before or after the command:

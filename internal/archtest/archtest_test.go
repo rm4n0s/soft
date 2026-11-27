@@ -82,6 +82,8 @@ func TestCheckBoundariesReportsEachRule(t *testing.T) {
 		// rule 10: the database only in the store
 		"rule 10 internal/core/rows/rows.go: database/sql is imported; only internal/core/store knows the database",
 		"rule 10 internal/core/rows/rows.go: modernc.org/sqlite/lib is imported; only internal/core/store knows the database",
+		// rule 11: a confined module outside its package
+		"rule 11 internal/core/bus/bus.go: github.com/godbus/dbus/v5 is imported; only internal/core/keyring may import it",
 		// rule 6: not in the test file, not in gotool
 		"rule 6 internal/core/runner/runner.go: os/exec is imported; only internal/core/gotool starts the Go command",
 		// rule 3

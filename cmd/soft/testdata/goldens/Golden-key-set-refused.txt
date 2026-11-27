@@ -1,0 +1,5 @@
+$ soft key set
+--- exit status 1
+--- standard output
+--- standard error
+soft: That is not a key Soft can store: a key is 1 to 1000 characters, without spaces.

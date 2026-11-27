@@ -71,3 +71,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: none
 - **Manual checks**: none
 - **Glutter issues**: none
+
+## Step 1.2: Arguments and build information
+- **Date**: 2026-11-27
+- **Branch**: feat/step-1.2-pkgarg-binfo
+- **Summary**: `internal/core/pkgarg`: `Parse` checks `<package>[@<version>]` (`ArgumentEmpty`, `ArgumentLocalPath`, `ArgumentInvalid`, `ArgumentVersionInvalid`), `Arg` with `String`, `Pinned` and `IsPattern`, `IsPinned` and `ProgramName` (the last element of the path, or the one before a `/vN`). `internal/core/binfo`: `Read(ctx, path)` gives the main package, the module, its version and the Go version of a built program.
+- **Decisions**: a path starting with `~` counts as a folder of this computer too. A pseudo-version is a complete semantic version and so pins the program, as SPEC §6 says of every complete version. `binfo.Read` takes a `ctx` (CLAUDE.md: anything that does I/O) and refuses a program without a module (`BinfoModuleMissing`) apart from one without a module version (`BinfoVersionMissing`).
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests, error tags: none untested).
+- **Tests**: the table of SPEC §6 (packages, patterns, each kind of query) and every refusal with its route; `IsPinned`; `ProgramName` with major-version suffixes. `binfo.Read` on a program installed from a proxy on disk by the real Go command, on one built from a folder, on one built without a module, on a script, a missing file and a cancelled context.
+- **Proof**: none
+- **Manual checks**: none
+- **Glutter issues**: none

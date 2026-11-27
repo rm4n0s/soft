@@ -168,10 +168,15 @@ This file breaks the milestones in `docs/SPEC.md` §22 into small steps. Each st
 - **Tasks**: `internal/core/desktop`: `Entry`, `Render(Entry) []byte` (the escapes, the quoting of `Exec`), `Desktop` (an interface) with `Check(entry, plan, owned)`, `Install(ctx, entry, plan, owned) (files, error)` and `Remove(ctx, program, files)`; the Linux implementation in `_linux.go`, `DesktopUnsupported` elsewhere; a fake for the tests of `internal/app`.
 - **Tests**: golden files of entries (every line, optional lines left out, a path with a space and with a `%`), checked with `desktop-file-validate` when installed; somebody else's entry or icon in the way; an update that drops an icon size removes the old file; removing leaves an entry that is no longer Soft's; the modification time of the theme folder.
 
-### Step 1.8: The list of installed programs
+### Step 1.8: The database
 - **Read**: SPEC §11.
-- **Tasks**: `internal/core/installed`: `Program`, and `Store` over the SQLite database (`modernc.org/sqlite`, added with `go get` in this step): `Open(ctx, dirs)`, `Close`, `Programs(ctx)`, `Get(ctx, name)`, `Put(ctx, program)` and `Delete(ctx, name)`, each change in one transaction; the schema and `user_version`; archtest rule 10 and the driver in the allowed dependencies.
-- **Tests**: no database (no programs, and no file made by reading); a round trip with and without a menu entry; the order; `Put` replacing a program and its files; `Delete` taking the files with it; a higher `user_version`; a file that is not a database; a database held by another connection (`InstalledBusy`); the mode of the file; each failure by route.
+- **Tasks**: `internal/core/store`: `Program`, and `Store` over the SQLite database (`modernc.org/sqlite`, added with `go get` in this step): `Open(ctx, dirs)`, `Close`, `Programs(ctx)`, `Get(ctx, name)`, `Put(ctx, program)` and `Delete(ctx, name)`, each change in one transaction; `Setting(ctx, key)`, `Settings(ctx)` and `SetSetting(ctx, key, json)`; the schema and `user_version`; archtest rule 10 and the driver in the allowed dependencies.
+- **Tests**: no database (no programs, and no file made by reading); a round trip with and without a menu entry; the order; `Put` replacing a program and its files; `Delete` taking the files with it; settings set, replaced and read, an unknown key kept; a higher `user_version`; a file that is not a database; a database held by another connection (`StoreBusy`); the mode of the file; each failure by route.
+
+### Step 1.9: The settings and the autostart entry
+- **Read**: SPEC §13.1, §10.1.
+- **Tasks**: `internal/core/settings`: `Schema()`, `Snapshot` (`Bool`, `String`), `Parse(key, text)` for the command line, the checks, reading a snapshot from the values the store gives (a wrong saved value follows its default). `internal/core/desktop`: `Autostart` with `Write(ctx, program path, icon)` and `Remove(ctx)`, the entry as a golden file; the autostart and runtime folders in `storage` and in `storagetest.Isolate`.
+- **Tests**: every setting's default, kinds and choices; each refusal by route; wrong saved values; the autostart entry written, written again with another path, removed, somebody else's file in the way, checked with `desktop-file-validate` when installed.
 - **Finish**: the last step of M1: set `devVersion` to `0.3.0-dev`, publish `v0.2.0`.
 
 ## M2: Application and command line
@@ -190,14 +195,14 @@ This file breaks the milestones in `docs/SPEC.md` §22 into small steps. Each st
 
 ### Step 2.3: Sentences, words and flags
 - **Read**: SPEC §13.
-- **Tasks**: `app.Message(err)` with a sentence for every Tag a command can return (`TestEveryTagHasAMessage`), the words, `app.ParseFlags`, `Flags.Options`, `Usage`.
-- **Tests**: every sentence filled in from metadata with hostile values; the words; the flags.
+- **Tasks**: `app.Message(err)` with a sentence for every Tag a command can return (`TestEveryTagHasAMessage`), the words, `app.ParseFlags`, `Flags.Options`, `Usage`. `app.Settings()` and `app.Set` with the effect of `login.start` (§13.1), and each setting's label and one-line explanation.
+- **Tests**: every sentence filled in from metadata with hostile values; the words; the flags; each setting set and read back; `login.start` writing and removing the entry, a failure leaving the setting as it was, `gsoft` missing from the programs folder.
 
 ### Step 2.4: The command line
 - **Read**: SPEC §14.
 - **Tasks**: `cmd/soft`: the commands and their output, text goldens. `scripts/isolated.sh --proxy <fixture dir>`: makes a proxy from fixture modules (a small Go program under `internal/core/gotool/gotooltest/cmd/mkproxy`) and sets the Go environment for it.
 - **Tests**: each command's output as a golden over the fake application; exit statuses; `--json`.
-- **Proof** (T): `2.4-install.txt`, `2.4-update.txt`, `2.4-list.txt`, `2.4-remove.txt`: the real `soft` installing, checking, updating, listing and removing a fixture application with a logo from a proxy on disk; the transcript of the install also lists the menu entry and prints it.
+- **Proof** (T): `2.4-install.txt`, `2.4-update.txt`, `2.4-list.txt`, `2.4-remove.txt`, `2.4-settings.txt`: the real `soft` installing, checking, updating, listing and removing a fixture application with a logo from a proxy on disk; the transcript of the install also lists the menu entry and prints it.
 
 ### Step 2.5: The guide
 - **Tasks**: `README.md` (what Soft is, how to install it, the commands) and `docs/GUIDE.md` (for the author of an application: `soft.toml`, the `packaging/` layout, icons; for the user: the commands, the folders). A test keeps the guide's `soft.toml` example parsing.
@@ -216,10 +221,11 @@ This file breaks the milestones in `docs/SPEC.md` §22 into small steps. Each st
 - **Tests**: each key over the fake application; the route of an operation's error from `Model.Update`; progress messages; quitting while an operation runs.
 - **Proof** (U): `3.2-install.txt` (a real install from a proxy, finished), `3.2-update.txt`.
 
-### Step 3.3: Details and help
-- **Tasks**: the details of a program, the help with every key, the last polish.
-- **Tests**: goldens of both.
-- **Proof** (U): `3.3-details.txt`, `3.3-help.txt`.
+### Step 3.3: Details, settings and help
+- **Read**: SPEC §13.1, §15.
+- **Tasks**: the details of a program, the settings page, the checks that `updates.check` starts (with a fake clock in tests), the help with every key, the last polish.
+- **Tests**: goldens of each; a setting changed with `Enter`; a check started at the start and at its interval, not while an operation runs.
+- **Proof** (U): `3.3-details.txt`, `3.3-settings.txt`, `3.3-help.txt`.
 - **Finish**: the last step of M3: set `devVersion` to `0.5.0-dev`, publish `v0.4.0`.
 
 ## M4: Desktop
@@ -235,9 +241,22 @@ This file breaks the milestones in `docs/SPEC.md` §22 into small steps. Each st
 - **Tests**: each button over the fake application; the route of an operation's error; goldens of the dialogs and of the progress.
 - **Proof** (D): `4.2-install.png` (a real install from a proxy, finished, the new program in the list with its logo).
 
-### Step 4.3: Soft's own logo and manifest
-- **Tasks**: `packaging/logo.svg` and `packaging/icons/soft-<size>.png` (drawn by `internal/gui/icon` with `go generate`; a test fails when they are not current), the window's icon, `soft.toml` of Soft itself (`gsoft`, and `tsoft` with `terminal = true`), a test that reads it with `manifest.Read`.
-- **Proof** (D): `4.3-window.png`.
+### Step 4.3: The settings page
+- **Read**: SPEC §13.1, §16.2.
+- **Tasks**: the Settings page (the groups, the explanations, the folders and the version), `ui.theme` taking effect at once, settings read again when the window gets the focus.
+- **Tests**: widget tests of each switch and choice over the fake application; goldens, light and dark.
+- **Proof** (G): `4.3-settings.png`.
+
+### Step 4.4: Tray, start at login and checks by itself
+- **Read**: SPEC §16.2, §16.3, §10.1; Glutter's tray, notifications and window APIs.
+- **Tasks**: the tray icon and its menu; the close button with and without `tray.enabled`; the question before quitting during an operation; `--background`; one `gsoft` at a time over the socket of the runtime folder (in `internal/app` or its own core package, without Glutter, so that it is tested without a window); the autostart entry written again at the start; checks that `updates.check` starts, the mark on the tray icon and the notification.
+- **Tests**: over `gluttertest`'s fake tray and notifications and a fake clock: each case of the close button, the tray's menu, a check at the start and at the interval, one notification for a check that found updates and none for one that did not or failed; a second instance showing the first one's window, a leftover socket.
+- **Display tests**: `soft_display`: the real window hidden to the tray of the headless compositor and shown again by a second `gsoft`.
+- **Proof** (D): `4.4-tray.png`. What only a real desktop shows (the tray of GNOME and of KDE, the start at login) goes to `docs/MANUAL-CHECKS.md`.
+
+### Step 4.5: Soft's own logo and manifest
+- **Tasks**: `packaging/logo.svg` and `packaging/icons/soft-<size>.png` (drawn by `internal/gui/icon` with `go generate`; a test fails when they are not current), the window's and the tray's icon, `soft.toml` of Soft itself (`gsoft`, and `tsoft` with `terminal = true`), a test that reads it with `manifest.Read`.
+- **Proof** (D): `4.5-window.png`.
 - **Finish**: the last step of M4: set `devVersion` to `0.6.0-dev`, publish `v0.5.0`.
 
 ## M5: Release

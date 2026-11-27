@@ -8,6 +8,7 @@ Soft downloads, installs and updates applications written in Go. It does what `g
 - When the module says that the program is a desktop application (§8), Soft also writes its **menu entry** and its **icons**, so that it shows up in the desktop's menu and launcher with the correct logo (§10).
 - Soft remembers what it installed, in a SQLite database (§11). `soft update` looks for newer versions and installs them; `soft remove` takes a program, its menu entry and its icons away again.
 - Three programs do the same things over the same files: `soft` (command line), `tsoft` (terminal UI) and `gsoft` (desktop application).
+- Soft has **settings** (§13.1): among them, whether the desktop app stays in the system tray and whether it starts when the user logs in.
 - Soft needs no root. Everything it writes is in the user's own folders.
 
 ## 2. Decisions
@@ -26,6 +27,9 @@ Soft downloads, installs and updates applications written in Go. It does what `g
 | D10 | Soft never takes a command line from a module: the menu entry always starts the program Soft installed, and nothing else | §17 |
 | D11 | Soft manages only the programs it installed itself | proposed here |
 | D13 | The list of installed programs is a SQLite database, because Soft will later keep more than a list: what language models find out about applications (§21.2) | the user, 2026-11-27 ("it will have sqlite"; "I want to put sqlite because later on I want to add llms in soft") |
+| D15 | Soft has settings. Two of them: the desktop app keeps an icon in the system tray for as long as it runs, and the desktop app starts when the user logs in | the user, 2026-11-27 ("put on the spec the settings of soft, like having system tray on always and starting the application when login") |
+| D16 | The other settings (`updates.check`, `notify.updates`, `ui.theme`), every default, and where settings are kept (a table of the database) | proposed here |
+| D17 | One `gsoft` at a time for a state folder; a second one asks the first to show its window | proposed here; follows D15: an app that sits in the tray is started again from the menu |
 | D14 | The SQLite driver is `modernc.org/sqlite` through `database/sql`: it is pure Go, so Soft stays cgo-free | proposed here; follows D2 |
 | D12 | Programs go where `go install` puts them (`GOBIN`, else `GOPATH/bin`) | follows "like go install" |
 
@@ -63,8 +67,9 @@ cmd/gsoft ► internal/gui ──┘
 | `internal/core/toml` | The parser of §8.2 |
 | `internal/core/manifest` | What a module says about its applications: `soft.toml` (§8.1–8.3) and the fallback layout (§8.4), both giving the same `App` |
 | `internal/core/icons` | Icon files: reading, checking, classifying (§9) |
-| `internal/core/desktop` | The menu entry and the icons in the user's folders: writing and removing (§10) |
-| `internal/core/installed` | The list of installed programs and its database (§11) |
+| `internal/core/desktop` | The menu entry and the icons in the user's folders: writing and removing (§10); the autostart entry (§10.1) |
+| `internal/core/store` | The database: the list of installed programs and the saved settings (§11) |
+| `internal/core/settings` | The settings: their names, kinds, defaults and checks (§13.1). It knows no SQL: the store keeps the values |
 | `internal/tui/...` | The terminal UI (§15) |
 | `internal/gui/...` | The desktop UI (§16); `internal/gui/testutil` has the test fonts |
 | `internal/archtest` | Tests of the rules of §4.2; `internal/archtest/cmd/errortags` lists error Tags and finds untested ones |
@@ -80,7 +85,7 @@ cmd/gsoft ► internal/gui ──┘
 7. The first argument of `errors.New`, `errors.NewErr` and `errors.NewErrf` is a string literal or a constant whose name starts with `Tag`/`tag`, and every Tag is asserted by a test (a route in `HasRoute`, a comparison with `.Tag`, or `errors.Is` with `&errors.Error{Tag: ...}`); `docs/ERROR-TAGS-UNTESTED.md` lists the exceptions with a reason each. A Tag is created at one place only: every failure case has its own. No error is created outside a function.
 8. The module's direct dependencies are those CLAUDE.md allows.
 9. No Go file contains an invisible character (a control or format character other than the newline and the tab) or invalid UTF-8: such a character is written as an escape (`"\u202E"`), so that what a reviewer sees is what the compiler gets.
-10. `database/sql` and the SQLite driver are imported only under `internal/core/installed`: the rest of Soft sees programs, not rows.
+10. `database/sql` and the SQLite driver are imported only under `internal/core/store`: the rest of Soft sees programs, not rows.
 
 ### 4.3 Threads
 
@@ -102,6 +107,8 @@ Each folder is decided in this order: the flag, the `SOFT_` variable, the rule. 
 
 The Go command itself is `--go <path>`, else `SOFT_GO`, else `go` found in `PATH`.
 
+Two more folders have no flag and follow the XDG rules only: the **autostart** folder, `$XDG_CONFIG_HOME/autostart`, else `~/.config/autostart` (§10.1), and the **runtime** folder, `$XDG_RUNTIME_DIR/soft`, else `<state>/run` (§16.3).
+
 The folders are resolved from an environment that the caller passes in (a map), never from the process's own environment inside a package, so that tests give their own.
 
 ### 5.2 Files
@@ -117,8 +124,10 @@ The folders are resolved from an environment that the caller passes in (a map), 
 | `<data>/applications/<id>.desktop` | A menu entry (§10) |
 | `<data>/icons/hicolor/<N>x<N>/apps/<id>.png`, `<data>/icons/hicolor/scalable/apps/<id>.svg` | Icons (§9) |
 | `<data>/soft/icons/<id>.png` | An icon of a size that the icon theme has no folder for (§9) |
+| `<autostart>/soft-gsoft.desktop` | Starts `gsoft` at login, while the setting `login.start` is on (§10.1) |
+| `<runtime>/gsoft.sock` | Where a running `gsoft` listens for "show your window" (§16.3) |
 
-The state folder is made with mode `0700` and its files with `0600`. The folders under data and the programs folder are made with `0755`, menu entries and icons with `0644` (other programs of the desktop read them), programs keep the mode the Go command gave them.
+The state folder and the runtime folder are made with mode `0700` and their files with `0600`. The autostart entry is made with `0644`, its folder with `0755`. The folders under data and the programs folder are made with `0755`, menu entries and icons with `0644` (other programs of the desktop read them), programs keep the mode the Go command gave them.
 
 ### 5.3 Writing
 
@@ -249,7 +258,30 @@ X-Soft-Package=github.com/someone/app/cmd/app
 - Removing: the files Soft's list holds for the program are removed, the menu entry only when it still has this program's `X-Soft-Program` line. A file that is gone already is no error. Folders are left.
 - On another system than Linux, `desktop` says that it cannot (`DesktopUnsupported`); not in this version.
 
-## 11. Installed programs (`internal/core/installed`)
+### 10.1 The autostart entry
+
+While the setting `login.start` is on, `<autostart>/soft-gsoft.desktop` exists:
+
+```
+[Desktop Entry]
+Type=Application
+Name=Soft
+Comment=Install and update Go applications
+Exec=/home/someone/go/bin/gsoft --background
+Icon=io.github.rm4n0s.soft
+Terminal=false
+X-GNOME-Autostart-enabled=true
+X-Soft-Autostart=gsoft
+```
+
+- `Exec` is the full path of `gsoft`, quoted as in §10, with `--background` (§16.3). The path is the running program's own when `gsoft` turns the setting on; from `soft` or `tsoft` it is `gsoft` in the programs folder, which must exist (`AutostartProgramMissing`: install `gsoft` first).
+- `Icon` is left out when Soft's own icon is not installed.
+- The entry is written atomically. A file of that name without the `X-Soft-Autostart` line is somebody else's and is not written over (`AutostartEntryExists`).
+- Turning the setting off removes the entry (only one with the `X-Soft-Autostart` line). A file that is gone already is no error.
+- When `gsoft` starts and `login.start` is on, it writes the entry again if it is missing or names another path: the setting is what holds, the file follows it.
+- D10 is about modules: this entry is Soft's own and starts only Soft.
+
+## 11. The database (`internal/core/store`)
 
 `<state>/soft.db` is a SQLite database (D13), opened through `database/sql` with the driver `modernc.org/sqlite` (D14). Only this package knows that it is one (§4.2 rule 10).
 
@@ -279,16 +311,22 @@ CREATE TABLE files (                   -- everything Soft wrote for a program's 
   path    TEXT NOT NULL,
   PRIMARY KEY (program, path)
 ) STRICT, WITHOUT ROWID;
+
+CREATE TABLE settings (                -- the settings that were set (§13.1); the others follow their defaults
+  key   TEXT PRIMARY KEY,              -- updates.check
+  value TEXT NOT NULL                  -- the value as JSON: "daily", true
+) STRICT, WITHOUT ROWID;
 ```
 
 - The key of a program is its `name`: the programs folder holds one file of that name. The list is read in the order of the names.
 - `desktop_icon` is the best file for a UI to draw (the largest PNG, else the SVG). `files` holds the menu entry and every icon.
 - `no_desktop` remembers `--no-desktop`, so that an update does not bring the menu entry back.
 - Times are RFC 3339 in UTC.
-- **Opening.** No database means no programs; the file and its tables are made by the first operation that changes something (mode `0600`). Foreign keys are on; a busy database is waited for, 5 seconds at most (`InstalledBusy`); the journal is SQLite's rollback journal, so that the database is one file whenever no operation runs.
-- **Changes.** Putting a program into the list (its row and its files, replacing what was there) and taking one off are one transaction each.
-- **Versions.** `user_version` is the version of the schema. A database with a higher one, or a file that is not a SQLite database, is refused (`InstalledVersionUnsupported`, `InstalledOpenFailed`): Soft never guesses, and never deletes or makes the database anew. A later version of Soft brings an older database up to its schema in one transaction.
-- The rest of Soft gets `installed.Program` values (the columns, with `Desktop` absent for a program without a menu entry, and `Files`), never rows or SQL.
+- **Opening.** No database means no programs; the file and its tables are made by the first operation that changes something (mode `0600`). Foreign keys are on; a busy database is waited for, 5 seconds at most (`StoreBusy`); the journal is SQLite's rollback journal, so that the database is one file whenever no operation runs.
+- **Changes.** Putting a program into the list (its row and its files, replacing what was there) and taking one off are one transaction each. So is setting a setting.
+- **Settings.** The table holds only the settings that were set. A key that this Soft does not know is kept as it is (a newer Soft wrote it). The store reads and writes values as JSON text and does not know what they mean; `internal/core/settings` does.
+- **Versions.** `user_version` is the version of the schema. A database with a higher one, or a file that is not a SQLite database, is refused (`StoreVersionUnsupported`, `StoreOpenFailed`): Soft never guesses, and never deletes or makes the database anew. A later version of Soft brings an older database up to its schema in one transaction.
+- The rest of Soft gets `store.Program` values (the columns, with `Desktop` absent for a program without a menu entry, and `Files`), never rows or SQL.
 
 ## 12. Operations
 
@@ -330,8 +368,26 @@ The result of each program: its name, the version before (if any) and after, whe
 - **Progress**: a `func(Event)`, called on the operation's goroutine: `Stage{Subject, Stage}` (`Resolving`, `Building`, `Reading`, `Installing`, `Removing`, `Done`, `Failed`) and `Output{Subject, Line}` (a line the Go command printed, already made safe). A nil function is allowed.
 - `app.Message(err)` turns an error into the sentence shown to the user: one table of sentences by Tag for the three programs, filled in from the error's metadata, every value made safe; an unknown Tag shows the error's own message. For a failed Go command the sentence is followed by the last lines it printed.
 - **Words** the three programs show are written once here: the state of a program (`up to date`, `update available`, `pinned`, `missing`), relative times, and the names of the stages.
+- **Settings**: `Settings() (settings.Snapshot, error)` reads them from the database; `Set(ctx, key, value)` checks the value, saves it and does what the change asks for at once (§13.1).
 - **Flags** the three programs share (`app.Flags`): `--state-dir`, `--data-dir`, `--bin-dir`, `--go`, `--log-level`, `--version`, `--help`.
 - `Options` also takes the environment (a map), the clock (`Now`), the logger, and, for tests, the `gotool` and `desktop` to use.
+
+### 13.1 Settings
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `tray.enabled` | boolean | `false` | Desktop: `gsoft` keeps an icon in the system tray for as long as it runs, and the close button hides the window instead of quitting (§16.2). Without a tray on this desktop it changes nothing |
+| `login.start` | boolean | `false` | Desktop: `gsoft` starts when the user logs in (§10.1), in the tray when `tray.enabled` is on and the desktop has a tray, else with its window |
+| `updates.check` | `never`, `onStart`, `daily`, `weekly` | `never` | The UIs look for updates by themselves (§12.2): when they start, or when they start and then once a day or a week for as long as they run. They only look; installing an update is the user's click or key |
+| `notify.updates` | boolean | `true` | Desktop: a notification when a check that `updates.check` started found updates |
+| `ui.theme` | `system`, `light`, `dark` | `system` | Desktop: the theme |
+
+- The first two are the user's (D15); the others and all defaults are proposed (D16). The defaults keep Soft quiet: nothing stays running, starts by itself or uses the network until the user turns it on.
+- `internal/core/settings` has the schema (`Schema() []Def`: key, kind, default, choices) and `Snapshot` (`Bool(key)`, `String(key)`). A value of the wrong kind, or a choice that does not exist, is refused when set (`SettingInvalid`; an unknown key is `SettingUnknown`). A saved value that is wrong (a newer or a broken database) follows its default and is logged; it is no error.
+- Setting a value that a setting already has changes nothing.
+- **A change takes effect at once.** `login.start` writes or removes the autostart entry; when that fails, the setting is not saved and the failure is returned. The others are read by the UIs when they need them.
+- A setting changed by another of the three programs reaches a running UI when its window gets the focus (desktop), when it draws its settings (TUI), and before each check that `updates.check` starts.
+- The time of the last check that `updates.check` started is kept with the settings, as `updates.lastCheck` (RFC 3339, not shown as a setting), so that "once a day" holds across restarts and across the UIs.
 
 ## 14. The command line (`soft`)
 
@@ -341,6 +397,7 @@ soft update [--check] [<name>...]
 soft list [--json]
 soft info <name>
 soft remove <name>...
+soft settings [<key> [<value>]]
 soft version
 ```
 
@@ -349,6 +406,7 @@ soft version
 - `list` prints a table: name, version, query, menu name. `--json` prints the programs as JSON, with the names of §11's columns.
 - `info` prints everything the list holds about one program, its files among it.
 - `remove` prints `removed app` for each.
+- `settings` prints a table of every setting: key, value, default, meaning. With a key it prints that setting's value; with a key and a value it sets it (`true`/`false` for a boolean, the choice's name otherwise) and prints `updates.check = daily`.
 - Global flags: those of §13, and `--quiet`.
 - Results go to standard output, errors and warnings to standard error. Exit status: 0, 1 when something failed, 2 for a usage mistake (the usage is printed).
 - An error is printed as `soft: <sentence>` (`app.Message`).
@@ -358,22 +416,39 @@ soft version
 One page with the list of installed programs (name, version, state, menu name) in the alternate screen, with the mouse off.
 
 - A header: "Soft", the number of programs and of available updates. A footer: the keys.
-- `i` install (asks `<package>[@<version>]` in a field), `c` check for updates, `u` update the selected program, `U` update all, `d` remove the selected program (asks), `Enter` details of the selected program (its files, package, query, times), `Esc` back, `?` every key, `q` or `Ctrl+C` quits (asks while an operation runs; quitting cancels it).
+- `i` install (asks `<package>[@<version>]` in a field), `c` check for updates, `u` update the selected program, `U` update all, `d` remove the selected program (asks), `Enter` details of the selected program (its files, package, query, times), `Esc` back, `s` settings, `?` every key, `q` or `Ctrl+C` quits (asks while an operation runs; quitting cancels it).
 - While an operation runs, the lower part shows its stage and the last lines the Go command printed; one operation at a time, a second key says so. A failure stays on screen as a sentence until a key is pressed; `l` shows the whole output of the last operation.
+- Settings: every setting of §13.1 with its value and a one-line explanation; `Enter` or `Space` changes the selected one (a switch flips, a choice cycles), `Esc` goes back. The settings that only the desktop app uses say so.
+- With `updates.check` on, the TUI looks for updates when it starts (and, for `daily` and `weekly`, when the time has come while it runs), like `c`.
 - The list moves with the arrows, `j`/`k`, `PgUp`/`PgDn`, `Home`/`End`.
 - Works from 60×16 cells; smaller shows "Terminal too small". Honors `NO_COLOR`. Columns are cut with `…`, never wrapped.
 - While the TUI runs, nothing is written to the terminal but the TUI; logs go to the file.
 
 ## 16. The desktop app (`gsoft`)
 
-Material 3, light and dark with the system, one window (900×600 at first, at least 640×420) titled "Soft".
+Material 3, light and dark (`ui.theme`), one window (900×600 at first, at least 640×420) titled "Soft", with two pages: Programs and Settings.
 
-- The list of installed programs: each row has the program's icon (the file of §11 `desktop.icon`; a placeholder for a program without one), its menu name and program name, its version, its state, and the buttons Update (when outdated or missing) and Remove (asks).
+### 16.1 Programs
+
+- The list of installed programs: each row has the program's icon (the file of §11 `desktop_icon`; a placeholder for a program without one), its menu name and program name, its version, its state, and the buttons Update (when outdated or missing) and Remove (asks).
 - A bar above the list: "Install…" (a dialog with one field, `<package>[@<version>]`, and a switch "Without a menu entry"), "Check for updates", "Update all" (enabled when something is outdated).
 - Selecting a row shows the program's details beside or below the list: package, module, query, times, files.
 - While an operation runs: a progress line with the stage, the last lines of the Go command's output in a panel that can be opened, and a Cancel button. One operation at a time; the buttons that start another are disabled.
 - A failure is shown as the sentence of `app.Message` in a dialog, with the output behind "Details".
 - An empty list says how to install the first program.
+
+### 16.2 Settings, tray and closing
+
+- The Settings page has every setting of §13.1 in groups (Startup and tray, Updates, Appearance), each with a one-line explanation, then the paths of the state, data and programs folders and the version. A switch that cannot be turned on says why (no tray on this desktop).
+- **Tray.** With `tray.enabled` and a tray on the desktop, `gsoft` shows its icon there for as long as it runs. The icon says whether updates are available. Its menu: Show, Check for updates, Update all (when something is outdated), Quit.
+- **The close button.** With `tray.enabled` and a tray, the window hides and `gsoft` keeps running; "Quit" of the tray's menu ends it. Otherwise the close button quits. Quitting while an operation runs asks first ("An install is running. Quit and cancel it?"). The end of the desktop session quits without asking.
+- **Checks by itself.** As `updates.check` says, `gsoft` looks for updates when it starts and then at its interval, also while it is hidden in the tray. A check that found updates marks the tray icon and, with `notify.updates`, shows one notification ("3 updates are available"); clicking it shows the window. A check that fails is logged and shown nowhere but in the Programs page's state; it is tried again at the next interval. No check starts while an operation runs.
+- Turning `tray.enabled` off while the window is hidden shows the window.
+
+### 16.3 Starting
+
+- `gsoft --background` starts without showing the window when `tray.enabled` is on and the desktop has a tray; otherwise the flag changes nothing and the window is shown. The autostart entry uses it (§10.1).
+- **One `gsoft` at a time** for a state folder (D17). The first listens on the socket `<runtime>/gsoft.sock` (mode `0600`). A second `gsoft` finds it, sends "show", and exits with status 0; the first shows and raises its window. A socket that nobody answers is a leftover and is replaced. `soft` and `tsoft` are not counted: they can run beside `gsoft`.
 
 ## 17. Hostile input
 
@@ -391,8 +466,8 @@ Soft reads files and text that anybody on the internet wrote. These rules come b
 ## 18. Testing
 
 ### 18.1 Isolation
-No test, proof or check touches the user's Soft folders, programs folder, menu or icons, or the network.
-- Go tests: `storagetest.Isolate(t)` gives folders and an environment (`HOME`, `XDG_*`, `SOFT_*`) under `t.TempDir()`.
+No test, proof or check touches the user's Soft folders, programs folder, menu, icons, autostart folder, tray or notifications, or the network.
+- Go tests: `storagetest.Isolate(t)` gives folders and an environment (`HOME`, `XDG_*`, `SOFT_*`) under `t.TempDir()`, the autostart and runtime folders among them.
 - The Go command in tests: `gotooltest` makes a module proxy on disk from fixture modules and gives the environment for it (`GOPROXY=file://…`, `GOSUMDB=off`, `GOFLAGS=-modcacherw`, `GOTOOLCHAIN=local`, and a `GOPATH` and `GOMODCACHE` under `t.TempDir()`). The build cache (`GOCACHE`) is the machine's own: it only holds compiled packages by their content, and without it every test would compile the runtime again.
 - Scripts: `scripts/isolated.sh` runs a command with all of those under a temporary folder and removes it afterwards.
 
@@ -400,7 +475,7 @@ No test, proof or check touches the user's Soft folders, programs folder, menu o
 - **Unit**: every package, table-driven, with a route test for every error Tag. `gotool` and `desktop` have fakes, so `internal/app` is tested without building anything.
 - **Go command**: `gotool` and one scenario of `internal/app` against the real `go` and a proxy on disk, with tiny fixture modules; skipped only when `go` is missing.
 - **Files for the desktop**: golden files of menu entries; `desktop-file-validate` on them when it is installed.
-- **UI**: model tests with text goldens for the TUI; `gluttertest` widget and golden tests for the desktop app.
+- **UI**: model tests with text goldens for the TUI; `gluttertest` widget and golden tests for the desktop app, with its fake tray and notifications and a fake clock for the checks that `updates.check` starts.
 - **Display**: `soft_display` tests and proofs in a headless compositor.
 
 ## 19. Logging
@@ -417,7 +492,7 @@ No test, proof or check touches the user's Soft folders, programs folder, menu o
 
 ### 21.1 Left out
 
-Named so that nobody adds them by accident; each needs a spec change first: macOS and Windows; installing from a folder of this computer; build flags (`-tags`, `-ldflags`) per program; taking over programs that `go install` put there before Soft; prebuilt programs from release pages; arguments, actions, file types (`MimeType`) or autostart in a menu entry; translated names; scaling or converting icons; a system-wide install; removing a module's source from the module cache; updating on a schedule; moving to a new major version (`/v2`) of a module.
+Named so that nobody adds them by accident; each needs a spec change first: macOS and Windows; installing from a folder of this computer; build flags (`-tags`, `-ldflags`) per program; taking over programs that `go install` put there before Soft; prebuilt programs from release pages; arguments, actions, file types (`MimeType`) or autostart in a menu entry; translated names; scaling or converting icons; a system-wide install; removing a module's source from the module cache; installing updates without being asked (Soft looks for them by itself only when `updates.check` says so, and never builds one by itself); a tray or a start at login for `tsoft`; moving to a new major version (`/v2`) of a module.
 
 ### 21.2 Planned for later
 
@@ -435,8 +510,8 @@ Each of these changes rules that this version depends on, and needs its own deci
 | | Milestone | Result |
 |---|---|---|
 | M0 | Foundations | The module, the checks, the scripts, the architecture tests, storage and isolation, safe text, the log |
-| M1 | Core | The Go command, arguments, build information, the manifest and the fallback, icons, the menu entry, the list of installed programs |
-| M2 | Application and command line | `internal/app` with the four operations; `soft`, complete |
+| M1 | Core | The Go command, arguments, build information, the manifest and the fallback, icons, the menu entry, the database with the list of installed programs, the settings |
+| M2 | Application and command line | `internal/app` with the four operations and the settings; `soft`, complete |
 | M3 | TUI | `tsoft`, complete |
-| M4 | Desktop | `gsoft`, complete, with Soft's own logo and manifest |
+| M4 | Desktop | `gsoft`, complete: the settings page, the tray, the start at login, checks by itself and notifications, Soft's own logo and manifest |
 | M5 | Release | The guide, the whole path tested from an install to a removal, the security pass |

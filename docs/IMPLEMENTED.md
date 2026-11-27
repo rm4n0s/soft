@@ -170,3 +170,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: none
 - **Manual checks**: none
 - **Glutter issues**: none
+
+## Step 2.2: Check, update and remove
+- **Date**: 2026-11-27
+- **Branch**: feat/step-2.2-check-update-remove
+- **Summary**: `App.Check` asks the Go command what each program's query means now, once for programs that share a module and a query, at most four questions at a time (each handed to its goroutine through `errors.Async`), each bounded by 60 seconds, and records what it found; pinned programs are not asked about, and a program whose file is gone is `missing`. `App.Update` takes the lock, checks, and builds what is outdated or missing at the version found, keeping its query, `--no-desktop` and install time. `App.Remove` checks every name first, then removes each program's menu files, file and place in the list.
+- **Decisions**: a pinned program whose file is gone is `missing` and is installed again at its own version. `Update` turns joined failures into one flat join, so that `errors.All` gives each failure once. `Remove` with no name is refused (`RemoveNoNames`). `Options.CheckTimeout` shortens the 60 seconds for tests.
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests, error tags: none untested but the listed ones). The application's tests also ran three times under the race detector.
+- **Tests**: over the fakes: each state of a check, what is recorded after a check and after a failed one, the route of a question's error across its goroutine, one name, a name that is not installed; one question for two programs of one module, at most four at once; a question cut short; an update that changes the menu entry and drops icons, a pinned program, `--no-desktop` kept, a failing build among four, a missing program, nothing to do, a failed check, several failures joined flat; remove with every failure and a file that is gone already. With the real Go command: install, a new version on the proxy, check, update and remove.
+- **Proof**: none
+- **Manual checks**: none
+- **Glutter issues**: none

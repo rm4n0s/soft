@@ -71,3 +71,8 @@ func TestScenarioInstallWithTheRealGoCommand(t *testing.T) {
 		}
 	}
 }
+
+// gotooltestModule is a module with one main package at cmd/<name> that prints text.
+func gotooltestModule(name, text string) map[string]string {
+	return gotooltest.MainModule("example.com/"+name, name, text, nil)
+}

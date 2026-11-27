@@ -59,6 +59,8 @@ type Options struct {
 	Desktop desktop.Desktop
 	// ReadInfo reads a built program's build information; binfo.Read when nil. For tests.
 	ReadInfo func(ctx context.Context, path string) (binfo.Info, error)
+	// CheckTimeout bounds each question of a check; 60 seconds when zero (docs/SPEC.md §12.2).
+	CheckTimeout time.Duration
 }
 
 // App is the application behind the three programs. Its methods are safe for concurrent use;
@@ -73,6 +75,7 @@ type App struct {
 	desktop  desktop.Desktop
 	readInfo func(ctx context.Context, path string) (binfo.Info, error)
 	store    *store.Store
+	timeout  time.Duration
 
 	mu   sync.Mutex
 	dirs storage.Dirs
@@ -95,7 +98,10 @@ func Open(ctx context.Context, opts Options) (*App, error) {
 	}
 	a := &App{
 		program: opts.Program, env: opts.Env, goPath: opts.GoPath, now: opts.Now, log: opts.Logger,
-		desktop: opts.Desktop, readInfo: opts.ReadInfo, dirs: dirs, tool: opts.Go,
+		desktop: opts.Desktop, readInfo: opts.ReadInfo, dirs: dirs, tool: opts.Go, timeout: opts.CheckTimeout,
+	}
+	if a.timeout == 0 {
+		a.timeout = defaultCheckTimeout
 	}
 	if a.now == nil {
 		a.now = time.Now

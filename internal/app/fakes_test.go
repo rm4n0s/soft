@@ -58,6 +58,8 @@ type fakeGo struct {
 	// noBinDir makes go env say no folder.
 	noBinDir bool
 	calls    []string
+	// inFlight and maxInFlight count the questions asked at once.
+	inFlight, maxInFlight int
 }
 
 func newFakeGo(t *testing.T) *fakeGo {
@@ -167,7 +169,16 @@ func (g *fakeGo) Resolve(ctx context.Context, module, query string, _ gotool.Out
 	g.calls = append(g.calls, "resolve "+module+"@"+query)
 	m := g.modules[module]
 	fail := g.failResolve[module]
+	g.inFlight++
+	if g.inFlight > g.maxInFlight {
+		g.maxInFlight = g.inFlight
+	}
 	g.mu.Unlock()
+	defer func() {
+		g.mu.Lock()
+		g.inFlight--
+		g.mu.Unlock()
+	}()
 	if delay > 0 {
 		select {
 		case <-time.After(delay):

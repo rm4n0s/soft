@@ -49,3 +49,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: none
 - **Manual checks**: none
 - **Glutter issues**: none
+
+## Step 0.4: Safe text and the log
+- **Date**: 2026-11-27
+- **Branch**: feat/step-0.4-sanitize-logging
+- **Summary**: `internal/core/sanitize`: `Display` replaces every control character, format character, line separator and bad UTF-8 byte with U+FFFD and cuts to a number of characters with `…`; `HasUnsafe` says whether a text holds any of them (for the values that go into a menu entry). `internal/core/logging`: `ParseLevel` and `Open`, a `slog` JSON logger over a file that starts over past 1 MiB and keeps the full one as `.1`. `scripts/transcript.sh`.
+- **Decisions**: when the full log file cannot be put aside, the record is appended to it all the same and the write reports `LogRotateFailed`.
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests, error tags: none untested).
+- **Tests**: `Display` on escape sequences, bidirectional overrides and isolates, zero-width and tag characters, invalid UTF-8, the cut, and a sweep of every byte and of the code points proving that nothing unsafe gets through; `HasUnsafe` on safe text of several scripts and on each kind of unsafe character, agreeing with `Display`; log levels, records at and below the level, a logged error read back with its route, rotation at and past the limit, and each write and close failure by route.
+- **Proof**: none
+- **Manual checks**: none
+- **Glutter issues**: none

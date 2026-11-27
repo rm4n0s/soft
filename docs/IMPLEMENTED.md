@@ -115,3 +115,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: none
 - **Manual checks**: none
 - **Glutter issues**: none
+
+## Step 1.6: Icons
+- **Date**: 2026-11-27
+- **Branch**: feat/step-1.6-icons
+- **Summary**: `internal/core/icons`: `Load` reads and checks each icon file (a regular file of 4 MiB at most, a PNG that decodes and is at most 4096 pixels wide and high, or an SVG, decided by the content; one SVG at most); `Set.Plan(id, dirs)` gives the files to write in the hicolor theme or the application's own icon, the value of `Icon`, the best file for a UI, and warnings.
+- **Decisions**: an SVG whose doctype declares entities is refused (SPEC §9 updated). Among PNGs of sizes the theme has no folder for, the largest by area is the application's own icon. The best file for a UI is the largest PNG in the theme, else the SVG, else the application's own icon.
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests, error tags: none untested).
+- **Tests**: SVGs with and without a byte order mark, declaration, comment and doctype; PNG sizes; 16 refusals by route (text, HTML, a JPEG, broken and cut PNGs, a PNG too wide, a doctype with entities, two SVGs, a file too large, a link, a folder, a missing file, a cancelled context); the plan in each case of SPEC §9 and two PNGs of one size.
+- **Proof**: none
+- **Manual checks**: none
+- **Glutter issues**: none

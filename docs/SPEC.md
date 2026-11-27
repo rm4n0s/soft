@@ -223,7 +223,7 @@ Both ways give the same thing to the rest of Soft: a `manifest.App` (the program
 
 ## 9. Icons (`internal/core/icons`)
 
-- An icon file is a regular file (not a link, not a folder) of 4 MiB at most, a **PNG** (it must decode as one; at most 4096 pixels wide and high) or an **SVG** (it must start, after an optional XML declaration, comments and a doctype, with an `<svg` element). The kind is decided by the content, not by the name. Anything else is an error.
+- An icon file is a regular file (not a link, not a folder) of 4 MiB at most, a **PNG** (it must decode as one; at most 4096 pixels wide and high) or an **SVG** (it must start, after an optional XML declaration, comments and a doctype, with an `<svg` element; a doctype that declares entities, an internal subset in `[...]`, is refused, because the toolkit that draws the icon would expand them). The kind is decided by the content, not by the name. Anything else is an error.
 - At most one SVG for an application; a second is an error.
 - A square PNG whose side is a size of the hicolor theme (16, 22, 24, 32, 36, 48, 64, 72, 96, 128, 192, 256, 512) goes to `<data>/icons/hicolor/<N>x<N>/apps/<id>.png`. Two PNGs of the same size are an error.
 - The SVG goes to `<data>/icons/hicolor/scalable/apps/<id>.svg`.

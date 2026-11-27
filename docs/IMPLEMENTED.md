@@ -38,3 +38,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: none
 - **Manual checks**: none
 - **Glutter issues**: none
+
+## Step 0.3: Storage
+- **Date**: 2026-11-27
+- **Branch**: feat/step-0.3-storage
+- **Summary**: `internal/core/storage`: `Env` (the environment as a map, which every package is given instead of reading the process's), `Resolve` (state, data and programs folders: flag, then `SOFT_` variable, then XDG), the paths of the database, log, lock, work folder, menu and icon folders, `Ensure`, `WriteFileAtomic` with a mode, `ReadFile` with a size limit, and `Acquire`/`Release`, the lock that does not wait (`Locked`, with the holder's program and PID). `storagetest.Isolate` gives a test its folders and environment. `internal/core/errtest` has `Route` and `Cancelled` for every package's tests. `scripts/isolated.sh`.
+- **Decisions**: the lock uses `syscall.Flock`, so `golang.org/x/sys` is not added yet; the first step that needs it adds it. `Resolve` leaves the programs folder empty when neither a flag nor `SOFT_BIN_DIR` gives it (the Go command decides it, step 2.1). `scripts/isolated.sh` also unsets `DBUS_SESSION_BUS_ADDRESS` and `GOBIN`, so that a program run through it reaches neither the user's tray and notifications nor the user's programs folder; it keeps Go's own `GOPATH`, `GOMODCACHE` and `GOCACHE`.
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests, error tags: none untested).
+- **Tests**: the resolution table (HOME, XDG, relative XDG ignored, `SOFT_` variables, flags, cleaning) and its refusals; `Env`; folder and file modes; every step of the atomic write failing through a fake file system, with the old content kept and no temporary file left; read limits and errors; the lock (a second holder refused with the first one's program and PID, release and take again, different folders, an unreadable holder, each failing step); `Isolate` puts every variable under its folder and restores the environment; `scripts/isolated.sh` (folders, unset variables, removal, `--keep`, exit status, usage).
+- **Proof**: none
+- **Manual checks**: none
+- **Glutter issues**: none

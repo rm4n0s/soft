@@ -209,51 +209,24 @@ func readApp(moduleDir, modulePath string, i int, t toml.Table) (App, []Warning,
 	if !hasName {
 		return App{}, nil, errors.New(TagNameMissing, "an [[app]] in soft.toml has no name", "app", n)
 	}
-	if !text(name, 1, MaxNameRunes) {
-		return App{}, nil, errors.New(TagNameInvalid, "the name of an [[app]] must be 1 to 80 characters on one line", "app", n, "name", name)
-	}
 	app.Name = name
-
 	if app.Comment, _, err = stringField(t, n, "comment"); err != nil {
 		return App{}, nil, err
 	}
-	if !text(app.Comment, 0, MaxCommentRunes) {
-		return App{}, nil, errors.New(TagCommentInvalid, "the comment of an [[app]] must be at most 200 characters on one line", "app", n, "comment", app.Comment)
-	}
-
 	if app.Keywords, err = listField(t, n, "keywords"); err != nil {
 		return App{}, nil, err
 	}
-	if len(app.Keywords) > MaxKeywords {
-		return App{}, nil, errors.New(TagTooManyKeywords, "an [[app]] may have 16 keywords at most", "app", n, "count", len(app.Keywords))
-	}
-	for _, k := range app.Keywords {
-		if !text(k, 1, MaxKeywordRunes) || strings.Contains(k, ";") {
-			return App{}, nil, errors.New(TagKeywordInvalid, "a keyword must be 1 to 40 characters on one line, without ;", "app", n, "keyword", k)
-		}
-	}
-
 	if app.Categories, err = listField(t, n, "categories"); err != nil {
 		return App{}, nil, err
 	}
-	if len(app.Categories) > MaxCategories {
-		return App{}, nil, errors.New(TagTooManyCategories, "an [[app]] may have 8 categories at most", "app", n, "count", len(app.Categories))
-	}
-	for _, c := range app.Categories {
-		if len(c) > MaxCategoryRunes || !validCategory.MatchString(c) {
-			return App{}, nil, errors.New(TagCategoryInvalid, "a category must be 1 to 40 letters, digits or -", "app", n, "category", c)
-		}
-	}
-
 	if app.Terminal, err = boolField(t, n, "terminal"); err != nil {
 		return App{}, nil, err
 	}
-
 	if app.WMClass, _, err = stringField(t, n, "wm-class"); err != nil {
 		return App{}, nil, err
 	}
-	if !text(app.WMClass, 0, MaxWMClassRunes) {
-		return App{}, nil, errors.New(TagWMClassInvalid, "the wm-class of an [[app]] must be at most 100 characters on one line", "app", n, "wmClass", app.WMClass)
+	if err := checkApp(app, "app", n); err != nil {
+		return App{}, nil, err
 	}
 
 	id, hasID, err := stringField(t, n, "id")
@@ -276,6 +249,38 @@ func readApp(moduleDir, modulePath string, i int, t toml.Table) (App, []Warning,
 	app.Icons = icons
 	warnings = append(warnings, w...)
 	return app, warnings, nil
+}
+
+// checkApp checks the texts of an application by docs/SPEC.md §8.3, wherever they came from.
+// where is the metadata that says which application ("app", n or "file", path).
+func checkApp(app App, where ...any) error {
+	meta := func(kv ...any) []any { return append(append([]any{}, where...), kv...) }
+	if !text(app.Name, 1, MaxNameRunes) {
+		return errors.New(TagNameInvalid, "the name of an application must be 1 to 80 characters on one line", meta("name", app.Name)...)
+	}
+	if !text(app.Comment, 0, MaxCommentRunes) {
+		return errors.New(TagCommentInvalid, "the comment of an application must be at most 200 characters on one line", meta("comment", app.Comment)...)
+	}
+	if len(app.Keywords) > MaxKeywords {
+		return errors.New(TagTooManyKeywords, "an application may have 16 keywords at most", meta("count", len(app.Keywords))...)
+	}
+	for _, k := range app.Keywords {
+		if !text(k, 1, MaxKeywordRunes) || strings.Contains(k, ";") {
+			return errors.New(TagKeywordInvalid, "a keyword must be 1 to 40 characters on one line, without ;", meta("keyword", k)...)
+		}
+	}
+	if len(app.Categories) > MaxCategories {
+		return errors.New(TagTooManyCategories, "an application may have 8 categories at most", meta("count", len(app.Categories))...)
+	}
+	for _, c := range app.Categories {
+		if len(c) > MaxCategoryRunes || !validCategory.MatchString(c) {
+			return errors.New(TagCategoryInvalid, "a category must be 1 to 40 letters, digits or -", meta("category", c)...)
+		}
+	}
+	if !text(app.WMClass, 0, MaxWMClassRunes) {
+		return errors.New(TagWMClassInvalid, "the window class of an application must be at most 100 characters on one line", meta("wmClass", app.WMClass)...)
+	}
+	return nil
 }
 
 // ValidID says whether s may be the id of an application (docs/SPEC.md §8.3).

@@ -104,3 +104,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: none
 - **Manual checks**: none
 - **Glutter issues**: none
+
+## Step 1.5: The fallback layout
+- **Date**: 2026-11-27
+- **Branch**: feat/step-1.5-fallback
+- **Summary**: `manifest.Fallback` reads `packaging/<name>.desktop` (a reader of the Desktop Entry format: groups, keys with locales, the escapes of strings and lists) and takes `Name`, `Comment`, `Categories`, `Keywords`, `Terminal` and `StartupWMClass`, checked like a manifest; it finds the icons of the layout. `manifest.For` gives each built program its application from `soft.toml` when the module has one, else from the layout. The checks of an application's texts are one function (`checkApp`) for both ways.
+- **Decisions**: every key of `[Desktop Entry]` that is left out (`Exec`, `Icon`, `Actions`, translated names and the rest) is a warning, so the user sees what was not taken; `Version` is left out without one. A `.desktop` file with a control character, a key twice, a group twice or a key outside a group is refused. Icon patterns of the layout that match nothing give no warning (the layout is a guess, not the author's word). The program's name must be a valid id (`FallbackIDInvalid`).
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests, error tags: none untested).
+- **Tests**: a `.desktop` file with every key taken and every key left out (no `Exec` comes through); the order of the SVG places; no file; no icons; 19 refusals by route (the format, the type, the name, `Terminal`, hostile values, a size over the limit, a linked icon, a folder that cannot be read); the escapes of values and lists; `For` choosing the manifest over the layout, the layout alone, and passing on the errors of both.
+- **Proof**: none
+- **Manual checks**: none
+- **Glutter issues**: none

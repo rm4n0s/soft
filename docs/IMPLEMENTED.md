@@ -303,3 +303,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: [4.5-window.png](implemented-proof-images/4.5-window.png) (Soft installed by Soft from a proxy on disk made of this tree: gsoft and tsoft listed with the logo read from Soft's own `soft.toml`)
 - **Manual checks**: none
 - **Glutter issues**: none
+
+## Step 5.1: The whole path
+- **Date**: 2026-11-27
+- **Branch**: feat/step-5.1-whole-path
+- **Summary**: `cmd/soft/life_test.go`: the real `soft` program, built by the test (without network: `GOPROXY=off`, the machine's caches), and the real Go command walk the viewer of `cmd/soft/testdata/proxy` through its life over a proxy on disk, in isolated folders: install (the program, the menu entry and the icons 48x48, 256x256 and scalable; the program runs), list, a new version added to the proxy, check (update available), update (the new version names only its SVG: the two PNG sizes are removed, the entry has the new comment), list, remove (no file is left in the programs folder, the menu entries or the icons, and the list is empty). `desktop-file-validate` checks the entry after the install and after the update.
+- **Decisions**: "nothing is left" counts files: the empty folders of the icon theme (`icons/hicolor/<size>/apps`) stay, as they do after other programs' uninstalls, since the theme's folders are shared.
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests as a release build, error tags).
+- **Tests**: the life of the desktop application, above.
+- **Proof**: [5.1-life.txt](implemented-proof-images/5.1-life.txt) (the same life through `scripts/cli-proof.sh`, with the files after the install and after the update, `desktop-file-validate`, and 0 files left after the remove)
+- **Manual checks**: none
+- **Glutter issues**: none

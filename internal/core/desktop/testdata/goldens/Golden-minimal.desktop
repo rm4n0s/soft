@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Tool
+Exec=/b/tool
+TryExec=/b/tool
+Terminal=true
+X-Soft-Program=tool
+X-Soft-Package=example.com/tool

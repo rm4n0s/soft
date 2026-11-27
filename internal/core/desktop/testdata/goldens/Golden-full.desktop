@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=App
+Comment=What it does, in one line
+Exec=/home/someone/go/bin/app
+TryExec=/home/someone/go/bin/app
+Icon=io.github.someone.app
+Categories=Network;RemoteAccess;
+Keywords=ssh;server;
+Terminal=false
+StartupWMClass=io.github.someone.app
+X-Soft-Program=app
+X-Soft-Package=github.com/someone/app/cmd/app

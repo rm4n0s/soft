@@ -257,7 +257,7 @@ X-Soft-Package=github.com/someone/app/cmd/app
 - **Never over somebody else's file.** When `<id>.desktop` or an icon file exists and is not a file that Soft's list holds for this very program, the install fails (`DesktopEntryExists`, `IconExists`) before anything is changed. `--no-desktop` installs the program without a menu entry.
 - After icons changed, the modification time of `<data>/icons/hicolor` is set to now, which is how toolkits learn that the theme changed. Soft starts no other program for this.
 - Removing: the files Soft's list holds for the program are removed, the menu entry only when it still has this program's `X-Soft-Program` line. A file that is gone already is no error. Folders are left.
-- On another system than Linux, `desktop` says that it cannot (`DesktopUnsupported`); not in this version.
+- Soft is built for Linux only in this version (§3): the writing of menu entries is in `_linux.go` files, and another system gets its own files when it comes (§21.1).
 
 ### 10.1 The autostart entry
 

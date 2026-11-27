@@ -126,3 +126,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: none
 - **Manual checks**: none
 - **Glutter issues**: none
+
+## Step 1.7: The menu entry
+- **Date**: 2026-11-27
+- **Branch**: feat/step-1.7-desktop
+- **Summary**: `internal/core/desktop`: `Entry`, `Render` (the escapes of strings and lists, `Exec` quoted as the Desktop Entry specification says and `%` doubled), and the `Desktop` interface with `Check`, `Install` and `Remove`; `XDG` is the Linux implementation over the data folder. `desktoptest.Fake` keeps entries in memory for the tests of `internal/app`.
+- **Decisions**: `Install` checks again before it writes, takes back the files it wrote when it fails, and removes the files of the old entry that the new one does not have; `Remove` refuses, before removing anything, a path outside the menu and icon folders (the list in the database is not trusted blindly). An entry is refused when its id or program could name a file elsewhere, or its `Exec` is not a clean absolute path on one line. A folder on the way that is a file counts as no file there. Soft is built for Linux only, so there is no `DesktopUnsupported` (SPEC §10 updated).
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests, error tags: none untested).
+- **Tests**: golden files of a full entry, a minimal one and one with every character that needs quoting or escaping, each checked with `desktop-file-validate`; `execValue`; install, an update that drops an icon size, remove and remove again; an icon of the application's own; somebody else's entry, icon and link in the way (nothing written); an entry that became somebody else's is not removed; refusals of ids, programs, `Exec` and values; paths to remove outside the folders; cancelled contexts; a folder that cannot be made (the icons written are taken back), a write, a removal, a read and a look that fail, and a theme folder whose time cannot be set; the fake.
+- **Proof**: none
+- **Manual checks**: none
+- **Glutter issues**: none

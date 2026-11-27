@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Back\\slash
+Comment=\sleading space
+Exec="/home/some one/100%%/b\\$in/a\\"b\\\\c"
+TryExec=/home/some one/100%/b$in/a"b\\c
+Icon=/home/some one/.local/share/soft/icons/odd.png
+Keywords=semi\;colon;
+Terminal=false
+X-Soft-Program=odd
+X-Soft-Package=example.com/odd

@@ -30,6 +30,7 @@ Soft downloads, installs and updates applications written in Go. It does what `g
 | D15 | Soft has settings. Two of them: the desktop app keeps an icon in the system tray for as long as it runs, and the desktop app starts when the user logs in | the user, 2026-11-27 ("put on the spec the settings of soft, like having system tray on always and starting the application when login") |
 | D16 | The other settings (`updates.check`, `notify.updates`, `ui.theme`), every default, and where settings are kept (a table of the database) | proposed here |
 | D17 | One `gsoft` at a time for a state folder; a second one asks the first to show its window | proposed here; follows D15: an app that sits in the tray is started again from the menu |
+| D18 | Updates are found by asking the Go command what a program's version query means now (`go list -m`); Soft asks no server by itself. A check records what it found in the database | proposed here; follows D3 |
 | D14 | The SQLite driver is `modernc.org/sqlite` through `database/sql`: it is pure Go, so Soft stays cgo-free | proposed here; follows D2 |
 | D12 | Programs go where `go install` puts them (`GOBIN`, else `GOPATH/bin`) | follows "like go install" |
 
@@ -303,7 +304,9 @@ CREATE TABLE programs (
   desktop_name     TEXT,
   desktop_comment  TEXT,
   desktop_terminal INTEGER,
-  desktop_icon     TEXT
+  desktop_icon     TEXT,
+  available_version TEXT,              -- what the last check found (§12.2); NULL when up to date or never checked
+  checked_at       TEXT                -- when the program was last checked; NULL when never
 ) STRICT;
 
 CREATE TABLE files (                   -- everything Soft wrote for a program's menu entry
@@ -347,9 +350,35 @@ A failure in steps 1 to 6 changes nothing (the staging folder is removed). A fai
 
 The result of each program: its name, the version before (if any) and after, whether it has a menu entry, and the warnings.
 
-### 12.2 Check
+### 12.2 Check: how Soft looks for updates
 
-`Check(names)` (all programs when no name is given) changes nothing and takes no lock. For each program: a pinned one is `pinned`; otherwise `Resolve(module, query)` gives the version the query means now: the same as installed is `upToDate`, another one is `outdated` (with that version), a failure is `failed` (with the error). Also `missing`, when the program's file is gone: an update installs it again. A name that is not in the list is an error (`ProgramNotInstalled`).
+Soft finds out about a newer version by asking the Go command, never a server of its own and never GitHub directly. `Check(names)` (all programs when no name is given) does this for each program:
+
+1. **What Soft knows.** From the database: the program's module (`github.com/someone/app`), the version that is installed (`v1.4.2`) and the query it was installed with (`latest`, `v1`, `main`, …).
+2. **Pinned programs are not asked about.** A program installed with a complete version (`@v1.4.2`, §6) is `pinned`.
+3. **The question.** Soft runs `go list -m -json <module>@<query>` (§7.2 `Resolve`) in its work folder. The Go command answers with the version that the query means *now*, and when that version was made. For `latest` that is the highest released version of the module (a pre-release only when there is no release, never a retracted one; for a module without version tags, the newest commit of its default branch as a pseudo-version); for `v1` the highest `v1.x.y`; for a branch its newest commit.
+4. **Where the answer comes from** is the user's Go configuration, untouched by Soft: by default the module proxy (`proxy.golang.org`), or the repository itself for modules that `GOPRIVATE` or `GOPROXY=direct` name. Only the module's path and the query leave the computer, as with any `go` command. A public proxy may answer from its cache for some minutes after a new version was tagged.
+5. **The comparison.** The answer's version is compared with the installed one as text. The same: `upToDate`. Another: `outdated`, with that version. Soft does not judge which is newer: the query is the user's wish, and what it means now is what an update installs (a branch that was moved back is an update too).
+6. **Failures.** A question that fails (no network, a module that is gone, an answer Soft cannot read) or takes longer than 60 seconds makes that program `failed`, with the error; the other programs are still asked about.
+7. **Missing.** A program whose file is gone from the programs folder is `missing`, whatever the answer: an update installs it again.
+
+How the questions are run:
+
+- Programs of the same module with the same query are asked about once.
+- At most four questions run at a time (§4.3).
+- A name that is not in the list is an error (`ProgramNotInstalled`) before any question.
+- A check takes no lock and changes no program, menu entry or icon. It **records what it found** in the database, for each program it asked about: the version found (`available_version`, empty when up to date) and the time (`checked_at`). A failed question leaves what was recorded before. An install or update of the program records the installed version as checked now.
+- What is recorded is what the three programs show without asking again: `soft list` and the lists of the UIs say `update available (v1.5.0)` from the last check, and the UIs say when that check was.
+
+When a check happens:
+
+| When | Who |
+|---|---|
+| `soft update --check`; `c` in `tsoft`; "Check for updates" in `gsoft` and in its tray menu | the user |
+| At the start of `soft update`, `u`/`U` in `tsoft`, "Update" and "Update all" in `gsoft`: an update is a check followed by a build of what the check found (§12.3) | the user |
+| When a UI starts, and then once a day or a week while it runs, as the setting `updates.check` says (§13.1); `gsoft` also while it is hidden in the tray | Soft, only when the setting is on |
+
+Soft never checks from `soft install`, `soft list`, `soft info` or `soft remove`, and never builds or installs anything as the result of a check it started by itself.
 
 ### 12.3 Update
 
@@ -402,8 +431,8 @@ soft version
 ```
 
 - `install` prints the Go command's output as it comes (not with `--quiet`), then one line for each program: `installed app v1.4.2 (menu entry: App)`, `updated app v1.4.1 -> v1.4.2`, `app v1.4.2 is already installed`. Warnings follow on `warning:` lines.
-- `update` builds what is outdated and prints a line for each program; `update --check` only prints the table of names, installed versions, newest versions and states.
-- `list` prints a table: name, version, query, menu name. `--json` prints the programs as JSON, with the names of §11's columns.
+- `update` builds what is outdated and prints a line for each program; `update --check` only looks (§12.2) and prints the table of names, installed versions, versions found and states.
+- `list` prints a table: name, version, query, menu name, and what the last check found (`update available (v1.5.0)`, with no network use: §12.2). `--json` prints the programs as JSON, with the names of §11's columns.
 - `info` prints everything the list holds about one program, its files among it.
 - `remove` prints `removed app` for each.
 - `settings` prints a table of every setting: key, value, default, meaning. With a key it prints that setting's value; with a key and a value it sets it (`true`/`false` for a boolean, the choice's name otherwise) and prints `updates.check = daily`.

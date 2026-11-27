@@ -170,7 +170,7 @@ This file breaks the milestones in `docs/SPEC.md` §22 into small steps. Each st
 
 ### Step 1.8: The database
 - **Read**: SPEC §11.
-- **Tasks**: `internal/core/store`: `Program`, and `Store` over the SQLite database (`modernc.org/sqlite`, added with `go get` in this step): `Open(ctx, dirs)`, `Close`, `Programs(ctx)`, `Get(ctx, name)`, `Put(ctx, program)` and `Delete(ctx, name)`, each change in one transaction; `Setting(ctx, key)`, `Settings(ctx)` and `SetSetting(ctx, key, json)`; the schema and `user_version`; archtest rule 10 and the driver in the allowed dependencies.
+- **Tasks**: `internal/core/store`: `Program`, and `Store` over the SQLite database (`modernc.org/sqlite`, added with `go get` in this step): `Open(ctx, dirs)`, `Close`, `Programs(ctx)`, `Get(ctx, name)`, `Put(ctx, program)`, `Delete(ctx, name)` and `SetChecked(ctx, name, available, at)`, each change in one transaction; `Setting(ctx, key)`, `Settings(ctx)` and `SetSetting(ctx, key, json)`; the schema and `user_version`; archtest rule 10 and the driver in the allowed dependencies.
 - **Tests**: no database (no programs, and no file made by reading); a round trip with and without a menu entry; the order; `Put` replacing a program and its files; `Delete` taking the files with it; settings set, replaced and read, an unknown key kept; a higher `user_version`; a file that is not a database; a database held by another connection (`StoreBusy`); the mode of the file; each failure by route.
 
 ### Step 1.9: The settings and the autostart entry
@@ -189,8 +189,8 @@ This file breaks the milestones in `docs/SPEC.md` §22 into small steps. Each st
 
 ### Step 2.2: Check, update and remove
 - **Read**: SPEC §12.2–12.4.
-- **Tasks**: `Check` (four at a time, `errors.Async`), `Update`, `Remove`.
-- **Tests**: each state of `Check`; an update that changes the icons; a pinned program; a failure of one program among three (`errors.All`); removing; a name that is not installed; the route of a check's error across its goroutine.
+- **Tasks**: `Check` (four at a time, `errors.Async`; one question for programs that share a module and a query; 60 seconds for each; what it found recorded in the database), `Update`, `Remove`.
+- **Tests**: each state of `Check`; what is recorded after a check, after a failed one and after an install; a question that takes too long; an update that changes the icons; a pinned program; a failure of one program among three (`errors.All`); removing; a name that is not installed; the route of a check's error across its goroutine.
 - **Go command tests**: install v1.0.0 as `latest`, add v1.1.0 to the proxy, check, update, remove.
 
 ### Step 2.3: Sentences, words and flags

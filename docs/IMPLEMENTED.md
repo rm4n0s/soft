@@ -347,3 +347,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: none (the step has no proof item)
 - **Manual checks**: none
 - **Glutter issues**: none
+
+## Step 6.3: What is sent, and the database version 2
+- **Date**: 2026-11-28
+- **Branch**: feat/step-6.3-source-db
+- **Summary**: `internal/core/source`: `Choose(ctx, dir, Limits)` picks the text files of a module's folder in the order of SPEC §7.5 (the root's README, LICENSE, COPYING, `go.mod`, `Cargo.toml`, `soft.toml`, then the other files by path, tests last), within `ReviewLimits` (1 MiB, 256 KiB a file, 2000 files) or `AboutLimits` (256 KiB); links, files that are not regular, binary or not UTF-8, files over the limit, and the folders `vendor`, `testdata`, `node_modules`, `target`, `.git` and every dot folder are left out, each with why (the first 200 listed, the rest counted); files are opened without following links and read within their limit; `Tokens` estimates the input tokens. `Selection.Render` writes the files between lines that hold a random boundary that no file contains. `internal/core/store` version 2: `go_version` renamed `toolchain`, the column `kind` (`go`, `rust`), the table `reports` with `PutReport` and `Reports`; a database of version 1 is brought to 2 in one transaction when it is opened; `store.Program` has `Toolchain` and `Kind` (`KindOrGo`); `soft list --json` says `toolchain` and `kind`.
+- **Decisions**: `Put` is now an upsert that replaces the program's files, not `INSERT OR REPLACE`, which deletes the row and, through `ON DELETE CASCADE`, would have taken the program's reports with it at every update. The boundary of `Render` keeps a file's text from ending its block and passing for Soft's own words to the model (the spec's "marked as data").
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests as a release build, error tags: `StoreReportsReadFailed` added to the exceptions with its reason).
+- **Tests**: the order of a selection; everything that is left out and why (a link to a file and to a folder, a FIFO, binary, Latin-1, a file too large, each skipped folder, a dot folder deep in the tree); the total and the count limits; a module that is all left out; the bounded list; a folder that is relative, a file, a link or missing; cancelled during the walk and during the reading; a folder and a file that cannot be read; `Render` with a file that holds a false end. The database: version 1 brought to 2 with its program, files and settings; a migration that fails changes nothing; reports kept, replaced, kept across an update whose files changed, removed with the program; a report that is not whole, of a program not in the list, a table that cannot be read, a row with a bad time; the files that cannot be replaced; kinds.
+- **Proof**: none (the step has no proof item)
+- **Manual checks**: none
+- **Glutter issues**: none

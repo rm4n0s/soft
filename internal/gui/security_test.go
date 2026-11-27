@@ -36,7 +36,7 @@ func TestHostileTextIsShownSafe(t *testing.T) {
 	evil := "\x1b[2J\u202e\u200b\x7f\u0085"
 	hostile := app.Program{Program: store.Program{
 		Name: "evil" + evil, Package: "example.com/evil" + evil, Module: "example.com/evil" + evil, Version: "v1.0.0" + evil,
-		Query: "latest" + evil, GoVersion: "go1.27.4" + evil, Path: "/home/user/go/bin/evil" + evil,
+		Query: "latest" + evil, Toolchain: "go1.27.4" + evil, Path: "/home/user/go/bin/evil" + evil,
 		InstalledAt: apptest.Now, UpdatedAt: apptest.Now, CheckedAt: apptest.Now, AvailableVersion: "v2.0.0" + evil,
 		Desktop: &store.Desktop{ID: "evil" + evil, Name: "Evil" + evil, Comment: "Does harm" + evil, Icon: "evil"},
 		Files:   []string{"/home/user/.local/share/applications/evil" + evil + ".desktop"},

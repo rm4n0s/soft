@@ -28,7 +28,7 @@ func Programs() []app.Program {
 	return []app.Program{
 		{Program: store.Program{
 			Name: "editor", Package: "example.com/editor/cmd/editor", Module: "example.com/editor", Version: "v2.3.0",
-			Query: "latest", GoVersion: "go1.27.4", Path: "/home/user/go/bin/editor",
+			Query: "latest", Toolchain: "go1.27.4", Path: "/home/user/go/bin/editor",
 			InstalledAt: Now.Add(-40 * day), UpdatedAt: Now.Add(-3 * day), CheckedAt: Now.Add(-2 * time.Hour),
 			Desktop: &store.Desktop{ID: "io.example.Editor", Name: "Editor", Comment: "Writes text", Icon: "io.example.Editor"},
 			Files: []string{
@@ -38,13 +38,13 @@ func Programs() []app.Program {
 		}},
 		{Program: store.Program{
 			Name: "lint", Package: "example.com/lint/cmd/lint", Module: "example.com/lint", Version: "v0.9.1",
-			Query: "v0.9.1", GoVersion: "go1.26.2", Path: "/home/user/go/bin/lint",
+			Query: "v0.9.1", Toolchain: "go1.26.2", Path: "/home/user/go/bin/lint",
 			InstalledAt: Now.Add(-90 * day), UpdatedAt: Now.Add(-90 * day), CheckedAt: Now.Add(-2 * time.Hour),
 			NoDesktop: true,
 		}},
 		{Program: store.Program{
 			Name: "notes", Package: "example.com/notes", Module: "example.com/notes", Version: "v1.2.0",
-			Query: "v1", GoVersion: "go1.27.4", Path: "/home/user/go/bin/notes",
+			Query: "v1", Toolchain: "go1.27.4", Path: "/home/user/go/bin/notes",
 			InstalledAt: Now.Add(-10 * day), UpdatedAt: Now.Add(-10 * day),
 			Desktop: &store.Desktop{ID: "notes", Name: "Notes", Icon: "notes"},
 			Files: []string{
@@ -54,12 +54,12 @@ func Programs() []app.Program {
 		}, Missing: true},
 		{Program: store.Program{
 			Name: "tool", Package: "example.com/tool/cmd/tool", Module: "example.com/tool", Version: "v0.1.0",
-			Query: "latest", GoVersion: "go1.27.4", Path: "/home/user/go/bin/tool",
+			Query: "latest", Toolchain: "go1.27.4", Path: "/home/user/go/bin/tool",
 			InstalledAt: Now.Add(-1 * day), UpdatedAt: Now.Add(-1 * day),
 		}},
 		{Program: store.Program{
 			Name: "viewer", Package: "example.com/viewer/cmd/viewer", Module: "example.com/viewer", Version: "v1.0.0",
-			Query: "latest", GoVersion: "go1.27.4", Path: "/home/user/go/bin/viewer",
+			Query: "latest", Toolchain: "go1.27.4", Path: "/home/user/go/bin/viewer",
 			InstalledAt: Now.Add(-20 * day), UpdatedAt: Now.Add(-20 * day), CheckedAt: Now.Add(-2 * time.Hour),
 			AvailableVersion: "v1.1.0",
 			Desktop:          &store.Desktop{ID: "viewer", Name: "Viewer", Comment: "Looks at pictures", Icon: "viewer"},

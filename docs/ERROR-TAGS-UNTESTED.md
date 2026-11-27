@@ -21,3 +21,4 @@ Every error Tag has a test that asserts its route (CLAUDE.md "Definition of done
 - `KeyringPromptWatchFailed`: adding a match rule on a bus that has just answered the session's call fails only when the bus goes away between the two calls
 - `SoftKeyAskFailed`: writing the question for the key to standard error happens only on a terminal, which a test does not have
 - `SoftKeyEchoFailed`: turning the echo of a terminal off fails only on a terminal that refuses it after it gave its settings, which a test does not have
+- `StoreReportsReadFailed`: an error after the last row of a query that started needs the disk to fail in the middle of a read

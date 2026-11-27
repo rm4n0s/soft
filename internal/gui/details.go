@@ -48,7 +48,7 @@ func (s *softState) buildDetails(bc m.BuildContext) m.Widget {
 		label("Version"), value(safe(p.Version) + " (asked for: " + safe(p.Query) + ")"),
 		label("Package"), value(safe(p.Package)),
 		label("Module"), value(safe(p.Module)),
-		label("Built with"), value(safe(p.GoVersion)),
+		label("Built with"), value(safe(p.Toolchain)),
 		label("File"), value(file),
 		label("Installed"), value(app.WhenWords(p.InstalledAt, now)),
 		label("Updated"), value(app.WhenWords(p.UpdatedAt, now)),

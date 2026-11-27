@@ -279,7 +279,7 @@ func (a *App) place(ctx context.Context, bin, arg string, b build, p *built) (In
 	now := a.now().UTC()
 	rec := store.Program{
 		Name: p.name, Package: p.info.Package, Module: p.info.Module, Version: p.info.Version, Query: b.query,
-		GoVersion: p.info.GoVersion, Path: target, InstalledAt: now, UpdatedAt: now, NoDesktop: b.noDesktop, CheckedAt: now,
+		Toolchain: p.info.GoVersion, Path: target, InstalledAt: now, UpdatedAt: now, NoDesktop: b.noDesktop, CheckedAt: now,
 		Desktop: p.old.Desktop, Files: p.old.Files,
 	}
 	if p.had {

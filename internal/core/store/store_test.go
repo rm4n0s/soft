@@ -62,7 +62,7 @@ var when = time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC)
 func program(name string, withDesktop bool) Program {
 	p := Program{
 		Name: name, Package: "github.com/someone/" + name + "/cmd/" + name, Module: "github.com/someone/" + name,
-		Version: "v1.4.2", Query: "latest", GoVersion: "go1.27.4", Path: "/home/someone/go/bin/" + name,
+		Version: "v1.4.2", Query: "latest", Toolchain: "go1.27.4", Kind: KindGo, Path: "/home/someone/go/bin/" + name,
 		InstalledAt: when, UpdatedAt: when.Add(time.Hour),
 	}
 	if withDesktop {
@@ -207,10 +207,10 @@ func TestOpenRefuses(t *testing.T) {
 		if err := openStore(t, d).Put(ctx, program("app", false)); err != nil {
 			t.Fatal(err)
 		}
-		exec(t, raw(t, d), "PRAGMA user_version = 2")
+		exec(t, raw(t, d), "PRAGMA user_version = 3")
 		_, err := Open(ctx, d)
 		meta := errtest.Route(t, err, "Store.conn.StoreVersionUnsupported")
-		if meta["version"] != 2 {
+		if meta["version"] != 3 {
 			t.Errorf("metadata = %v", meta)
 		}
 	})

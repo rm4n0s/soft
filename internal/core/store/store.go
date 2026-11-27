@@ -49,12 +49,31 @@ const (
 	TagProgramInvalid     = "StoreProgramInvalid"
 	TagSettingKeyInvalid  = "StoreSettingKeyInvalid"
 	TagCloseFailed        = "StoreCloseFailed"
+	TagMigrateFailed      = "StoreMigrateFailed"
+	TagReportInvalid      = "StoreReportInvalid"
+	TagPutReportFailed    = "StorePutReportFailed"
+	TagReportsFailed      = "StoreReportsFailed"
+	TagReportRowInvalid   = "StoreReportRowInvalid"
+	TagReportsReadFailed  = "StoreReportsReadFailed"
+	TagFilesClearFailed   = "StoreFilesClearFailed"
 )
 
 // SchemaVersion is the version of the schema this Soft writes (user_version).
-const SchemaVersion = 1
+const SchemaVersion = 2
 
-// schema makes the tables of version 1.
+// The kinds of programs.
+const (
+	KindGo   = "go"
+	KindRust = "rust"
+)
+
+// The kinds of reports (docs/SPEC.md §12.5, §12.6).
+const (
+	ReportReview = "review"
+	ReportAbout  = "about"
+)
+
+// schema makes the tables of the version this Soft writes.
 const schema = `
 CREATE TABLE programs (
   name              TEXT PRIMARY KEY,
@@ -62,7 +81,7 @@ CREATE TABLE programs (
   module            TEXT NOT NULL,
   version           TEXT NOT NULL,
   query             TEXT NOT NULL,
-  go_version        TEXT NOT NULL,
+  toolchain         TEXT NOT NULL,
   path              TEXT NOT NULL,
   installed_at      TEXT NOT NULL,
   updated_at        TEXT NOT NULL,
@@ -73,7 +92,8 @@ CREATE TABLE programs (
   desktop_terminal  INTEGER,
   desktop_icon      TEXT,
   available_version TEXT,
-  checked_at        TEXT
+  checked_at        TEXT,
+  kind              TEXT NOT NULL DEFAULT 'go'
 ) STRICT;
 CREATE TABLE files (
   program TEXT NOT NULL REFERENCES programs(name) ON DELETE CASCADE,
@@ -84,8 +104,29 @@ CREATE TABLE settings (
   key   TEXT PRIMARY KEY,
   value TEXT NOT NULL
 ) STRICT, WITHOUT ROWID;
-PRAGMA user_version = 1;
+` + reportsTable + `
+PRAGMA user_version = 2;
 `
+
+// reportsTable is the table of the reports, which version 2 added.
+const reportsTable = `
+CREATE TABLE reports (
+  program    TEXT NOT NULL REFERENCES programs(name) ON DELETE CASCADE,
+  kind       TEXT NOT NULL,
+  version    TEXT NOT NULL,
+  model      TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  report     TEXT NOT NULL,
+  PRIMARY KEY (program, kind)
+) STRICT, WITHOUT ROWID;`
+
+// migrations bring a database from the version of their index plus one to the next: the first
+// from 1 to 2. Each runs in one transaction with the change of user_version.
+var migrations = []string{
+	`ALTER TABLE programs RENAME COLUMN go_version TO toolchain;
+ALTER TABLE programs ADD COLUMN kind TEXT NOT NULL DEFAULT 'go';` + reportsTable + `
+PRAGMA user_version = 2;`,
+}
 
 // busyTimeout is how long a busy database is waited for.
 const busyTimeout = 5 * time.Second
@@ -102,8 +143,10 @@ type Program struct {
 	Version string
 	// Query is the version query it was installed with.
 	Query string
-	// GoVersion is the Go version that built it.
-	GoVersion string
+	// Toolchain is what built it: the Go version ("go1.27.4") or the rustc ("rustc 1.100.0").
+	Toolchain string
+	// Kind is KindGo or KindRust; empty is KindGo.
+	Kind string
 	// Path is the program's file.
 	Path string
 	// InstalledAt and UpdatedAt are in UTC.
@@ -118,6 +161,14 @@ type Program struct {
 	AvailableVersion string
 	// CheckedAt is when the program was last checked; zero when never.
 	CheckedAt time.Time
+}
+
+// KindOrGo is the program's kind, KindGo when it is empty.
+func (p Program) KindOrGo() string {
+	if p.Kind == "" {
+		return KindGo
+	}
+	return p.Kind
 }
 
 // Desktop is what the list keeps of a program's menu entry.
@@ -248,6 +299,14 @@ func (s *Store) conn(ctx context.Context, create bool) (*sql.DB, error) {
 			_ = db.Close()
 			return nil, errors.NewErr(TagSchemaFailed, err).SetMetadata("path", s.path)
 		}
+		version = SchemaVersion
+	}
+	for ; version < SchemaVersion; version++ {
+		if _, err := db.ExecContext(ctx, "BEGIN IMMEDIATE;"+migrations[version-1]+"COMMIT;"); err != nil {
+			_, _ = db.ExecContext(ctx, "ROLLBACK") // the migration's own error is the one that matters
+			_ = db.Close()
+			return nil, errors.NewErr(TagMigrateFailed, err).SetMetadata("path", s.path, "from", version)
+		}
 	}
 	s.db = db
 	return db, nil
@@ -300,8 +359,8 @@ func nullText(s string) any {
 }
 
 // programColumns are the columns of programs, in the order scanProgram reads them.
-const programColumns = `name, package, module, version, query, go_version, path, installed_at, updated_at, no_desktop,
-  desktop_id, desktop_name, desktop_comment, desktop_terminal, desktop_icon, available_version, checked_at`
+const programColumns = `name, package, module, version, query, toolchain, path, installed_at, updated_at, no_desktop,
+  desktop_id, desktop_name, desktop_comment, desktop_terminal, desktop_icon, available_version, checked_at, kind`
 
 // scanner is a row or rows.
 type scanner interface{ Scan(dest ...any) error }
@@ -313,8 +372,8 @@ func scanProgram(row scanner) (Program, error) {
 	var noDesktop int
 	var id, name, comment, icon, available, checked sql.NullString
 	var terminal sql.NullInt64
-	if err := row.Scan(&p.Name, &p.Package, &p.Module, &p.Version, &p.Query, &p.GoVersion, &p.Path, &installed, &updated,
-		&noDesktop, &id, &name, &comment, &terminal, &icon, &available, &checked); err != nil {
+	if err := row.Scan(&p.Name, &p.Package, &p.Module, &p.Version, &p.Query, &p.Toolchain, &p.Path, &installed, &updated,
+		&noDesktop, &id, &name, &comment, &terminal, &icon, &available, &checked, &p.Kind); err != nil {
 		return Program{}, err
 	}
 	var err error
@@ -418,8 +477,8 @@ func (s *Store) Get(ctx context.Context, name string) (Program, bool, error) {
 // Put puts a program into the list, with its files, replacing what was there under its name.
 func (s *Store) Put(ctx context.Context, p Program) error {
 	if p.Name == "" || p.Package == "" || p.Module == "" || p.Version == "" || p.Query == "" || p.Path == "" ||
-		p.InstalledAt.IsZero() || p.UpdatedAt.IsZero() {
-		return errors.New(TagProgramInvalid, "a program needs a name, package, module, version, query, path and times", "program", p.Name)
+		p.InstalledAt.IsZero() || p.UpdatedAt.IsZero() || (p.Kind != "" && p.Kind != KindGo && p.Kind != KindRust) {
+		return errors.New(TagProgramInvalid, "a program needs a name, package, module, version, query, path, times and a known kind", "program", p.Name)
 	}
 	tx, err := s.begin(ctx)
 	if err != nil {
@@ -437,13 +496,23 @@ func (s *Store) Put(ctx context.Context, p Program) error {
 	if p.NoDesktop {
 		noDesktop = 1
 	}
-	if _, err := tx.ExecContext(ctx, "INSERT OR REPLACE INTO programs ("+programColumns+") VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-		p.Name, p.Package, p.Module, p.Version, p.Query, p.GoVersion, p.Path, timeText(p.InstalledAt), timeText(p.UpdatedAt),
-		noDesktop, id, name, comment, terminal, icon, nullText(p.AvailableVersion), timeText(p.CheckedAt)); err != nil {
+	// An upsert, not INSERT OR REPLACE: replacing would delete the row, and with it (ON DELETE
+	// CASCADE) the program's reports.
+	if _, err := tx.ExecContext(ctx, "INSERT INTO programs ("+programColumns+") VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "+
+		"ON CONFLICT (name) DO UPDATE SET package = excluded.package, module = excluded.module, version = excluded.version, "+
+		"query = excluded.query, toolchain = excluded.toolchain, path = excluded.path, installed_at = excluded.installed_at, "+
+		"updated_at = excluded.updated_at, no_desktop = excluded.no_desktop, desktop_id = excluded.desktop_id, "+
+		"desktop_name = excluded.desktop_name, desktop_comment = excluded.desktop_comment, desktop_terminal = excluded.desktop_terminal, "+
+		"desktop_icon = excluded.desktop_icon, available_version = excluded.available_version, checked_at = excluded.checked_at, kind = excluded.kind",
+		p.Name, p.Package, p.Module, p.Version, p.Query, p.Toolchain, p.Path, timeText(p.InstalledAt), timeText(p.UpdatedAt),
+		noDesktop, id, name, comment, terminal, icon, nullText(p.AvailableVersion), timeText(p.CheckedAt), p.KindOrGo()); err != nil {
 		_ = tx.Rollback()
 		return errors.NewErr(TagPutFailed, err).SetMetadata("path", s.path, "program", p.Name)
 	}
-	// INSERT OR REPLACE deleted the old row, and with it (ON DELETE CASCADE) its files.
+	if _, err := tx.ExecContext(ctx, "DELETE FROM files WHERE program = ?", p.Name); err != nil {
+		_ = tx.Rollback()
+		return errors.NewErr(TagFilesClearFailed, err).SetMetadata("path", s.path, "program", p.Name)
+	}
 	for _, f := range p.Files {
 		if _, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO files (program, path) VALUES (?, ?)", p.Name, f); err != nil {
 			_ = tx.Rollback()
@@ -523,4 +592,69 @@ func (s *Store) SetSetting(ctx context.Context, key, value string) error {
 		return errors.NewErr(TagSetSettingFailed, err).SetMetadata("path", s.path, "key", key)
 	}
 	return s.commit(tx)
+}
+
+// Report is what the model said about a program: its last review or its last about.
+type Report struct {
+	// Program is the program's name.
+	Program string
+	// Kind is ReportReview or ReportAbout.
+	Kind string
+	// Version is the program's version whose source was read.
+	Version string
+	// Model is the model that answered.
+	Model string
+	// CreatedAt is when, in UTC.
+	CreatedAt time.Time
+	// JSON is the report as Soft checked it.
+	JSON string
+}
+
+// PutReport keeps a report, replacing the last one of its kind for the program. The program must
+// be in the list.
+func (s *Store) PutReport(ctx context.Context, r Report) error {
+	if r.Program == "" || (r.Kind != ReportReview && r.Kind != ReportAbout) || r.Version == "" || r.Model == "" ||
+		r.CreatedAt.IsZero() || r.JSON == "" {
+		return errors.New(TagReportInvalid, "a report needs a program, a known kind, a version, a model, a time and its text", "program", r.Program, "kind", r.Kind)
+	}
+	tx, err := s.begin(ctx)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, "INSERT OR REPLACE INTO reports (program, kind, version, model, created_at, report) VALUES (?, ?, ?, ?, ?, ?)",
+		r.Program, r.Kind, r.Version, r.Model, timeText(r.CreatedAt), r.JSON); err != nil {
+		_ = tx.Rollback()
+		return errors.NewErr(TagPutReportFailed, err).SetMetadata("path", s.path, "program", r.Program, "kind", r.Kind)
+	}
+	return s.commit(tx)
+}
+
+// Reports returns the reports of a program, by kind; none for a program without any.
+func (s *Store) Reports(ctx context.Context, program string) ([]Report, error) {
+	db, err := s.conn(ctx, false)
+	if err != nil || db == nil {
+		return nil, err
+	}
+	rows, err := db.QueryContext(ctx, "SELECT program, kind, version, model, created_at, report FROM reports WHERE program = ? ORDER BY kind", program)
+	if err != nil {
+		return nil, errors.NewErr(TagReportsFailed, err).SetMetadata("path", s.path, "program", program)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []Report
+	for rows.Next() {
+		var r Report
+		var created string
+		err := rows.Scan(&r.Program, &r.Kind, &r.Version, &r.Model, &created, &r.JSON)
+		if err == nil {
+			r.CreatedAt, err = time.Parse(time.RFC3339Nano, created)
+		}
+		if err != nil {
+			return nil, errors.NewErr(TagReportRowInvalid, err).SetMetadata("path", s.path, "program", program)
+		}
+		out = append(out, r)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, errors.NewErr(TagReportsReadFailed, err).SetMetadata("path", s.path, "program", program)
+	}
+	return out, nil
 }

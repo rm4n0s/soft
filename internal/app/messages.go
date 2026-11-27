@@ -189,6 +189,13 @@ var messages = map[string]string{
 	"KeyMissing":                 "No Claude API key is stored. Store one with: soft key set (or in the settings of tsoft or gsoft).",
 	"KeyInvalid":                 "That is not a key Soft can store: a key is 1 to 1000 characters, without spaces.",
 
+	// What is sent of a module.
+	"SourceDirInvalid":    "The module's source {dir} cannot be read: it is not a folder.",
+	"SourceCancelled":     "Choosing what to send was cancelled.",
+	"SourceReadCancelled": "Choosing what to send was cancelled.",
+	"SourceWalkFailed":    "The module's source {dir} cannot be read: {cause}.",
+	"SourceReadFailed":    "The file {file} of the module's source cannot be read: {cause}.",
+
 	// The Claude API.
 	"ClaudeNoKey":            "No Claude API key was given to the request.",
 	"ClaudeNoModel":          "No Claude model was given to the request.",
@@ -250,6 +257,13 @@ var messages = map[string]string{
 	"StoreSettingKeyInvalid":  "A setting needs a key.",
 	"StoreSetSettingFailed":   "The setting {key} cannot be saved in {path}: {cause}.",
 	"StoreCloseFailed":        "Soft's database {path} cannot be closed: {cause}.",
+	"StoreMigrateFailed":      "Soft's database {path} cannot be brought to this version of Soft: {cause}. Nothing in it was changed.",
+	"StoreReportInvalid":      "A report of {program} is not whole and was not kept.",
+	"StorePutReportFailed":    "The report of {program} cannot be kept in Soft's database {path}: {cause}.",
+	"StoreReportsFailed":      "The reports of {program} cannot be read from Soft's database {path}: {cause}.",
+	"StoreReportRowInvalid":   "A report of {program} in Soft's database {path} cannot be read: {cause}.",
+	"StoreReportsReadFailed":  "The reports of {program} cannot be read from Soft's database {path}: {cause}.",
+	"StoreFilesClearFailed":   "The menu files of {program} cannot be written into Soft's database {path}: {cause}.",
 
 	// Folders, files, the lock and the log.
 	"StorageDirNotAbsolute":     "A folder given by a flag or a SOFT_ variable must be an absolute path, not {dir}.",

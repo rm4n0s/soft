@@ -85,18 +85,18 @@ func (f *fakeApp) Programs(context.Context) ([]app.Program, error) {
 	return []app.Program{
 		{Program: store.Program{
 			Name: "app", Package: "github.com/someone/app/cmd/app", Module: "github.com/someone/app", Version: "v1.4.2", Query: "latest",
-			GoVersion: "go1.27.4", Path: "/home/someone/go/bin/app", InstalledAt: when, UpdatedAt: when.Add(time.Hour),
+			Toolchain: "go1.27.4", Path: "/home/someone/go/bin/app", InstalledAt: when, UpdatedAt: when.Add(time.Hour),
 			Desktop:          &store.Desktop{ID: "io.github.someone.app", Name: "App", Comment: "What it does", Icon: "/d/icons/hicolor/256x256/apps/io.github.someone.app.png"},
 			Files:            []string{"/d/applications/io.github.someone.app.desktop", "/d/icons/hicolor/256x256/apps/io.github.someone.app.png"},
 			AvailableVersion: "v1.5.0", CheckedAt: when.Add(2 * time.Hour),
 		}},
 		{Program: store.Program{
 			Name: "tool", Package: "example.com/tool", Module: "example.com/tool", Version: "v0.3.0", Query: "v0.3.0",
-			GoVersion: "go1.27.4", Path: "/home/someone/go/bin/tool", InstalledAt: when, UpdatedAt: when, NoDesktop: true,
+			Toolchain: "go1.27.4", Path: "/home/someone/go/bin/tool", InstalledAt: when, UpdatedAt: when, NoDesktop: true,
 		}, Missing: true},
 		{Program: store.Program{
 			Name: "evil\x1b[31m", Package: "example.com/evil", Module: "example.com/evil", Version: "v1.0.0", Query: "latest",
-			GoVersion: "go1.27.4", Path: "/home/someone/go/bin/evil", InstalledAt: when, UpdatedAt: when, CheckedAt: when,
+			Toolchain: "go1.27.4", Path: "/home/someone/go/bin/evil", InstalledAt: when, UpdatedAt: when, CheckedAt: when,
 			Desktop: &store.Desktop{ID: "evil", Name: "Evil\u202Ename"},
 		}},
 	}, f.failWith

@@ -136,7 +136,7 @@ func (m *Model) detailsPage() page {
 		field("query", safe(p.Query)),
 		field("package", safe(p.Package)),
 		field("module", safe(p.Module)),
-		field("built with", safe(p.GoVersion)),
+		field("built with", safe(p.Toolchain)),
 		field("file", safe(p.Path)+missingNote(p.Missing)),
 		field("installed", m.when(p.InstalledAt)),
 		field("updated", m.when(p.UpdatedAt)),

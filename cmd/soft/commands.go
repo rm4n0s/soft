@@ -126,7 +126,8 @@ type programJSON struct {
 	Module           string   `json:"module"`
 	Version          string   `json:"version"`
 	Query            string   `json:"query"`
-	GoVersion        string   `json:"go_version"`
+	Toolchain        string   `json:"toolchain"`
+	Kind             string   `json:"kind"`
 	Path             string   `json:"path"`
 	InstalledAt      string   `json:"installed_at"`
 	UpdatedAt        string   `json:"updated_at"`
@@ -157,7 +158,7 @@ func (c *cli) list(ctx context.Context, a application, asJSON bool) error {
 		out := make([]programJSON, 0, len(programs))
 		for _, p := range programs {
 			j := programJSON{
-				Name: p.Name, Package: p.Package, Module: p.Module, Version: p.Version, Query: p.Query, GoVersion: p.GoVersion,
+				Name: p.Name, Package: p.Package, Module: p.Module, Version: p.Version, Query: p.Query, Toolchain: p.Toolchain, Kind: p.KindOrGo(),
 				Path: p.Path, InstalledAt: timeText(p.InstalledAt), UpdatedAt: timeText(p.UpdatedAt), NoDesktop: p.NoDesktop,
 				Files: p.Files, Missing: p.Missing,
 			}
@@ -212,7 +213,7 @@ func (c *cli) info(ctx context.Context, a application, name string) error {
 		}
 		rows := [][]string{
 			{"name:", p.Name}, {"package:", p.Package}, {"module:", p.Module}, {"version:", p.Version}, {"query:", p.Query},
-			{"built with:", p.GoVersion}, {"path:", p.Path}, {"installed:", timeText(p.InstalledAt)}, {"updated:", timeText(p.UpdatedAt)},
+			{"built with:", p.Toolchain}, {"path:", p.Path}, {"installed:", timeText(p.InstalledAt)}, {"updated:", timeText(p.UpdatedAt)},
 		}
 		if p.Missing {
 			rows = append(rows, []string{"file:", "missing"})

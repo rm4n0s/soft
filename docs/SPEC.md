@@ -6,7 +6,7 @@ Soft downloads, installs and updates applications written in Go. It does what `g
 
 - A person who wants a Go application runs `soft install github.com/someone/app/cmd/app@latest`. Soft builds it with the Go command, as `go install` would, and puts the program where `go install` puts it.
 - When the module says that the program is a desktop application (§8), Soft also writes its **menu entry** and its **icons**, so that it shows up in the desktop's menu and launcher with the correct logo (§10).
-- Soft remembers what it installed (§11). `soft update` looks for newer versions and installs them; `soft remove` takes a program, its menu entry and its icons away again.
+- Soft remembers what it installed, in a SQLite database (§11). `soft update` looks for newer versions and installs them; `soft remove` takes a program, its menu entry and its icons away again.
 - Three programs do the same things over the same files: `soft` (command line), `tsoft` (terminal UI) and `gsoft` (desktop application).
 - Soft needs no root. Everything it writes is in the user's own folders.
 
@@ -24,7 +24,9 @@ Soft downloads, installs and updates applications written in Go. It does what `g
 | D8 | The TUI is built on Bubble Tea v2 and Lip Gloss v2 (`charm.land/...`), and on nothing else of Charm | proposed here; the user named no library |
 | D9 | `soft.toml` is read by a parser written in Soft, for the part of TOML a manifest needs (§8.2); no dependency for it | proposed here; follows "prefer the standard library" |
 | D10 | Soft never takes a command line from a module: the menu entry always starts the program Soft installed, and nothing else | §17 |
-| D11 | Soft manages only the programs it installed itself; it keeps their list in a file | proposed here |
+| D11 | Soft manages only the programs it installed itself | proposed here |
+| D13 | The list of installed programs is a SQLite database | the user, 2026-11-27 ("it will have sqlite") |
+| D14 | The SQLite driver is `modernc.org/sqlite` through `database/sql`: it is pure Go, so Soft stays cgo-free | proposed here; follows D2 |
 | D12 | Programs go where `go install` puts them (`GOBIN`, else `GOPATH/bin`) | follows "like go install" |
 
 ## 3. Platforms and requirements
@@ -62,7 +64,7 @@ cmd/gsoft ► internal/gui ──┘
 | `internal/core/manifest` | What a module says about its applications: `soft.toml` (§8.1–8.3) and the fallback layout (§8.4), both giving the same `App` |
 | `internal/core/icons` | Icon files: reading, checking, classifying (§9) |
 | `internal/core/desktop` | The menu entry and the icons in the user's folders: writing and removing (§10) |
-| `internal/core/installed` | The list of installed programs and its file (§11) |
+| `internal/core/installed` | The list of installed programs and its database (§11) |
 | `internal/tui/...` | The terminal UI (§15) |
 | `internal/gui/...` | The desktop UI (§16); `internal/gui/testutil` has the test fonts |
 | `internal/archtest` | Tests of the rules of §4.2; `internal/archtest/cmd/errortags` lists error Tags and finds untested ones |
@@ -77,7 +79,8 @@ cmd/gsoft ► internal/gui ──┘
 6. Only `internal/core/gotool` starts the Go command: `os/exec` is imported by no other non-test file under `internal` or `cmd`.
 7. The first argument of `errors.New`, `errors.NewErr` and `errors.NewErrf` is a string literal or a constant whose name starts with `Tag`/`tag`, and every Tag is asserted by a test (a route in `HasRoute`, a comparison with `.Tag`, or `errors.Is` with `&errors.Error{Tag: ...}`); `docs/ERROR-TAGS-UNTESTED.md` lists the exceptions with a reason each. A Tag is created at one place only: every failure case has its own. No error is created outside a function.
 8. The module's direct dependencies are those CLAUDE.md allows.
-9. No Go file contains an invisible character (a control or format character other than the newline and the tab) or invalid UTF-8: such a character is written as an escape (`"‮"`), so that what a reviewer sees is what the compiler gets.
+9. No Go file contains an invisible character (a control or format character other than the newline and the tab) or invalid UTF-8: such a character is written as an escape (`"\u202E"`), so that what a reviewer sees is what the compiler gets.
+10. `database/sql` and the SQLite driver are imported only under `internal/core/installed`: the rest of Soft sees programs, not rows.
 
 ### 4.3 Threads
 
@@ -105,7 +108,7 @@ The folders are resolved from an environment that the caller passes in (a map), 
 
 | File | What |
 |---|---|
-| `<state>/installed.json` | The installed programs (§11) |
+| `<state>/soft.db` | The installed programs, a SQLite database (§11) |
 | `<state>/soft.log`, `soft.log.1` | The log (§19) |
 | `<state>/lock` | The lock (§5.4) |
 | `<state>/work/` | An empty folder in which the Go command is run, so that no `go.mod` or `go.work` of another folder has a say |
@@ -119,11 +122,11 @@ The state folder is made with mode `0700` and its files with `0600`. The folders
 
 ### 5.3 Writing
 
-Every file Soft writes is written atomically: to a temporary file in the same folder, synced, renamed over the target, and the folder synced. A program is moved from the staging folder with one rename. A failure leaves the old file as it was and no temporary file behind.
+Every menu entry and icon Soft writes is written atomically: to a temporary file in the same folder, synced, renamed over the target, and the folder synced. A program is moved from the staging folder with one rename. A failure leaves the old file as it was and no temporary file behind. The database is changed in transactions (§11), so it too holds the old state or the new, never a part.
 
 ### 5.4 The lock
 
-An operation that changes something (install, update, remove) holds an exclusive `flock` on `<state>/lock` from before it reads `installed.json` until after it wrote it. A second operation does not wait: it fails with `Locked`, and its message names the program and PID that hold the lock (written into the lock file). Operations that only read (list, info, check) take no lock; they read `installed.json`, which is always whole (§5.3). A UI holds the lock only while an operation runs, so the three programs can be open at once.
+An operation that changes something (install, update, remove) holds an exclusive `flock` on `<state>/lock` from before it reads the list until after it changed it. A second operation does not wait: it fails with `Locked`, and its message names the program and PID that hold the lock (written into the lock file). Operations that only read (list, info, check) take no lock; they read the database, which is always whole (§5.3). A UI holds the lock only while an operation runs, so the three programs can be open at once.
 
 ## 6. Arguments and versions
 
@@ -248,40 +251,44 @@ X-Soft-Package=github.com/someone/app/cmd/app
 
 ## 11. Installed programs (`internal/core/installed`)
 
-`<state>/installed.json`, written atomically, the programs in the order of their names:
+`<state>/soft.db` is a SQLite database (D13), opened through `database/sql` with the driver `modernc.org/sqlite` (D14). Only this package knows that it is one (§4.2 rule 10).
 
-```json
-{
-  "version": 1,
-  "programs": [
-    {
-      "name": "app",
-      "package": "github.com/someone/app/cmd/app",
-      "module": "github.com/someone/app",
-      "version": "v1.4.2",
-      "query": "latest",
-      "goVersion": "go1.27.4",
-      "path": "/home/someone/go/bin/app",
-      "installedAt": "2026-11-27T10:00:00Z",
-      "updatedAt": "2026-11-27T10:00:00Z",
-      "noDesktop": false,
-      "desktop": {
-        "id": "io.github.someone.app",
-        "name": "App",
-        "comment": "What it does, in one line",
-        "terminal": false,
-        "icon": "/home/someone/.local/share/icons/hicolor/256x256/apps/io.github.someone.app.png",
-        "files": ["/home/someone/.local/share/applications/io.github.someone.app.desktop", "..."]
-      }
-    }
-  ]
-}
+```sql
+PRAGMA user_version = 1;
+
+CREATE TABLE programs (
+  name             TEXT PRIMARY KEY,   -- the name of the program's file
+  package          TEXT NOT NULL,      -- github.com/someone/app/cmd/app
+  module           TEXT NOT NULL,      -- github.com/someone/app
+  version          TEXT NOT NULL,      -- v1.4.2
+  query            TEXT NOT NULL,      -- latest
+  go_version       TEXT NOT NULL,      -- go1.27.4
+  path             TEXT NOT NULL,      -- /home/someone/go/bin/app
+  installed_at     TEXT NOT NULL,      -- 2026-11-27T10:00:00Z
+  updated_at       TEXT NOT NULL,
+  no_desktop       INTEGER NOT NULL DEFAULT 0,
+  desktop_id       TEXT,               -- the five desktop_ columns are NULL for a program without a menu entry
+  desktop_name     TEXT,
+  desktop_comment  TEXT,
+  desktop_terminal INTEGER,
+  desktop_icon     TEXT
+) STRICT;
+
+CREATE TABLE files (                   -- everything Soft wrote for a program's menu entry
+  program TEXT NOT NULL REFERENCES programs(name) ON DELETE CASCADE,
+  path    TEXT NOT NULL,
+  PRIMARY KEY (program, path)
+) STRICT, WITHOUT ROWID;
 ```
 
-- The key of a program is its `name`: the programs folder holds one file of that name.
-- `desktop` is absent for a program without a menu entry. `desktop.icon` is the best file for a UI to draw (the largest PNG, else the SVG). `desktop.files` is everything Soft wrote for the menu.
-- `noDesktop` remembers `--no-desktop`, so that an update does not bring the menu entry back.
-- A file with another `version`, or one that does not parse, is refused (`InstalledVersionUnsupported`, `InstalledParseFailed`): Soft never guesses and never overwrites it. No file means no programs. The file is 4 MiB at most.
+- The key of a program is its `name`: the programs folder holds one file of that name. The list is read in the order of the names.
+- `desktop_icon` is the best file for a UI to draw (the largest PNG, else the SVG). `files` holds the menu entry and every icon.
+- `no_desktop` remembers `--no-desktop`, so that an update does not bring the menu entry back.
+- Times are RFC 3339 in UTC.
+- **Opening.** No database means no programs; the file and its tables are made by the first operation that changes something (mode `0600`). Foreign keys are on; a busy database is waited for, 5 seconds at most (`InstalledBusy`); the journal is SQLite's rollback journal, so that the database is one file whenever no operation runs.
+- **Changes.** Putting a program into the list (its row and its files, replacing what was there) and taking one off are one transaction each.
+- **Versions.** `user_version` is the version of the schema. A database with a higher one, or a file that is not a SQLite database, is refused (`InstalledVersionUnsupported`, `InstalledOpenFailed`): Soft never guesses, and never deletes or makes the database anew. A later version of Soft brings an older database up to its schema in one transaction.
+- The rest of Soft gets `installed.Program` values (the columns, with `Desktop` absent for a program without a menu entry, and `Files`), never rows or SQL.
 
 ## 12. Operations
 
@@ -295,7 +302,7 @@ X-Soft-Package=github.com/someone/app/cmd/app
 4. Read every program in the staging folder (§7.3). None there is an error (`InstallNothingBuilt`).
 5. A program whose name the list holds for **another package** is refused (`ProgramNameTaken`): remove that one first. A file of that name that Soft's list does not hold is replaced, as `go install` would.
 6. Unless `--no-desktop`: find the module's folder (`Download`), read the manifest or the fallback (§8), read and check the icons (§9), and check that no file of somebody else is in the way (§10). All of it for every program of the argument, before anything is changed.
-7. For each program: move it into the programs folder; write its icons and its menu entry; remove the files of its previous menu entry that are not part of the new one; put it into the list and write the list.
+7. For each program: move it into the programs folder; write its icons and its menu entry; remove the files of its previous menu entry that are not part of the new one; put it into the list, in one transaction.
 8. Remove the staging folder, release the lock.
 
 A failure in steps 1 to 6 changes nothing (the staging folder is removed). A failure in step 7 leaves the programs that were finished installed and listed, and says which one failed.
@@ -312,13 +319,13 @@ The result of each program: its name, the version before (if any) and after, whe
 
 ### 12.4 Remove
 
-`Remove(names)`: takes the lock; each name must be in the list (`ProgramNotInstalled`, before anything is changed). For each program: remove its menu files (§10), remove the program's file, take it off the list, write the list.
+`Remove(names)`: takes the lock; each name must be in the list (`ProgramNotInstalled`, before anything is changed). For each program: remove its menu files (§10), remove the program's file, take it off the list, in one transaction.
 
 ## 13. The application layer (`internal/app`)
 
 `app.Open(ctx, Options) (*App, error)` resolves the folders (asking the Go command for the programs folder when needed), makes the state folder and opens the log. `(*App).Close()` closes the log. Opening takes no lock.
 
-- **Snapshot**: `Programs() ([]Program, error)` reads the list from its file (another Soft may have changed it) and adds, for each program, whether its file is still there.
+- **Snapshot**: `Programs() ([]Program, error)` reads the list from the database (another Soft may have changed it) and adds, for each program, whether its file is still there.
 - **Operations**: `Install(ctx, args, InstallOptions, progress)`, `Check(ctx, names, progress)`, `Update(ctx, names, progress)`, `Remove(ctx, names, progress)`. Each returns its results and an `error` with a Tag (several: joined).
 - **Progress**: a `func(Event)`, called on the operation's goroutine: `Stage{Subject, Stage}` (`Resolving`, `Building`, `Reading`, `Installing`, `Removing`, `Done`, `Failed`) and `Output{Subject, Line}` (a line the Go command printed, already made safe). A nil function is allowed.
 - `app.Message(err)` turns an error into the sentence shown to the user: one table of sentences by Tag for the three programs, filled in from the error's metadata, every value made safe; an unknown Tag shows the error's own message. For a failed Go command the sentence is followed by the last lines it printed.
@@ -339,7 +346,7 @@ soft version
 
 - `install` prints the Go command's output as it comes (not with `--quiet`), then one line for each program: `installed app v1.4.2 (menu entry: App)`, `updated app v1.4.1 -> v1.4.2`, `app v1.4.2 is already installed`. Warnings follow on `warning:` lines.
 - `update` builds what is outdated and prints a line for each program; `update --check` only prints the table of names, installed versions, newest versions and states.
-- `list` prints a table: name, version, query, menu name. `--json` prints the programs as JSON, the fields of §11.
+- `list` prints a table: name, version, query, menu name. `--json` prints the programs as JSON, with the names of §11's columns.
 - `info` prints everything the list holds about one program, its files among it.
 - `remove` prints `removed app` for each.
 - Global flags: those of §13, and `--quiet`.

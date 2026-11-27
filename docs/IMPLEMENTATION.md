@@ -102,7 +102,7 @@ This file breaks the milestones in `docs/SPEC.md` §22 into small steps. Each st
 - Every new Tag needs a test that asserts its **route**, or `scripts/error-tags.sh --untested` fails.
 - A route starts at the function the test called.
 - The module cache is read-only on disk: a test that lets the Go command fill one under `t.TempDir()` needs `GOFLAGS=-modcacherw` (`gotooltest` sets it), or the cleanup of the folder fails.
-- No Go file may hold an invisible character (archtest rule 9). Write such text with escapes: `"�"`, `"\x1b[31m"`, `"‮"`.
+- No Go file may hold an invisible character (archtest rule 9). Write such text with escapes: `"\uFFFD"`, `"\x1b[31m"`, `"\u202E"`.
 - A `cd` in one shell command stays for the next ones. Use absolute paths, or start every command with `cd /home/dev/ai-projects/github-projects/soft &&`.
 - `git` state: work only on the step's branch; never commit on `main`.
 
@@ -122,7 +122,7 @@ This file breaks the milestones in `docs/SPEC.md` §22 into small steps. Each st
 
 ### Step 0.3: Storage
 - **Read**: SPEC §5, §18.1.
-- **Tasks**: `internal/core/storage`: `Resolve(Flags, env) (Dirs, error)` (state and data; the programs folder is resolved later with the Go command, step 2.1, but its flag and variable are read here); `Ensure`; `WriteFileAtomic`; `ReadFile` with a size limit; `Acquire`/`Release`, the lock of §5.4. `storage/storagetest.Isolate(t)`: folders and an environment under `t.TempDir()`. `scripts/isolated.sh [--keep] -- <command>`. Adds `golang.org/x/sys`.
+- **Tasks**: `internal/core/storage`: `Resolve(Flags, env) (Dirs, error)` (state and data; the programs folder is resolved later with the Go command, step 2.1, but its flag and variable are read here); `Ensure`; `WriteFileAtomic`; `ReadFile` with a size limit; `Acquire`/`Release`, the lock of §5.4; the path of the database (`Dirs.DatabaseFile()`). `storage/storagetest.Isolate(t)`: folders and an environment under `t.TempDir()`. `scripts/isolated.sh [--keep] -- <command>`. Adds `golang.org/x/sys`.
 - **Tests**: the resolution table; folder and file modes; every step of the atomic write failing, with the old content kept and no temporary file left; read limits; the lock (a second holder is refused with the first one's program and PID, release and take again); `Isolate` leaves no variable pointing into the real home.
 
 ### Step 0.4: Safe text and the log
@@ -170,8 +170,8 @@ This file breaks the milestones in `docs/SPEC.md` §22 into small steps. Each st
 
 ### Step 1.8: The list of installed programs
 - **Read**: SPEC §11.
-- **Tasks**: `internal/core/installed`: `Program`, `List` with `Load(ctx, dirs)`, `Get`, `Put`, `Delete`, `Programs()` and `Save(ctx)`.
-- **Tests**: no file; a round trip; the order; another version; a file that does not parse; too big; the modes of the file.
+- **Tasks**: `internal/core/installed`: `Program`, and `Store` over the SQLite database (`modernc.org/sqlite`, added with `go get` in this step): `Open(ctx, dirs)`, `Close`, `Programs(ctx)`, `Get(ctx, name)`, `Put(ctx, program)` and `Delete(ctx, name)`, each change in one transaction; the schema and `user_version`; archtest rule 10 and the driver in the allowed dependencies.
+- **Tests**: no database (no programs, and no file made by reading); a round trip with and without a menu entry; the order; `Put` replacing a program and its files; `Delete` taking the files with it; a higher `user_version`; a file that is not a database; a database held by another connection (`InstalledBusy`); the mode of the file; each failure by route.
 - **Finish**: the last step of M1: set `devVersion` to `0.3.0-dev`, publish `v0.2.0`.
 
 ## M2: Application and command line

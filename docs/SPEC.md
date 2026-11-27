@@ -25,7 +25,7 @@ Soft downloads, installs and updates applications written in Go. It does what `g
 | D9 | `soft.toml` is read by a parser written in Soft, for the part of TOML a manifest needs (§8.2); no dependency for it | proposed here; follows "prefer the standard library" |
 | D10 | Soft never takes a command line from a module: the menu entry always starts the program Soft installed, and nothing else | §17 |
 | D11 | Soft manages only the programs it installed itself | proposed here |
-| D13 | The list of installed programs is a SQLite database | the user, 2026-11-27 ("it will have sqlite") |
+| D13 | The list of installed programs is a SQLite database, because Soft will later keep more than a list: what language models find out about applications (§21.2) | the user, 2026-11-27 ("it will have sqlite"; "I want to put sqlite because later on I want to add llms in soft") |
 | D14 | The SQLite driver is `modernc.org/sqlite` through `database/sql`: it is pure Go, so Soft stays cgo-free | proposed here; follows D2 |
 | D12 | Programs go where `go install` puts them (`GOBIN`, else `GOPATH/bin`) | follows "like go install" |
 
@@ -415,7 +415,20 @@ No test, proof or check touches the user's Soft folders, programs folder, menu o
 
 ## 21. Not in this version
 
+### 21.1 Left out
+
 Named so that nobody adds them by accident; each needs a spec change first: macOS and Windows; installing from a folder of this computer; build flags (`-tags`, `-ldflags`) per program; taking over programs that `go install` put there before Soft; prebuilt programs from release pages; arguments, actions, file types (`MimeType`) or autostart in a menu entry; translated names; scaling or converting icons; a system-wide install; removing a module's source from the module cache; updating on a schedule; moving to a new major version (`/v2`) of a module.
+
+### 21.2 Planned for later
+
+What the user wants Soft to do later with language models (the user, 2026-11-27: "later on I want to add llms in soft that will download no-golang github repo for applications and install it, or add logos to applications that don't have logos or check the code for vulnerabilities or for other information"). None of it is in this version, and nothing of this version is built for it except the choice of a database (D13):
+
+- **Applications that are not written in Go**: a language model reads a GitHub repository, works out how to build and install it, and Soft does so.
+- **Logos**: an application without a logo gets one.
+- **Checks of the code**: the source of an application is looked through for vulnerabilities before or after it is installed.
+- **Other information** about an application, kept with it.
+
+Each of these changes rules that this version depends on, and needs its own decisions in this file before any code: where Soft may download from by itself (D3, §17), what may be run to build something that is not a Go module (D10, §17), where a made logo is kept and how it is told from the author's (§9), which model and whose key, and what is sent to it. What they find is kept in new tables of the database, added by a migration (§11 "Versions").
 
 ## 22. Milestones
 

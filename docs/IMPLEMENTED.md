@@ -369,3 +369,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: [7.1-review.txt](implemented-proof-images/7.1-review.txt), [7.1-about.txt](implemented-proof-images/7.1-about.txt) (the goldens of the commands)
 - **Manual checks**: none
 - **Glutter issues**: none
+
+## Step 7.2: The TUI
+- **Date**: 2026-11-28
+- **Branch**: feat/step-7.2-tui
+- **Summary**: `r` reviews the selected program and `a` finds out about it, from the list or from its details page. Both run as the one operation, with their stages. The question comes to the UI thread in order with the progress and is shown on a page with what will be sent (`y` sends; `n`, `Esc` or any other key sends nothing and says so). The report is shown on a page, its long lines wrapped. The details page keeps the reports of the program (read with `App.Reports` when it opens), or says that none is kept, or why they cannot be read. Settings has `llm.model` (a choice that cycles) and a last row for the Claude API key: whether one is stored, and `Enter` opens a field that draws `•` for each character, takes typed or pasted text, stores the key with `Enter`, removes the stored one when empty, and overwrites what was typed when it closes. The settings page now scrolls to keep the selected row drawn. `apptest.Fake` has review, about, reports and the key, with fixed reports.
+- **Decisions**: a question that waits survives the quit question: `n` brings it back, and `y` cancels the operation, whose question then ends with `TUIQuestionCancelled`. A no is known to the TUI itself, so it says "Nothing was sent." without the error's sentence. The fake's own no has its Tag `FakeDeclined`, and the helpers of tests in `internal/app/apptest` need no sentences.
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests as a release build, error tags).
+- **Tests**: text goldens of the questions of a review and of about, of both reports, of the details with a report, and of the key's row, field and stored key; the footer and the help with the new keys (every list and details golden changed by that line). A no by `n`, `Esc` or another key keeps nothing; quitting while the question waits, keeping it running, then quitting; a question cancelled by its context, by its route; a question of an operation that ended; a review that fails; a hostile report (escape sequences, bidi and bell characters, a summary of 3000 characters) drawn without any of them and within the screen; reports that cannot be read; the key never on the screen while typed or after it was stored, its field's keys, paste, its limit, Esc; a keyring that fails.
+- **Proof**: [7.2-review.txt](implemented-proof-images/7.2-review.txt), [7.2-key.txt](implemented-proof-images/7.2-key.txt) (goldens)
+- **Manual checks**: none
+- **Glutter issues**: none

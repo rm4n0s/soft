@@ -21,4 +21,4 @@ notes was not updated
 viewer was not updated
 the first failed
 the second failed
-? keys  i install  c check  u update  U update all  d remove  q quit
+? keys  i install  c check  u update  U update all  d remove  r review  q quit

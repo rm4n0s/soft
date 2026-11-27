@@ -17,4 +17,4 @@ lint v0.9.1 is pinned
 installed notes v1.2.0 again (menu entry: Notes)
 tool v0.1.0 is up to date
 viewer v1.1.0 is up to date
-? keys  i install  c check  u update  U update all  d remove  q quit
+? keys  i install  c check  u update  U update all  d remove  r review  q quit

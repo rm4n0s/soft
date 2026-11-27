@@ -34,7 +34,7 @@ func moduleRoot(t *testing.T) string {
 
 // withoutSentences are the folders whose Tags no program shows: the architecture tests and the
 // helpers of tests.
-var withoutSentences = []string{"internal/archtest/", "internal/core/gotool/gotooltest/", "internal/core/desktop/desktoptest/", "cmd/"}
+var withoutSentences = []string{"internal/archtest/", "internal/core/gotool/gotooltest/", "internal/core/desktop/desktoptest/", "internal/app/apptest/", "cmd/"}
 
 func TestEveryTagHasAMessage(t *testing.T) {
 	report, err := archtest.ScanTags(moduleRoot(t))

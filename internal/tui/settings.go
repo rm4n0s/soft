@@ -82,7 +82,7 @@ func (m *Model) receiveSettings(msg settingsMsg) tea.Cmd {
 // startAutoCheck starts a check that updates.check asked for, recording its time first.
 func (m *Model) startAutoCheck() tea.Cmd {
 	now := m.now()
-	return m.start("looking for updates, as the settings say", func(ctx context.Context, progress app.Progress) ([]string, error) {
+	return m.start("looking for updates, as the settings say", func(ctx context.Context, progress app.Progress, _ app.Confirm) ([]string, error) {
 		if err := m.app.SetLastCheck(ctx, now); err != nil {
 			return nil, err
 		}
@@ -97,7 +97,7 @@ func (m *Model) startAutoCheck() tea.Cmd {
 // openSettings shows the settings page, reading the settings again.
 func (m *Model) openSettings() tea.Cmd {
 	m.mode = modeSettings
-	return m.loadSettings(forPage)
+	return tea.Batch(m.loadSettings(forPage), m.loadKeyStatus())
 }
 
 // settingsKey handles a key on the settings page.
@@ -109,12 +109,16 @@ func (m *Model) settingsKey(k string) tea.Cmd {
 	case "up", "k":
 		m.settingSel = max(0, m.settingSel-1)
 	case "down", "j":
-		m.settingSel = min(len(defs)-1, m.settingSel+1)
+		m.settingSel = min(len(defs), m.settingSel+1)
 	case "home":
 		m.settingSel = 0
 	case "end":
-		m.settingSel = len(defs) - 1
+		m.settingSel = len(defs) // the key's row, after the settings
 	case "enter", "space":
+		if m.settingSel == len(defs) {
+			m.mode, m.keyField = modeKey, nil
+			return nil
+		}
 		if !m.settingsLoaded {
 			return nil
 		}
@@ -179,7 +183,7 @@ func (m *Model) settingsPage() string {
 		lines = append(lines, m.styles.dim.Render("  Reading the settings…"))
 	default:
 		lastCheck := m.settings.LastCheck()
-		labelWidth, valueWidth := 0, 0
+		labelWidth, valueWidth := lenCells(keyLabel), 0
 		for _, def := range settings.Schema() {
 			label, _ := app.SettingText(def.Key)
 			labelWidth = max(labelWidth, lenCells(label))
@@ -187,12 +191,10 @@ func (m *Model) settingsPage() string {
 				valueWidth = max(valueWidth, lenCells(valueWords(c)))
 			}
 		}
-		for i, def := range settings.Schema() {
-			label, explanation := app.SettingText(def.Key)
-			value := valueWords(m.settings.Value(def.Key))
+		row := func(i int, label, value, explanation string, more ...string) []string {
 			text := "  " + label + strings.Repeat(" ", labelWidth-lenCells(label)+2) + value
-			if def.DesktopOnly {
-				text += strings.Repeat(" ", valueWidth-lenCells(value)+2) + "desktop app"
+			for _, s := range more {
+				text += strings.Repeat(" ", valueWidth-lenCells(value)+2) + s
 			}
 			if i == m.settingSel {
 				text = "> " + text[2:]
@@ -200,18 +202,71 @@ func (m *Model) settingsPage() string {
 			} else {
 				text = cut(text, m.width)
 			}
-			lines = append(lines, text, m.styles.dim.Render(cut("    "+explanation, m.width)))
-			if def.Key == settings.UpdatesCheck && !lastCheck.IsZero() {
-				lines = append(lines, m.styles.dim.Render(cut("    It last looked "+app.Ago(lastCheck, m.now())+".", m.width)))
-			}
+			return []string{text, m.styles.dim.Render(cut("    "+explanation, m.width))}
 		}
+		var blocks [][]string
+		for i, def := range settings.Schema() {
+			label, explanation := app.SettingText(def.Key)
+			var more []string
+			if def.DesktopOnly {
+				more = []string{"desktop app"}
+			}
+			block := row(i, label, valueWords(m.settings.Value(def.Key)), explanation, more...)
+			if def.Key == settings.UpdatesCheck && !lastCheck.IsZero() {
+				block = append(block, m.styles.dim.Render(cut("    It last looked "+app.Ago(lastCheck, m.now())+".", m.width)))
+			}
+			blocks = append(blocks, block)
+		}
+		key := row(len(blocks), keyLabel, m.keyWords(), keyExplanation)
+		if m.keyFailure != "" {
+			key = append(key, m.styles.failure.Render(cut("    "+splitLines(m.keyFailure)[0], m.width)))
+		}
+		blocks = append(blocks, key)
+		lines = append(lines, visibleBlocks(blocks, m.settingSel, m.height-footerLines-len(m.pageNotice())-len(lines)-m.keyFieldLines())...)
 	}
 	notice := m.pageNotice()
-	for len(lines) < m.height-footerLines-len(notice) {
+	room := m.height - footerLines - len(notice) - m.keyFieldLines()
+	for len(lines) < room {
 		lines = append(lines, "")
 	}
-	lines = lines[:min(len(lines), m.height-footerLines-len(notice))]
+	lines = lines[:min(len(lines), room)]
+	keys := [][2]string{{"↑↓", "move"}, {"enter", "change"}, {"esc", "back"}}
+	if m.mode == modeKey {
+		lines = append(lines,
+			m.styles.key.Render("Key: ")+m.keyFieldText(),
+			m.styles.dim.Render(cut("Type or paste the key; Enter stores it, an empty field removes the stored one.", m.width)))
+		keys = [][2]string{{"enter", "store"}, {"esc", "cancel"}}
+	}
 	lines = append(lines, notice...)
-	lines = append(lines, m.keys([][2]string{{"↑↓", "move"}, {"enter", "change"}, {"esc", "back"}}))
+	lines = append(lines, m.keys(keys))
 	return strings.Join(lines, "\n")
+}
+
+// keyFieldLines is the number of lines the key field takes under the settings.
+func (m *Model) keyFieldLines() int {
+	if m.mode == modeKey {
+		return 2
+	}
+	return 0
+}
+
+// visibleBlocks are the lines of the blocks that fit into rows, starting late enough that the
+// selected block is drawn whole.
+func visibleBlocks(blocks [][]string, selected, rows int) []string {
+	first := 0
+	for {
+		n := 0
+		for _, b := range blocks[first : selected+1] {
+			n += len(b)
+		}
+		if n <= rows || first == selected {
+			break
+		}
+		first++
+	}
+	var lines []string
+	for _, b := range blocks[first:] {
+		lines = append(lines, b...)
+	}
+	return lines
 }

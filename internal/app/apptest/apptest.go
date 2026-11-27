@@ -86,6 +86,12 @@ type Fake struct {
 	// OnSettings and OnSet, when set, run in place of the fake's own Settings and Set.
 	OnSettings func(ctx context.Context) (settings.Snapshot, error)
 	OnSet      func(ctx context.Context, key string, value any) error
+	// OnReview and OnAbout, when set, run in place of the fake's own Review and About.
+	OnReview func(ctx context.Context, name string, confirm app.Confirm, progress app.Progress) (app.Report, error)
+	OnAbout  func(ctx context.Context, name string, confirm app.Confirm, progress app.Progress) (app.Report, error)
+	// OnKeyStatus and OnSetKey, when set, run in place of the fake's own KeyStatus and SetKey.
+	OnKeyStatus func(ctx context.Context) (bool, error)
+	OnSetKey    func(ctx context.Context, key string) error
 
 	mu          sync.Mutex
 	programs    []app.Program
@@ -94,6 +100,8 @@ type Fake struct {
 	hold        chan struct{}
 	saved       map[string]string
 	icons       map[string]app.Icon
+	reports     []app.Report
+	key         string
 }
 
 // NewFake returns a fake application that lists programs, with the default settings.

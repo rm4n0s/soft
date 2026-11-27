@@ -28,6 +28,10 @@ type operation struct {
 	output []string
 	// ended says that the operation has ended.
 	ended bool
+	// declined says that the question of a review or about was answered no; onDone, when set,
+	// runs on the UI thread when the operation ended without an error.
+	declined bool
+	onDone   func()
 }
 
 // addOutput keeps a line of output, dropping the oldest beyond maxOutput.
@@ -51,8 +55,9 @@ type doneMsg struct {
 	err   error
 }
 
-// work is what an operation does: it reports progress and returns the sentences of its results.
-type work func(ctx context.Context, progress app.Progress) ([]string, error)
+// work is what an operation does: it reports progress, asks a review's or about's question with
+// ask, and returns the sentences of its results.
+type work func(ctx context.Context, progress app.Progress, ask app.Confirm) ([]string, error)
 
 // start runs w away from the UI thread, handed over through errors.Async, as the only
 // operation. Its progress comes back as eventMsg and then its end as doneMsg, on one channel,
@@ -68,10 +73,11 @@ func (m *Model) start(title string, w work) tea.Cmd {
 		case <-ctx.Done():
 		}
 	}
+	ask := confirmOn(op)
 	var lines []string
 	run := errors.Async(func() error {
 		var err error
-		lines, err = w(ctx, progress)
+		lines, err = w(ctx, progress, ask)
 		return err
 	})
 	return tea.Batch(waitNext(op), func() tea.Msg {
@@ -121,11 +127,21 @@ func (m *Model) receiveDone(msg doneMsg) tea.Cmd {
 	if m.mode == modeQuit {
 		m.mode = modeList // nothing runs any more: there is nothing to ask
 	}
+	if m.mode == modeAsk {
+		m.mode = modeList
+	}
+	m.question = nil // a question that waits went with its operation
 	for _, l := range msg.lines {
 		m.notice = append(m.notice, noticeLine{text: l})
 	}
 	op.addOutput(msg.lines...)
-	if msg.err != nil {
+	switch {
+	case op.declined:
+		m.notice = append(m.notice, noticeLine{text: "Nothing was sent."})
+		op.addOutput("Nothing was sent.")
+	case msg.err == nil && op.onDone != nil:
+		op.onDone()
+	case msg.err != nil:
 		m.fail(msg.err)
 		op.addOutput(splitLines(app.Message(msg.err))...)
 	}
@@ -134,7 +150,7 @@ func (m *Model) receiveDone(msg doneMsg) tea.Cmd {
 
 // startInstall installs the packages of args.
 func (m *Model) startInstall(args []string) tea.Cmd {
-	return m.start("installing "+strings.Join(args, " "), func(ctx context.Context, progress app.Progress) ([]string, error) {
+	return m.start("installing "+strings.Join(args, " "), func(ctx context.Context, progress app.Progress, _ app.Confirm) ([]string, error) {
 		results, err := m.app.Install(ctx, args, app.InstallOptions{}, progress)
 		var lines []string
 		for _, r := range results {
@@ -149,7 +165,7 @@ func (m *Model) startInstall(args []string) tea.Cmd {
 
 // startCheck looks for updates of every program.
 func (m *Model) startCheck() tea.Cmd {
-	return m.start("looking for updates", func(ctx context.Context, progress app.Progress) ([]string, error) {
+	return m.start("looking for updates", func(ctx context.Context, progress app.Progress, _ app.Confirm) ([]string, error) {
 		results, err := m.app.Check(ctx, nil, progress)
 		if results == nil && err != nil {
 			return nil, err
@@ -164,7 +180,7 @@ func (m *Model) startUpdate(names []string) tea.Cmd {
 	if len(names) > 0 {
 		title = "updating " + strings.Join(names, " ")
 	}
-	return m.start(title, func(ctx context.Context, progress app.Progress) ([]string, error) {
+	return m.start(title, func(ctx context.Context, progress app.Progress, _ app.Confirm) ([]string, error) {
 		results, err := m.app.Update(ctx, names, progress)
 		var lines []string
 		for _, r := range results {
@@ -182,7 +198,7 @@ func (m *Model) startUpdate(names []string) tea.Cmd {
 
 // startRemove removes the program name.
 func (m *Model) startRemove(name string) tea.Cmd {
-	return m.start("removing "+name, func(ctx context.Context, progress app.Progress) ([]string, error) {
+	return m.start("removing "+name, func(ctx context.Context, progress app.Progress, _ app.Confirm) ([]string, error) {
 		removed, err := m.app.Remove(ctx, []string{name}, progress)
 		var lines []string
 		for _, n := range removed {

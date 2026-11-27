@@ -18,7 +18,7 @@ Details  editor
     /home/user/.local/share/applications/io.example.Editor.desktop
     /home/user/.local/share/icons/hicolor/scalable/apps/io.example.Editor.svg
 
+  No report kept: r reviews the code, a finds out about it.
 
 
-
-↑↓ scroll  esc back  q quit
+↑↓ scroll  r review  a about  esc back  q quit

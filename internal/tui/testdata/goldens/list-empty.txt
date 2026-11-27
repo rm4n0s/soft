@@ -17,4 +17,4 @@ Soft  no programs
 
 
 
-? keys  i install  c check  u update  U update all  d remove  q quit
+? keys  i install  c check  u update  U update all  d remove  r review  q quit

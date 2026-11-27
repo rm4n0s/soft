@@ -13,6 +13,7 @@ Details  tool
   checked       never
   menu entry    none: the module names no desktop application
 
+  No report kept: r reviews the code, a finds out about it.
 
 
 
@@ -20,5 +21,4 @@ Details  tool
 
 
 
-
-↑↓ scroll  esc back  q quit
+↑↓ scroll  r review  a about  esc back  q quit

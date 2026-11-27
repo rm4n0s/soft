@@ -1,0 +1,75 @@
+--- tsoft: key-row
+Settings  Enter or Space changes the selected one
+
+  Keep in the system tray  off                 desktop app
+    The desktop app stays in the tray while it runs; its close button hides it.
+  Start at login           off                 desktop app
+    The desktop app starts when you log in, in the tray when that is on.
+  Look for updates         never
+    When the apps look for updates by themselves. They never install them.
+  Notify about updates     on                  desktop app
+    The desktop app shows a notification when it found updates by itself.
+  Theme                    as the system       desktop app
+    Light, dark, or as the system says.
+  Language model           none
+    The Claude model of reviews and about. With none, nothing is sent.
+> Claude API key           not stored
+    Kept in the desktop's keyring and never shown; Enter asks for it.
+
+
+
+
+
+
+
+↑↓ move  enter change  esc back
+--- tsoft: key-field
+Settings  Enter or Space changes the selected one
+
+  Keep in the system tray  off                 desktop app
+    The desktop app stays in the tray while it runs; its close button hides it.
+  Start at login           off                 desktop app
+    The desktop app starts when you log in, in the tray when that is on.
+  Look for updates         never
+    When the apps look for updates by themselves. They never install them.
+  Notify about updates     on                  desktop app
+    The desktop app shows a notification when it found updates by itself.
+  Theme                    as the system       desktop app
+    Light, dark, or as the system says.
+  Language model           none
+    The Claude model of reviews and about. With none, nothing is sent.
+> Claude API key           not stored
+    Kept in the desktop's keyring and never shown; Enter asks for it.
+
+
+
+
+
+Key: •••••••••••••••••••
+Type or paste the key; Enter stores it, an empty field removes the stored one.
+enter store  esc cancel
+--- tsoft: key-stored
+Settings  Enter or Space changes the selected one
+
+  Keep in the system tray  off                 desktop app
+    The desktop app stays in the tray while it runs; its close button hides it.
+  Start at login           off                 desktop app
+    The desktop app starts when you log in, in the tray when that is on.
+  Look for updates         never
+    When the apps look for updates by themselves. They never install them.
+  Notify about updates     on                  desktop app
+    The desktop app shows a notification when it found updates by itself.
+  Theme                    as the system       desktop app
+    Light, dark, or as the system says.
+  Language model           none
+    The Claude model of reviews and about. With none, nothing is sent.
+> Claude API key           stored
+    Kept in the desktop's keyring and never shown; Enter asks for it.
+
+
+
+
+
+
+The key is stored in the keyring.
+↑↓ move  enter change  esc back

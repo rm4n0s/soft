@@ -159,6 +159,7 @@ func (m *Model) detailsPage() page {
 			lines = append(lines, "    "+safe(f))
 		}
 	}
+	lines = append(lines, m.detailsReports(p.Name)...)
 	return page{title: "Details", subtitle: safe(p.Name), lines: lines}
 }
 
@@ -187,6 +188,8 @@ func helpPage() page {
 		{"u", "update the selected program"},
 		{"U", "update every program"},
 		{"d", "remove the selected program, its menu entry and icons (asks)"},
+		{"r", "review the selected program's code with Claude (asks)"},
+		{"a", "find out about the selected program and its developer (asks)"},
 		{"l", "the whole output of the last install, check, update or remove"},
 		{"s", "settings"},
 		{"?", "these keys"},

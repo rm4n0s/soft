@@ -67,11 +67,15 @@ func (m *Model) render() string {
 	case modeOutput:
 		return m.drawPage(m.outputPage(), m.outputOffset, pageKeys)
 	case modeDetails:
-		return m.drawPage(m.detailsPage(), m.detailsOffset, pageKeys)
+		return m.drawPage(m.detailsPage(), m.detailsOffset, [][2]string{{"↑↓", "scroll"}, {"r", "review"}, {"a", "about"}, {"esc", "back"}, {"q", "quit"}})
 	case modeHelp:
 		return m.drawPage(helpPage(), m.helpOffset, pageKeys)
-	case modeSettings:
+	case modeSettings, modeKey:
 		return m.settingsPage()
+	case modeAsk:
+		return m.drawPage(m.questionPage(), 0, [][2]string{{"y", "send"}, {"n", "send nothing"}})
+	case modeReport:
+		return m.drawPage(m.reportPage(), m.reportOffset, pageKeys)
 	}
 	lower := m.lower()
 	lines := make([]string, 0, m.height)
@@ -322,7 +326,13 @@ func (m *Model) fieldText() string {
 
 // cursor is where the terminal's cursor is: at the end of the install field, when it is open.
 func (m *Model) cursor() (x, y int, ok bool) {
-	if m.mode != modeInstall || m.width < MinWidth || m.height < MinHeight {
+	if m.width < MinWidth || m.height < MinHeight {
+		return 0, 0, false
+	}
+	if m.mode == modeKey {
+		return len("Key: ") + lenCells(m.keyFieldText()), m.height - footerLines - len(m.pageNotice()) - 2, true
+	}
+	if m.mode != modeInstall {
 		return 0, 0, false
 	}
 	lower := m.lower()
@@ -351,6 +361,8 @@ var listKeys = [][2]string{
 	{"u", "update"},
 	{"U", "update all"},
 	{"d", "remove"},
+	{"r", "review"},
+	{"a", "about"},
 	{"enter", "details"},
 	{"s", "settings"},
 	{"l", "output"},

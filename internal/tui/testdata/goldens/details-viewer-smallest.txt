@@ -13,4 +13,4 @@ Details  viewer
   checked       2026-11-27 10:00 UTC (2 h ago)
   menu entry    Viewer (viewer)
   comment       Looks at pictures
-↑↓ scroll  esc back  q quit
+↑↓ scroll  r review  a about  esc back  q quit

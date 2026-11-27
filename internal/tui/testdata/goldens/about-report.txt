@@ -1,0 +1,30 @@
+About  viewer
+
+  About viewer v1.0.0, by Claude Opus 5.5, 2026-11-27 12:00 UTC (just now)
+
+  A small program that does one thing well.
+
+  License: MIT
+  Platforms: Linux
+  Needs: a display
+
+  Developer: Someone (a person)
+  Profile: https://example.com/someone
+  Activity: active
+  Other projects: tools
+
+  Sources:
+    https://example.com/someone/viewer
+
+
+
+
+
+
+
+
+
+
+
+
+↑↓ scroll  esc back  q quit

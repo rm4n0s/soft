@@ -12,5 +12,5 @@ Settings  Enter or Space changes the selected one
     Light, dark, or as the system says.
   Language model           none
     The Claude model of reviews and about. With none, nothi…
-
+  Claude API key           not stored
 ↑↓ move  enter change  esc back

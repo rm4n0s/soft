@@ -193,6 +193,7 @@ var messages = map[string]string{
 	"LLMModelNotChosen":         "No language model is chosen, so nothing is sent. Choose one: soft settings llm.model claude-opus-5-5 (or in the settings of tsoft or gsoft).",
 	"ClaudeNotConfirmed":        "Soft cannot ask without a terminal, so nothing was sent. Give --yes to send without asking.",
 	"ReviewDeclined":            "Nothing was sent.",
+	"TUIQuestionCancelled":      "The question was cancelled, so nothing was sent.",
 	"AboutDeclined":             "Nothing was sent.",
 	"ReviewNothingToSend":       "Nothing of the source of {program} can be sent: it has no text file Soft sends.",
 	"AboutNothingToSend":        "Nothing of the source of {program} can be sent: it has no text file Soft sends.",

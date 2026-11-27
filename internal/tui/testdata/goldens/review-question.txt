@@ -1,0 +1,24 @@
+Review  viewer
+
+  Soft will send the source of viewer v1.0.0 to Claude Opus 5.5
+  (claude-opus-5-5) for a review of its code, over the Claude API:
+    12 files, 47 KiB, about 13,775 tokens.
+    Left out: logo.png, vendor/.
+
+  Send it? y sends; n or Esc sends nothing.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+y send  n send nothing

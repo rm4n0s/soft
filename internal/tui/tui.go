@@ -12,6 +12,7 @@ import (
 	"github.com/rm4n0s/errors"
 	"github.com/rm4n0s/soft/internal/app"
 	"github.com/rm4n0s/soft/internal/core/settings"
+	"github.com/rm4n0s/soft/internal/core/store"
 )
 
 // The smallest terminal the TUI draws in; a smaller one shows "Terminal too small".
@@ -30,6 +31,12 @@ type Application interface {
 	Settings(ctx context.Context) (settings.Snapshot, error)
 	Set(ctx context.Context, key string, value any) error
 	SetLastCheck(ctx context.Context, t time.Time) error
+	Review(ctx context.Context, name string, confirm app.Confirm, progress app.Progress) (app.Report, error)
+	About(ctx context.Context, name string, confirm app.Confirm, progress app.Progress) (app.Report, error)
+	Reports(ctx context.Context, name string) ([]app.Report, error)
+	KeyStatus(ctx context.Context) (bool, error)
+	SetKey(ctx context.Context, key string) error
+	RemoveKey(ctx context.Context) (bool, error)
 }
 
 // Options are what a Model is made with.
@@ -62,6 +69,12 @@ const (
 	modeSettings
 	// modeHelp: every key.
 	modeHelp
+	// modeAsk: the question of a review or about, whether to send.
+	modeAsk
+	// modeReport: the report a review or about just made.
+	modeReport
+	// modeKey: the field that asks for the Claude API key, on the settings page.
+	modeKey
 )
 
 // Model is the TUI's state, a tea.Model.
@@ -110,6 +123,24 @@ type Model struct {
 	settingsFailure string
 	// tick returns the command that sends the next tickMsg.
 	tick func() tea.Cmd
+
+	// question is the question of a review or about that waits for its answer, nil when none.
+	question *questionMsg
+	// report is the report shown on its page; reportOffset the first line drawn.
+	report       *app.Report
+	reportOffset int
+	// reports are the reports kept of the programs whose details were shown, by name;
+	// reportsFailure the sentence of why a program's reports could not be read.
+	reports        map[string][]app.Report
+	reportsFailure map[string]string
+
+	// keyField is what was typed into the key field; it is never drawn, and it is overwritten
+	// when the field closes.
+	keyField []rune
+	// keyKnown says that the keyring was asked whether a key is stored; keyStored is its answer,
+	// keyFailure the sentence of why it could not answer.
+	keyKnown, keyStored bool
+	keyFailure          string
 }
 
 // noticeLine is a line of the notice.
@@ -172,13 +203,24 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.receiveSettings(msg)
 	case setMsg:
 		return m, m.receiveSet(msg)
+	case questionMsg:
+		return m, m.receiveQuestion(msg)
+	case reportsMsg:
+		m.receiveReports(msg)
+	case keyStatusMsg:
+		m.receiveKeyStatus(msg)
+	case keyDoneMsg:
+		return m, m.receiveKeyDone(msg)
 	case tickMsg:
 		// The settings are read again before each check they start: another program may have
 		// changed them.
 		return m, tea.Batch(m.tick(), m.loadSettings(forTick))
 	case tea.PasteMsg:
-		if m.mode == modeInstall {
+		switch m.mode {
+		case modeInstall:
 			m.typeText(msg.Content)
+		case modeKey:
+			m.typeKey(msg.Content)
 		}
 	case tea.KeyPressMsg:
 		return m, m.key(msg)
@@ -235,6 +277,11 @@ func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
 	switch m.mode {
 	case modeInstall:
 		return m.installKey(msg)
+	case modeKey:
+		return m.keyKey(msg)
+	case modeAsk:
+		m.answer(k == "y")
+		return nil
 	case modeRemove:
 		m.mode = modeList
 		if k == "y" {
@@ -246,6 +293,9 @@ func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
 		if k == "y" || k == "ctrl+c" {
 			return m.cancelAndQuit()
 		}
+		if m.question != nil {
+			m.mode = modeAsk // the question still waits for its answer
+		}
 		return nil
 	}
 	m.notice = nil // a notice goes away with the next key
@@ -253,7 +303,12 @@ func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
 	case modeOutput:
 		return m.pageKey(k, &m.outputOffset, len(m.last.output), true)
 	case modeDetails:
+		if k == "r" || k == "a" {
+			return m.operationKey(k)
+		}
 		return m.pageKey(k, &m.detailsOffset, len(m.detailsPage().lines), false)
+	case modeReport:
+		return m.pageKey(k, &m.reportOffset, len(m.reportPage().lines), false)
 	case modeHelp:
 		return m.pageKey(k, &m.helpOffset, len(helpPage().lines), false)
 	case modeSettings:
@@ -282,12 +337,13 @@ func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
 	case "enter":
 		if m.selected < len(m.programs) {
 			m.mode, m.details, m.detailsOffset = modeDetails, m.programs[m.selected].Name, 0
+			return m.loadReports(m.details)
 		}
 	case "s":
 		return m.openSettings()
 	case "?":
 		m.mode, m.helpOffset = modeHelp, 0
-	case "i", "c", "u", "U", "d":
+	case "i", "c", "u", "U", "d", "r", "a":
 		return m.operationKey(k)
 	}
 	return nil
@@ -318,6 +374,9 @@ func (m *Model) operationKey(k string) tea.Cmd {
 	if m.selected < len(m.programs) {
 		selected = m.programs[m.selected].Name
 	}
+	if m.mode == modeDetails {
+		selected = m.details
+	}
 	switch k {
 	case "i":
 		m.mode, m.field = modeInstall, nil
@@ -334,6 +393,14 @@ func (m *Model) operationKey(k string) tea.Cmd {
 	case "d":
 		if selected != "" {
 			m.mode, m.removing = modeRemove, selected
+		}
+	case "r":
+		if selected != "" {
+			return m.startAsk(selected, store.ReportReview)
+		}
+	case "a":
+		if selected != "" {
+			return m.startAsk(selected, store.ReportAbout)
 		}
 	}
 	return nil

@@ -1,0 +1,50 @@
+Details  viewer
+
+  name          viewer
+  state         update available (v1.1.0)
+  version       v1.0.0
+  query         latest
+  package       example.com/viewer/cmd/viewer
+  module        example.com/viewer
+  built with    go1.27.4
+  file          /home/user/go/bin/viewer
+  installed     2026-11-07 12:00 UTC (20 d ago)
+  updated       2026-11-07 12:00 UTC (20 d ago)
+  checked       2026-11-27 10:00 UTC (2 h ago)
+  menu entry    Viewer (viewer)
+  comment       Looks at pictures
+
+  Files Soft wrote for the menu:
+    /home/user/.local/share/applications/viewer.desktop
+    /home/user/.local/share/icons/hicolor/256x256/apps/viewer.png
+    /home/user/.local/share/icons/hicolor/scalable/apps/viewer.svg
+
+  Review of viewer v1.0.0, by Claude Opus 5.5, 2026-11-27 12:00 UTC (just now)
+
+  Verdict: concerns
+  It reads your configuration and sends a crash report home.
+
+  MEDIUM  Sends crash reports  (report.go:41)
+    On a crash it posts the stack to crash.example.com.
+    What to do: Turn it off with --no-reports.
+
+  INFO  Reads its configuration
+    From ~/.config/viewer.
+
+  A review is advice from a model that read code written by others, and can be
+  misled by it; it is no guarantee.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+↑↓ scroll  r review  a about  esc back  q quit

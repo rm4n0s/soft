@@ -1,0 +1,24 @@
+Review  viewer
+
+  Review of viewer v1.0.0, by Claude Opus 5.5, 2026-11-27 12:00 UTC (just now)
+
+  Verdict: concerns
+  It reads your configuration and sends a crash report home.
+
+  MEDIUM  Sends crash reports  (report.go:41)
+    On a crash it posts the stack to crash.example.com.
+    What to do: Turn it off with --no-reports.
+
+  INFO  Reads its configuration
+    From ~/.config/viewer.
+
+  A review is advice from a model that read code written by others, and can be
+  misled by it; it is no guarantee.
+
+
+
+
+
+
+
+↑↓ scroll  esc back  q quit

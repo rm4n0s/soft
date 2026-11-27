@@ -13,6 +13,7 @@ Details  lint
   checked       2026-11-27 10:00 UTC (2 h ago)
   menu entry    none: installed with --no-desktop
 
+  No report kept: r reviews the code, a finds out about it.
 
 
 
@@ -20,5 +21,4 @@ Details  lint
 
 
 
-
-↑↓ scroll  esc back  q quit
+↑↓ scroll  r review  a about  esc back  q quit

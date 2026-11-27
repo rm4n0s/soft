@@ -17,4 +17,4 @@ Soft  30 programs
   program-16  v1.0.15
 > program-17  v1.0.16
 
-? keys  i install  c check  u update  U update all  d remove  q quit
+? keys  i install  c check  u update  U update all  d remove  r review  q quit

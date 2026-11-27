@@ -1,0 +1,323 @@
+package app
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/rm4n0s/errors"
+	"github.com/rm4n0s/soft/internal/core/sanitize"
+)
+
+// maxMessageValue is the most characters of one value put into a sentence, maxMessageText the
+// most of an error's own text shown when it has no sentence, and outputLines how many of the
+// last lines of a failed Go command follow its sentence.
+const (
+	maxMessageValue = 160
+	maxMessageText  = 300
+	outputLines     = 5
+)
+
+// messages holds the sentence of every error Tag that an operation, the opening of the
+// application or a setting can give to a program. It is never changed after the program starts.
+//
+// A sentence says what happened and, when there is something to do, what to do. Placeholders:
+// {key} is the metadata value of that key, {cause} the text of the wrapped error (what the
+// system said), {message} the error's own message. Every value is made safe before it is put
+// in. TestEveryTagHasAMessage checks that every Tag has an entry.
+var messages = map[string]string{
+	// The application and the command line.
+	"AppOpenCancelled":        "Soft was not opened: it was cancelled.",
+	"AppBinDirUnknown":        "The Go command does not say where go install puts programs. Give the folder with --bin-dir.",
+	"AppExecutableUnknown":    "Soft cannot find its own program file: {cause}.",
+	"FlagsInvalid":            "The command line is not right: {cause}. Run with --help to see the flags.",
+	"FlagsHelp":               "Run with --help to see the flags.",
+	"FlagsUnexpectedArgument": "This program takes flags only, not {argument}. Run with --help to see them.",
+	"FlagsDirInvalid":         "The folder {dir} cannot be made absolute: {cause}.",
+	"LogLevelInvalid":         "The log level must be debug, info, warn or error, not {level}.",
+
+	// Install, check, update and remove.
+	"InstallNoArguments":   "Name at least one package to install, such as github.com/someone/app/cmd/app@latest.",
+	"InstallBinDirFailed":  "The programs folder {dir} cannot be made: {cause}.",
+	"InstallStagingFailed": "A folder to build in cannot be made in {dir}: {cause}.",
+	"InstallListFailed":    "What go install built cannot be read in {dir}: {cause}.",
+	"InstallNothingBuilt":  "go install built no program for {arg}. Is it a main package?",
+	"ProgramNameTaken":     "A program named {program} is installed from {installed}. Remove it first, then install {package}.",
+	"InstallMoveFailed":    "{program} cannot be moved into the programs folder ({path}): {cause}.",
+	"ProgramNotInstalled":  "No program named {program} is installed by Soft.",
+	"RemoveNoNames":        "Name at least one program to remove.",
+	"RemoveProgramFailed":  "The file of {program} ({path}) cannot be removed: {cause}.",
+
+	// Arguments.
+	"ArgumentEmpty":          "{arg} names no package. Give an import path, such as github.com/someone/app/cmd/app.",
+	"ArgumentLocalPath":      "{arg} is a folder of this computer. Soft installs packages by their import path, such as github.com/someone/app/cmd/app.",
+	"ArgumentInvalid":        "{arg} is not an import path of a package.",
+	"ArgumentVersionInvalid": "The version after @ in {arg} is not one the Go command takes. Use latest, a version such as v1.2.3, a branch or a commit.",
+
+	// The Go command.
+	"GoNotFound":              "The Go command was not found at {path}.",
+	"GoNotInPath":             "The Go command was not found. Install Go, or give its path with --go or SOFT_GO.",
+	"GoEnvStartFailed":        "The Go command ({path}) cannot be started: {cause}.",
+	"GoEnvFailed":             "The Go command cannot tell its setup: {cause}.",
+	"GoEnvAnswerInvalid":      "The Go command's setup cannot be read: {cause}.",
+	"GoEnvVersionMissing":     "The Go command did not say its version.",
+	"GoEnvCancelled":          "Asking the Go command for its setup was cancelled.",
+	"GoInstallArgInvalid":     "{arg} cannot be given to go install.",
+	"GoInstallStartFailed":    "The Go command ({path}) cannot be started: {cause}.",
+	"GoInstallFailed":         "go install {arg} failed.",
+	"GoInstallCancelled":      "Building {arg} was cancelled.",
+	"GoResolveArgInvalid":     "{module}@{query} cannot be given to the Go command.",
+	"GoResolveStartFailed":    "The Go command ({path}) cannot be started: {cause}.",
+	"GoResolveFailed":         "The Go command cannot say which version {query} of {module} is.",
+	"GoResolveAnswerInvalid":  "The Go command's answer about {module}@{query} cannot be read: {cause}.",
+	"GoResolveVersionMissing": "The Go command named no version for {module}@{query}.",
+	"GoResolveCancelled":      "Looking for updates of {module} was cancelled or took too long.",
+	"GoDownloadArgInvalid":    "{module}@{version} cannot be given to the Go command.",
+	"GoDownloadStartFailed":   "The Go command ({path}) cannot be started: {cause}.",
+	"GoDownloadFailed":        "The source of {module}@{version} cannot be downloaded.",
+	"GoDownloadAnswerInvalid": "The Go command's answer about {module}@{version} cannot be read: {cause}.",
+	"GoDownloadDirMissing":    "The Go command did not say where the source of {module}@{version} is.",
+	"GoDownloadCancelled":     "Downloading {module}@{version} was cancelled.",
+
+	// Build information.
+	"BinfoReadCancelled":  "Reading {path} was cancelled.",
+	"BinfoReadFailed":     "{path} is not a Go program Soft can read: {cause}.",
+	"BinfoModuleMissing":  "{path} was not built from a module.",
+	"BinfoVersionMissing": "{path} does not say which version of {module} it was built from.",
+
+	// The manifest and the packaging/ layout.
+	"ManifestModuleDirInvalid":      "The module's folder {dir} is not an absolute path.",
+	"ManifestModuleDirUnresolved":   "The module's folder {dir} cannot be read: {cause}.",
+	"ManifestAppsInvalid":           "The module's soft.toml must write its applications as [[app]].",
+	"ManifestStringTypeInvalid":     "The module's soft.toml: {key} of application {app} must be a string.",
+	"ManifestBoolTypeInvalid":       "The module's soft.toml: {key} of application {app} must be true or false.",
+	"ManifestListTypeInvalid":       "The module's soft.toml: {key} of application {app} must be a list of strings.",
+	"ManifestListItemTypeInvalid":   "The module's soft.toml: {key} of application {app} must be a list of strings.",
+	"ManifestCmdMissing":            "The module's soft.toml: application {app} has no cmd.",
+	"ManifestCmdInvalid":            "The module's soft.toml: the cmd of application {app} must be \".\" or start with \"./\", not {cmd}.",
+	"ManifestNameMissing":           "The module's soft.toml: application {app} has no name.",
+	"ManifestNameInvalid":           "The module says a name that cannot go into the menu: {name}. A name is 1 to 80 characters on one line.",
+	"ManifestCommentInvalid":        "The module says a comment that cannot go into the menu. A comment is at most 200 characters on one line.",
+	"ManifestTooManyKeywords":       "The module gives an application {count} keywords; 16 at most.",
+	"ManifestKeywordInvalid":        "The module says a keyword that cannot go into the menu: {keyword}.",
+	"ManifestTooManyCategories":     "The module gives an application {count} categories; 8 at most.",
+	"ManifestCategoryInvalid":       "The module says a category that cannot go into the menu: {category}.",
+	"ManifestWMClassInvalid":        "The module says a window class that cannot go into the menu.",
+	"ManifestIDInvalid":             "The module's soft.toml: the id {id} of application {app} cannot name a menu entry.",
+	"ManifestIconPathInvalid":       "The module's soft.toml: the icon path {path} of application {app} is not a path inside the module.",
+	"ManifestIconMissing":           "The module's soft.toml names the icon {path}, which the module does not have.",
+	"ManifestIconNotFile":           "The icon {path} of the module is a link or a folder, not a file.",
+	"ManifestIconOutside":           "The icon {path} of the module is outside the module.",
+	"ManifestIconStatFailed":        "The icon {path} of the module cannot be read: {cause}.",
+	"ManifestIconListFailed":        "The folder of the icons {path} of the module cannot be read: {cause}.",
+	"ManifestIconPatternDirInvalid": "The folder of the icon pattern {path} is outside the module.",
+	"ManifestIconPatternTooBroad":   "The icon pattern {path} of the module must say more of the name than *.",
+	"ManifestTooManyIcons":          "The module gives application {app} more than 32 icon files.",
+	"ManifestCmdDuplicate":          "The module's soft.toml gives two applications the cmd of {package}.",
+	"ManifestIDDuplicate":           "The module's soft.toml gives two applications the id {id}.",
+	"FallbackModuleDirInvalid":      "The module's folder {dir} is not an absolute path.",
+	"FallbackIDInvalid":             "The program's name {program} cannot name a menu entry.",
+	"FallbackGroupMissing":          "The module's {file} has no [Desktop Entry] group.",
+	"FallbackTypeInvalid":           "The module's {file} is not of the type Application.",
+	"FallbackNameMissing":           "The module's {file} has no Name.",
+	"FallbackTerminalInvalid":       "The module's {file} says Terminal={terminal}; it must be true or false.",
+	"FallbackIconStatFailed":        "The icon {path} of the module cannot be read: {cause}.",
+
+	// Icons.
+	"IconStatFailed":       "The icon {path} cannot be read: {cause}.",
+	"IconNotFile":          "The icon {path} is a link or a folder, not a file.",
+	"IconKindUnknown":      "The icon {path} is neither a PNG nor an SVG file.",
+	"IconPNGInvalid":       "The icon {path} is not a PNG that can be read: {cause}.",
+	"IconPNGUndecodable":   "The icon {path} is not a PNG that can be read: {cause}.",
+	"IconPNGTooLarge":      "The icon {path} is {width}×{height} pixels; 4096 at most.",
+	"IconSVGDoctypeSubset": "The icon {path} declares entities in its doctype, which Soft does not install.",
+	"IconSecondSVG":        "The module gives an application more than one SVG icon ({path}).",
+	"IconSizeTwice":        "The module gives an application two icons of {size}×{size} pixels: {path} and {other}.",
+
+	// The menu and the autostart entry.
+	"DesktopIDInvalid":          "{id} cannot name a menu entry.",
+	"DesktopProgramNameInvalid": "{program} cannot be the program of a menu entry.",
+	"DesktopExecPathInvalid":    "The program's path {exec} cannot go into a menu entry.",
+	"DesktopEntryValueInvalid":  "A value of the menu entry {id} holds a character that cannot be written.",
+	"DesktopIconPlanOutside":    "An icon would be written outside the icon folders ({path}).",
+	"DesktopCheckCancelled":     "The menu entry was not checked: it was cancelled.",
+	"DesktopCheckStatFailed":    "{path} cannot be looked at: {cause}.",
+	"DesktopEntryExists":        "A menu entry {path} exists and Soft did not write it for this program. Move it away, or install with --no-desktop.",
+	"IconExists":                "An icon {path} exists and Soft did not write it for this program. Move it away, or install with --no-desktop.",
+	"DesktopInstallCancelled":   "The menu entry was not written: it was cancelled.",
+	"DesktopDirCreateFailed":    "The folder {dir} cannot be made: {cause}.",
+	"DesktopRemoveCancelled":    "The menu entry was not removed: it was cancelled.",
+	"DesktopRemovePathOutside":  "Soft's list names a file outside the menu and icon folders ({path}); Soft does not remove it.",
+	"DesktopRemoveFailed":       "{path} cannot be removed: {cause}.",
+	"DesktopTouchFailed":        "The icon theme {dir} cannot be marked as changed: {cause}.",
+	"AutostartDirUnknown":       "The autostart folder is not known. Set HOME or XDG_CONFIG_HOME.",
+	"AutostartPathInvalid":      "The path of gsoft {program} cannot go into the autostart entry.",
+	"AutostartProgramMissing":   "gsoft is not installed at {program}. Install it first: soft install github.com/rm4n0s/soft/cmd/gsoft@latest.",
+	"AutostartEntryExists":      "An autostart entry {path} exists and Soft did not write it. Move it away first.",
+	"AutostartDirCreateFailed":  "The autostart folder {dir} cannot be made: {cause}.",
+	"AutostartRemoveFailed":     "The autostart entry {path} cannot be removed: {cause}.",
+	"AutostartStatFailed":       "The autostart entry {path} cannot be looked at: {cause}.",
+
+	// Settings.
+	"SettingUnknown":     "There is no setting {key}.",
+	"SettingInvalid":     "That value does not fit the setting {key}.",
+	"SettingTextUnknown": "There is no setting {key}. Run soft settings to see them.",
+	"SettingTextInvalid": "The setting {key} takes {want}, not {value}.",
+
+	// The database.
+	"StoreOpenCancelled":      "Soft's database was not opened: it was cancelled.",
+	"StoreStatFailed":         "Soft's database {path} cannot be looked at: {cause}.",
+	"StoreCreateFailed":       "Soft's database {path} cannot be made: {cause}.",
+	"StoreDriverFailed":       "Soft's database {path} cannot be opened: {cause}.",
+	"StoreOpenFailed":         "{path} is not a database Soft can read: {cause}. Soft does not replace it by itself.",
+	"StoreTablesReadFailed":   "Soft's database {path} cannot be read: {cause}.",
+	"StoreVersionUnsupported": "Soft's database {path} was written by a newer Soft (schema {version}). Use that Soft.",
+	"StoreSchemaUnknown":      "{path} is a database with tables that are not Soft's. Soft does not touch it.",
+	"StoreSchemaFailed":       "Soft's database {path} cannot be set up: {cause}.",
+	"StoreBusy":               "Soft's database {path} is busy with another Soft. Try again in a moment.",
+	"StoreBeginFailed":        "Soft's database {path} cannot be changed: {cause}.",
+	"StoreCommitFailed":       "A change of Soft's database {path} cannot be saved: {cause}.",
+	"StoreProgramsFailed":     "The list of programs cannot be read from {path}: {cause}.",
+	"StoreProgramsReadFailed": "The list of programs cannot be read from {path}: {cause}.",
+	"StoreFilesFailed":        "The menu files of the programs cannot be read from {path}: {cause}.",
+	"StoreFilesScanFailed":    "The menu files of the programs cannot be read from {path}: {cause}.",
+	"StoreFilesReadFailed":    "The menu files of the programs cannot be read from {path}: {cause}.",
+	"StoreRowInvalid":         "A program in Soft's database {path} cannot be read: {cause}.",
+	"StoreGetFailed":          "The program {program} cannot be read from {path}: {cause}.",
+	"StoreProgramInvalid":     "The program {program} lacks what the list needs.",
+	"StorePutFailed":          "{program} cannot be put into the list in {path}: {cause}.",
+	"StorePutFilesFailed":     "The menu files of {program} cannot be put into the list in {path}: {cause}.",
+	"StoreDeleteFailed":       "{program} cannot be taken off the list in {path}: {cause}.",
+	"StoreCheckedFailed":      "What the check found for {program} cannot be saved in {path}: {cause}.",
+	"StoreSettingsFailed":     "The settings cannot be read from {path}: {cause}.",
+	"StoreSettingsScanFailed": "The settings cannot be read from {path}: {cause}.",
+	"StoreSettingsReadFailed": "The settings cannot be read from {path}: {cause}.",
+	"StoreSettingKeyInvalid":  "A setting needs a key.",
+	"StoreSetSettingFailed":   "The setting {key} cannot be saved in {path}: {cause}.",
+	"StoreCloseFailed":        "Soft's database {path} cannot be closed: {cause}.",
+
+	// Folders, files, the lock and the log.
+	"StorageDirNotAbsolute":     "A folder given by a flag or a SOFT_ variable must be an absolute path, not {dir}.",
+	"StorageHomeUnknown":        "HOME is not set, so Soft does not know where to keep its files. Use --state-dir and --data-dir.",
+	"StorageEnsureCancelled":    "Soft's folders were not made: it was cancelled.",
+	"StorageDirCreateFailed":    "The folder {dir} cannot be made: {cause}.",
+	"StorageWriteCancelled":     "{path} was not written: it was cancelled.",
+	"StorageWriteCreateFailed":  "{path} cannot be written: {cause}.",
+	"StorageWriteFailed":        "{path} cannot be written: {cause}.",
+	"StorageWriteChmodFailed":   "The rights of {path} cannot be set: {cause}.",
+	"StorageWriteSyncFailed":    "{path} cannot be written to the disk: {cause}.",
+	"StorageWriteCloseFailed":   "{path} cannot be written: {cause}.",
+	"StorageWriteRenameFailed":  "{path} cannot be put in place: {cause}.",
+	"StorageWriteDirSyncFailed": "{path} was written, but its folder cannot be written to the disk: {cause}.",
+	"StorageReadCancelled":      "{path} was not read: it was cancelled.",
+	"StorageFileNotExist":       "{path} does not exist.",
+	"StorageFileOpenFailed":     "{path} cannot be opened: {cause}.",
+	"StorageFileReadFailed":     "{path} cannot be read: {cause}.",
+	"FileTooLarge":              "{path} is larger than Soft reads ({maxBytes} bytes).",
+	"StorageLockCancelled":      "The lock was not taken: it was cancelled.",
+	"StorageLockOpenFailed":     "The lock {path} cannot be opened: {cause}.",
+	"StorageLockFailed":         "The lock {path} cannot be taken: {cause}.",
+	"Locked":                    "Another Soft is changing the programs ({program}, process {pid}). Wait for it to finish.",
+	"StorageLockWriteFailed":    "The lock {path} cannot be written: {cause}.",
+	"StorageLockReleaseFailed":  "The lock {path} cannot be released: {cause}.",
+	"StorageLockCloseFailed":    "The lock {path} cannot be closed: {cause}.",
+	"LogOpenCancelled":          "The log was not opened: it was cancelled.",
+	"LogOpenFailed":             "The log {path} cannot be opened: {cause}.",
+	"LogWriteAfterClose":        "The log {path} is closed.",
+	"LogReopenFailed":           "The log {path} cannot be opened again: {cause}.",
+	"LogWriteFailed":            "The log {path} cannot be written: {cause}.",
+	"LogRotateFailed":           "The full log {path} cannot be moved aside: {cause}.",
+	"LogCloseFailed":            "The log {path} cannot be closed: {cause}.",
+}
+
+// fileTags are the Tags of the readers of a module's soft.toml and .desktop file, whose own
+// message already says what is wrong; their sentence adds the file and the line.
+var fileTags = map[string]string{
+	"Toml":        "The module's soft.toml cannot be read, line {line}: {message}.",
+	"DesktopFile": "The module's .desktop file cannot be read, line {line}: {message}.",
+}
+
+// Message turns an error into the sentence a program shows (docs/SPEC.md §13). A nil error gives
+// "". An error with a sentence in the table gives that sentence with its placeholders filled in;
+// any other gives its own text, made safe and cut short. A failed Go command's sentence is
+// followed by the last lines it printed. Several joined errors give a sentence each, one per line.
+func Message(err error) string {
+	if err == nil {
+		return ""
+	}
+	all := errors.All(err)
+	if len(all) == 0 {
+		return sanitize.Display(err.Error(), maxMessageText)
+	}
+	lines := make([]string, 0, len(all))
+	for _, e := range all {
+		lines = append(lines, sentence(e))
+	}
+	return strings.Join(lines, "\n")
+}
+
+// sentence is the sentence of one error.
+func sentence(appErr *errors.Error) string {
+	text, ok := messages[appErr.Tag]
+	if !ok {
+		for prefix, t := range fileTags {
+			if strings.HasPrefix(appErr.Tag, prefix) {
+				text, ok = t, true
+			}
+		}
+	}
+	if !ok {
+		return sanitize.Display(appErr.Message, maxMessageText)
+	}
+	out := fill(text, appErr)
+	if tail, ok := appErr.Metadata["output"].(string); ok && tail != "" {
+		lines := strings.Split(strings.TrimRight(tail, "\n"), "\n")
+		if len(lines) > outputLines {
+			lines = lines[len(lines)-outputLines:]
+		}
+		for _, l := range lines {
+			out += "\n  " + sanitize.Display(l, maxMessageText)
+		}
+	}
+	return out
+}
+
+// fill puts the values of the error into the placeholders of a sentence. A key the error does
+// not have gives "?", so that a mistake shows in a test and does not hide the rest.
+func fill(sentence string, appErr *errors.Error) string {
+	var out strings.Builder
+	for {
+		open := strings.IndexByte(sentence, '{')
+		if open < 0 {
+			break
+		}
+		end := strings.IndexByte(sentence[open:], '}')
+		if end < 0 {
+			break
+		}
+		out.WriteString(sentence[:open])
+		out.WriteString(placeholder(sentence[open+1:open+end], appErr))
+		sentence = sentence[open+end+1:]
+	}
+	out.WriteString(sentence)
+	return out.String()
+}
+
+// placeholder returns the value of one placeholder, made safe.
+func placeholder(key string, appErr *errors.Error) string {
+	var value string
+	switch key {
+	case "cause":
+		if appErr.OriginalErr != nil {
+			value = appErr.OriginalErr.Error()
+		}
+	case "message":
+		value = appErr.Message
+	default:
+		v, ok := appErr.Metadata[key]
+		if !ok {
+			return "?"
+		}
+		value = fmt.Sprint(v)
+	}
+	return sanitize.Display(value, maxMessageValue)
+}

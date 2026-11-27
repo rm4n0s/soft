@@ -11,3 +11,4 @@ Every error Tag has a test that asserts its route (CLAUDE.md "Definition of done
 - `StoreSettingsReadFailed`: an error after the last row of a query that started needs the disk to fail in the middle of a read
 - `StoreCommitFailed`: the transaction holds the write lock from its start (`BEGIN IMMEDIATE`), so its commit fails only when the disk does
 - `StoreCloseFailed`: closing a SQLite connection that has no statement open does not fail
+- `AppExecutableUnknown`: `os.Executable` fails on Linux only when `/proc/self/exe` cannot be read, which a test of an ordinary process cannot cause

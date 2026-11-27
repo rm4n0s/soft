@@ -61,6 +61,8 @@ type Options struct {
 	ReadInfo func(ctx context.Context, path string) (binfo.Info, error)
 	// CheckTimeout bounds each question of a check; 60 seconds when zero (docs/SPEC.md §12.2).
 	CheckTimeout time.Duration
+	// Executable is the running program's path; os.Executable when empty. For tests.
+	Executable string
 }
 
 // App is the application behind the three programs. Its methods are safe for concurrent use;
@@ -76,6 +78,8 @@ type App struct {
 	readInfo func(ctx context.Context, path string) (binfo.Info, error)
 	store    *store.Store
 	timeout  time.Duration
+	// executable is the running program's path, when the options gave it.
+	executable string
 
 	mu   sync.Mutex
 	dirs storage.Dirs
@@ -99,6 +103,7 @@ func Open(ctx context.Context, opts Options) (*App, error) {
 	a := &App{
 		program: opts.Program, env: opts.Env, goPath: opts.GoPath, now: opts.Now, log: opts.Logger,
 		desktop: opts.Desktop, readInfo: opts.ReadInfo, dirs: dirs, tool: opts.Go, timeout: opts.CheckTimeout,
+		executable: opts.Executable,
 	}
 	if a.timeout == 0 {
 		a.timeout = defaultCheckTimeout

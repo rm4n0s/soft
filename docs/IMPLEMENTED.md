@@ -181,3 +181,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: none
 - **Manual checks**: none
 - **Glutter issues**: none
+
+## Step 2.3: Sentences, words and flags
+- **Date**: 2026-11-27
+- **Branch**: feat/step-2.3-messages-flags
+- **Summary**: `app.Message` with a sentence for every Tag of the core and the application (placeholders filled from metadata, every value made safe; the last five lines of a failed Go command after its sentence; a sentence per error of a join); the words (`StateWords`, `ProgramState`, `ProgramStateWords`, `StageWords`, `Ago`, `SettingText`, `ChoiceWords`); the shared flags (`Flags.Register`, `NewFlagSet`, `Parse`, `Finish`, `ParseFlags`, `Options`, `FlagsUsage`, `FoldersUsage`, `IsUsageError`); `App.Settings`, `App.Set` with the effect of `login.start`, `App.SetLastCheck` and `App.EnsureAutostart`.
+- **Decisions**: the Tags of the TOML and Desktop Entry readers share one sentence each, with the file, the line and the reader's own message. The shared flags are registered on any flag set, so that `soft` can take them before and after a command. `--go` is made absolute only when it is a path. The icon of the autostart entry is the id of `gsoft`'s menu entry when `gsoft` is installed with one. `Options.Executable` names the running program for tests.
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests, error tags: none untested but the listed ones, `AppExecutableUnknown` added with its reason).
+- **Tests**: every Tag has a sentence and no sentence is stale; every sentence is well formed and ends with a full stop; sentences with hostile values, missing keys, causes, file Tags, unknown Tags, errors of other packages, the tail of a failed Go command and joined errors; the words; the flags, each refusal and which are usage mistakes; settings set and read back, a wrong saved value logged, `login.start` from `gsoft` and from `soft` (with Soft's own icon), `gsoft` missing (nothing saved), `EnsureAutostart` writing the entry again.
+- **Proof**: none
+- **Manual checks**: none
+- **Glutter issues**: none

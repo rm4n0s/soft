@@ -246,9 +246,13 @@ func TestAPausedTurnIsContinued(t *testing.T) {
 		reply{events: stream("claude-opus-5-5", "pause_turn", nil, search)},
 		reply{events: stream("claude-opus-5-5", "end_turn", nil, text(`{"verdict":"found"}`))},
 	)
-	got, err := newClient(t, f, "claude-opus-5-5").Ask(context.Background(), Request{System: "s", User: "u", Schema: schema, WebSearch: true})
+	starts := 0
+	got, err := newClient(t, f, "claude-opus-5-5").Ask(context.Background(), Request{System: "s", User: "u", Schema: schema, WebSearch: true, Started: func() { starts++ }})
 	if err != nil {
 		t.Fatal(err)
+	}
+	if starts != 1 {
+		t.Errorf("Started was called %d times", starts)
 	}
 	if string(got.JSON) != `{"verdict":"found"}` || got.InputTokens != 2400 || got.OutputTokens != 690 {
 		t.Errorf("answer = %+v, %s", got, got.JSON)

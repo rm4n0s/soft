@@ -10,6 +10,9 @@ Commands:
   info <name>                                       everything Soft knows of one program
   remove <name>...                                  take programs and their menu entries away
   settings [<key> [<value>]]                        show or change the settings
+  review [--yes] [--last] <name>                    send a program's source to Claude for a review of
+                                                    its code; --last prints the kept review
+  about [--yes] [--last] <name>                     ask Claude what the program is and who develops it
   key [set | remove]                                whether a Claude API key is in the keyring;
                                                     set reads one from standard input and stores it
   version                                           print the version

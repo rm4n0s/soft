@@ -1,0 +1,20 @@
+$ soft info app
+--- exit status 0
+--- standard output
+name:        app
+package:     github.com/someone/app/cmd/app
+module:      github.com/someone/app
+version:     v1.4.2
+query:       latest
+built with:  go1.27.4
+path:        /home/someone/go/bin/app
+installed:   2026-11-27T10:00:00Z
+updated:     2026-11-27T11:00:00Z
+checked:     2026-11-27T12:00:00Z
+available:   v1.5.0
+last review: 2026-11-27T10:00:00Z, concerns (v1.4.2; soft review --last app)
+menu entry:  App (io.github.someone.app)
+comment:     What it does
+files:       /d/applications/io.github.someone.app.desktop
+             /d/icons/hicolor/256x256/apps/io.github.someone.app.png
+--- standard error

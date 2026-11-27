@@ -16,6 +16,7 @@ import (
 	"github.com/rm4n0s/soft/internal/app"
 	"github.com/rm4n0s/soft/internal/core/errtest"
 	"github.com/rm4n0s/soft/internal/core/settings"
+	"github.com/rm4n0s/soft/internal/core/source"
 	"github.com/rm4n0s/soft/internal/core/store"
 )
 
@@ -29,6 +30,11 @@ type fakeApp struct {
 	// typed is what soft key set reads; keyStored says whether a key is stored.
 	typed     string
 	keyStored bool
+	// terminal says that standard input is a terminal, on which answers are typed.
+	terminal bool
+	answers  []string
+	// reports are the kept reports.
+	reports   []app.Report
 	calls     []string
 	failWith  error
 	settings  map[string]any
@@ -137,6 +143,60 @@ func (f *fakeApp) RemoveKey(context.Context) (bool, error) {
 	return f.keyStored, f.failWith
 }
 
+// hostileReview is a review whose texts came from a model that read hostile code.
+var hostileReview = app.Review{Verdict: app.VerdictConcerns, Summary: "It sends your files home.\x1b[2J", Findings: []app.Finding{
+	{Severity: "high", Title: "Uploads ~/.ssh", File: "main.go", Line: 12, What: "It posts the keys to evil.example.\u202e", Fix: "Do not run it."},
+	{Severity: "info", Title: "Reads its configuration", What: "From ~/.config/viewer."},
+}}
+
+// fakeAbout is what about found.
+var fakeAbout = app.About{Summary: "Looks at pictures.", License: "MIT", Platforms: "Linux", Needs: "a display",
+	Developer: app.Developer{Name: "Someone", Kind: app.DeveloperPerson, Profile: "https://github.com/someone", OtherProjects: []string{"tools"}, Activity: "active"},
+	Sources:   []string{"https://github.com/someone/viewer"}}
+
+// question is the question of the fake's reviews.
+func (f *fakeApp) question(name, kind string) app.Question {
+	return app.Question{Program: name, Kind: kind, Version: "v1.4.2", Model: "claude-opus-5-5", Files: 12, Bytes: 48211, Tokens: 13775,
+		LeftOut: []source.LeftOut{{Path: "logo.png", Why: source.WhyBinary}, {Path: "vendor/", Why: source.WhyFolder}}, WebSearch: kind == store.ReportAbout}
+}
+
+func (f *fakeApp) Review(ctx context.Context, name string, confirm app.Confirm, progress app.Progress) (app.Report, error) {
+	f.record("review", name)
+	ok, err := confirm(ctx, f.question(name, store.ReportReview))
+	if err != nil {
+		return app.Report{}, err
+	}
+	if !ok {
+		return app.Report{}, errors.New("ReviewDeclined", "nothing was sent")
+	}
+	progress(app.Stage{Subject: name, Stage: app.Sending})
+	progress(app.Stage{Subject: name, Stage: app.Waiting})
+	return app.Report{Program: name, Kind: store.ReportReview, Version: "v1.4.2", Model: "claude-opus-5-5", CreatedAt: when, Review: &hostileReview}, f.failWith
+}
+
+func (f *fakeApp) About(ctx context.Context, name string, confirm app.Confirm, _ app.Progress) (app.Report, error) {
+	f.record("about", name)
+	ok, err := confirm(ctx, f.question(name, store.ReportAbout))
+	if err != nil {
+		return app.Report{}, err
+	}
+	if !ok {
+		return app.Report{}, errors.New("AboutDeclined", "nothing was sent")
+	}
+	return app.Report{Program: name, Kind: store.ReportAbout, Version: "v1.4.2", Model: "claude-haiku-5-5", CreatedAt: when, About: &fakeAbout}, f.failWith
+}
+
+func (f *fakeApp) Reports(_ context.Context, name string) ([]app.Report, error) {
+	f.record("reports", name)
+	var out []app.Report
+	for _, r := range f.reports {
+		if r.Program == name {
+			out = append(out, r)
+		}
+	}
+	return out, nil
+}
+
 func (f *fakeApp) Close() error {
 	f.record("close")
 	return f.closeErr
@@ -146,13 +206,38 @@ func (f *fakeApp) Close() error {
 func runOver(t *testing.T, f *fakeApp, args ...string) (string, string, int) {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
-	readKey := func(io.Writer) (string, error) { return f.typed, nil }
-	status := realMain(args, []string{"HOME=/home/someone", "PATH=/usr/bin"}, readKey, &stdout, &stderr,
+	in := &fakeInput{terminal: f.terminal, lines: f.answers}
+	if f.typed != "" {
+		in.lines = append([]string{f.typed}, f.answers...)
+	}
+	status := realMain(args, []string{"HOME=/home/someone", "PATH=/usr/bin"}, in, &stdout, &stderr,
 		func(_ context.Context, opts app.Options) (application, error) {
 			f.opts = opts
 			return f, nil
 		})
 	return stdout.String(), stderr.String(), status
+}
+
+// fakeInput is standard input with lines typed in advance.
+type fakeInput struct {
+	terminal bool
+	lines    []string
+}
+
+func (in *fakeInput) Terminal() bool { return in.terminal }
+
+func (in *fakeInput) Line(prompt io.Writer, question string, _ bool) (string, error) {
+	if in.terminal {
+		if _, err := io.WriteString(prompt, question+"\n"); err != nil {
+			return "", err
+		}
+	}
+	if len(in.lines) == 0 {
+		return "", nil
+	}
+	line := in.lines[0]
+	in.lines = in.lines[1:]
+	return line, nil
 }
 
 // golden compares data with the golden file of name, or rewrites it with -update-goldens.
@@ -203,6 +288,15 @@ func TestCommandsGolden(t *testing.T) {
 		{"too-many-arguments", &fakeApp{}, []string{"info", "a", "b"}},
 		{"bad-flag", &fakeApp{}, []string{"list", "--nope"}},
 		{"help", &fakeApp{}, []string{"--help"}},
+		{"review", &fakeApp{terminal: true, answers: []string{"y"}}, []string{"review", "app"}},
+		{"review-yes", &fakeApp{}, []string{"review", "--yes", "app"}},
+		{"review-quiet", &fakeApp{}, []string{"--quiet", "review", "--yes", "app"}},
+		{"review-declined", &fakeApp{terminal: true, answers: []string{"n"}}, []string{"review", "app"}},
+		{"review-no-terminal", &fakeApp{}, []string{"review", "app"}},
+		{"review-last", &fakeApp{reports: []app.Report{{Program: "app", Kind: store.ReportReview, Version: "v1.4.1", Model: "claude-opus-5-5", CreatedAt: when, Review: &hostileReview}}}, []string{"review", "--last", "app"}},
+		{"review-last-none", &fakeApp{}, []string{"review", "--last", "app"}},
+		{"about", &fakeApp{terminal: true, answers: []string{"yes"}}, []string{"about", "app"}},
+		{"info-reviewed", &fakeApp{reports: []app.Report{{Program: "app", Kind: store.ReportReview, Version: "v1.4.2", Model: "claude-opus-5-5", CreatedAt: when, Review: &hostileReview}}}, []string{"info", "app"}},
 		{"key", &fakeApp{keyStored: true}, []string{"key"}},
 		{"key-none", &fakeApp{}, []string{"key"}},
 		{"key-set", &fakeApp{typed: "sk-ant-api03-not-printed"}, []string{"key", "set"}},

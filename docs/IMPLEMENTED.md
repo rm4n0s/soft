@@ -358,3 +358,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: none (the step has no proof item)
 - **Manual checks**: none
 - **Glutter issues**: none
+
+## Step 7.1: The operations and the command line
+- **Date**: 2026-11-28
+- **Branch**: feat/step-7.1-review
+- **Summary**: `app.Review`, `app.About` and `app.Reports`. A review or an about follows the order of SPEC §12.5: the model setting and the key first, then the program in the list, its source in the module cache, the selection of `internal/core/source`, the question (`app.Question`, answered by the program's `app.Confirm`), the request to Claude (stages `Sending` and `Waiting`), the answer checked against its schema with its texts cut to their bounds, and the report kept in the database and logged without its text. The prompts and the JSON schemas are those of §7.5; about asks with web search. `app.QuestionWords`, `ReportHeader`, `ReviewLines`, `AboutLines`, `VerdictWords` and `ReviewAdvice` give the words of the reports, every text through `sanitize.Display`. New commands: `soft review [--yes] [--last] <name>` and `soft about [--yes] [--last] <name>`. They ask on a terminal, refuse without one unless `--yes` is given, and `--last` shows the kept report without sending anything. `soft info` gains the line `last review:`. Each new failure has its Tag and a sentence.
+- **Decisions**: the question is asked through a callback that the operation calls after the selection is made, so the person sees what will be sent (files, size, tokens, what is left out, the web search) before anything leaves; a no ends with `ReviewDeclined`/`AboutDeclined` and nothing sent. A Rust program waits for step 8.2 (`ReviewKindUnsupported`). A report of an older version is shown with the version installed now.
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests as a release build, error tags: `ReviewEncodeFailed` added to the exceptions with its reason).
+- **Tests**: over fakes of the keyring, of Claude (a fake Messages API on `127.0.0.1`) and of the Go command: a review kept and shown, about with its developer and sources and web search asked, no model chosen, no key, a no to the question (no request made), a refusal, answers that break the schema (unknown verdict, unknown severity, trailing text), hostile text cut and made safe, a program not installed, a Rust program, a report of an older version, reports that cannot be read. The CLI: goldens of `review`, `review --yes`, `--quiet`, a no, no terminal, `--last` with and without a report, `about`, and `info` with the last review.
+- **Proof**: [7.1-review.txt](implemented-proof-images/7.1-review.txt), [7.1-about.txt](implemented-proof-images/7.1-about.txt) (the goldens of the commands)
+- **Manual checks**: none
+- **Glutter issues**: none

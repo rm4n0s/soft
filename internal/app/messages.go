@@ -189,6 +189,22 @@ var messages = map[string]string{
 	"KeyMissing":                 "No Claude API key is stored. Store one with: soft key set (or in the settings of tsoft or gsoft).",
 	"KeyInvalid":                 "That is not a key Soft can store: a key is 1 to 1000 characters, without spaces.",
 
+	// Reviews and about.
+	"LLMModelNotChosen":         "No language model is chosen, so nothing is sent. Choose one: soft settings llm.model claude-opus-5-5 (or in the settings of tsoft or gsoft).",
+	"ClaudeNotConfirmed":        "Soft cannot ask without a terminal, so nothing was sent. Give --yes to send without asking.",
+	"ReviewDeclined":            "Nothing was sent.",
+	"AboutDeclined":             "Nothing was sent.",
+	"ReviewNothingToSend":       "Nothing of the source of {program} can be sent: it has no text file Soft sends.",
+	"AboutNothingToSend":        "Nothing of the source of {program} can be sent: it has no text file Soft sends.",
+	"ReviewAnswerInvalid":       "Claude's review is not in the form Soft asked for, so it was not kept.",
+	"AboutAnswerInvalid":        "Claude's answer about the program is not in the form Soft asked for, so it was not kept.",
+	"ReviewKindUnsupported":     "Soft cannot read the source of {program} yet.",
+	"ReviewSeverityInvalid":     "Claude's review is not in the form Soft asked for, so it was not kept.",
+	"ReviewProgramNotInstalled": "No program named {program} is installed by Soft.",
+	"ReviewEncodeFailed":        "The report of {program} cannot be written down: {cause}.",
+	"ReportUnreadable":          "A kept report of {program} cannot be read: {cause}. Ask again to replace it.",
+	"ReportKindUnknown":         "A kept report of {program} is not what it says it is. Ask again to replace it.",
+
 	// What is sent of a module.
 	"SourceDirInvalid":    "The module's source {dir} cannot be read: it is not a folder.",
 	"SourceCancelled":     "Choosing what to send was cancelled.",

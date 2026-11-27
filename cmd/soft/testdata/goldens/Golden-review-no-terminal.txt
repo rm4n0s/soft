@@ -1,0 +1,5 @@
+$ soft review app
+--- exit status 1
+--- standard output
+--- standard error
+soft: Soft cannot ask without a terminal, so nothing was sent. Give --yes to send without asking.

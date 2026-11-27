@@ -125,6 +125,9 @@ type Request struct {
 	Schema map[string]any
 	// WebSearch gives the model the web search tool.
 	WebSearch bool
+	// Started, when not nil, is called once, when the answer starts to arrive: the question has
+	// been sent and the model works on it.
+	Started func()
 }
 
 // Answer is what came back.
@@ -193,10 +196,11 @@ func (c *Client) Ask(ctx context.Context, req Request) (Answer, error) {
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
 	p := c.params(req)
+	started := req.Started
 	var answer Answer
 	var text strings.Builder
 	for turn := 0; ; turn++ {
-		msg, err := c.send(ctx, p)
+		msg, err := c.send(ctx, p, &started)
 		if err != nil {
 			return Answer{}, err
 		}
@@ -242,11 +246,15 @@ func (c *Client) Ask(ctx context.Context, req Request) (Answer, error) {
 }
 
 // send sends one request and reads its stream into a message.
-func (c *Client) send(ctx context.Context, p anthropic.BetaMessageNewParams) (anthropic.BetaMessage, error) {
+func (c *Client) send(ctx context.Context, p anthropic.BetaMessageNewParams, started *func()) (anthropic.BetaMessage, error) {
 	stream := c.api.Beta.Messages.NewStreaming(ctx, p)
 	defer func() { _ = stream.Close() }() // the message is read or the error is the one that matters
 	var msg anthropic.BetaMessage
 	for stream.Next() {
+		if *started != nil {
+			(*started)()
+			*started = nil
+		}
 		if err := msg.Accumulate(stream.Current()); err != nil {
 			return msg, errors.NewErr(TagStreamInvalid, err).SetMetadata("model", c.model)
 		}

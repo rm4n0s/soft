@@ -1,0 +1,105 @@
+$ soft review app
+--- exit status 0
+--- standard output
+Review of app v1.4.2, by Claude Opus 5.5, 2026-11-27T10:00:00Z
+
+Verdict: concerns
+It sends your files home.�[2J
+
+HIGH  Uploads ~/.ssh  (main.go:12)
+  It posts the keys to evil.example.�
+  What to do: Do not run it.
+
+INFO  Reads its configuration
+  From ~/.config/viewer.
+
+A review is advice from a model that read code written by others, and can be misled by it; it is no guarantee.
+--- standard error
+Soft will send the source of app v1.4.2 to Claude Opus 5.5 (claude-opus-5-5) for a review of its code, over the Claude API:
+  12 files, 47 KiB, about 13,775 tokens.
+  Left out: logo.png, vendor/.
+Send it? [y/N] 
+sending to Claude…
+waiting for Claude…
+
+$ soft review --yes app
+--- exit status 0
+--- standard output
+Review of app v1.4.2, by Claude Opus 5.5, 2026-11-27T10:00:00Z
+
+Verdict: concerns
+It sends your files home.�[2J
+
+HIGH  Uploads ~/.ssh  (main.go:12)
+  It posts the keys to evil.example.�
+  What to do: Do not run it.
+
+INFO  Reads its configuration
+  From ~/.config/viewer.
+
+A review is advice from a model that read code written by others, and can be misled by it; it is no guarantee.
+--- standard error
+sending to Claude…
+waiting for Claude…
+
+$ soft review app
+--- exit status 1
+--- standard output
+--- standard error
+Soft will send the source of app v1.4.2 to Claude Opus 5.5 (claude-opus-5-5) for a review of its code, over the Claude API:
+  12 files, 47 KiB, about 13,775 tokens.
+  Left out: logo.png, vendor/.
+Send it? [y/N] 
+soft: Nothing was sent.
+
+$ soft review app
+--- exit status 1
+--- standard output
+--- standard error
+soft: Soft cannot ask without a terminal, so nothing was sent. Give --yes to send without asking.
+
+$ soft review --last app
+--- exit status 0
+--- standard output
+Review of app v1.4.1, by Claude Opus 5.5, 2026-11-27T10:00:00Z (installed now: v1.4.2)
+
+Verdict: concerns
+It sends your files home.�[2J
+
+HIGH  Uploads ~/.ssh  (main.go:12)
+  It posts the keys to evil.example.�
+  What to do: Do not run it.
+
+INFO  Reads its configuration
+  From ~/.config/viewer.
+
+A review is advice from a model that read code written by others, and can be misled by it; it is no guarantee.
+--- standard error
+
+$ soft review --last app
+--- exit status 0
+--- standard output
+Nothing of that kind is kept for app. Ask with: soft review app
+--- standard error
+
+$ soft info app
+--- exit status 0
+--- standard output
+name:        app
+package:     github.com/someone/app/cmd/app
+module:      github.com/someone/app
+version:     v1.4.2
+query:       latest
+built with:  go1.27.4
+path:        /home/someone/go/bin/app
+installed:   2026-11-27T10:00:00Z
+updated:     2026-11-27T11:00:00Z
+checked:     2026-11-27T12:00:00Z
+available:   v1.5.0
+last review: 2026-11-27T10:00:00Z, concerns (v1.4.2; soft review --last app)
+menu entry:  App (io.github.someone.app)
+comment:     What it does
+files:       /d/applications/io.github.someone.app.desktop
+             /d/icons/hicolor/256x256/apps/io.github.someone.app.png
+--- standard error
+

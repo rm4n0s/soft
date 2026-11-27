@@ -17,6 +17,7 @@ import (
 	"github.com/rm4n0s/soft/internal/app"
 	"github.com/rm4n0s/soft/internal/core/settings"
 	"github.com/rm4n0s/soft/internal/core/storage"
+	"github.com/rm4n0s/soft/internal/core/store"
 )
 
 const (
@@ -48,6 +49,9 @@ type application interface {
 	KeyStatus(ctx context.Context) (bool, error)
 	SetKey(ctx context.Context, key string) error
 	RemoveKey(ctx context.Context) (bool, error)
+	Review(ctx context.Context, name string, confirm app.Confirm, progress app.Progress) (app.Report, error)
+	About(ctx context.Context, name string, confirm app.Confirm, progress app.Progress) (app.Report, error)
+	Reports(ctx context.Context, name string) ([]app.Report, error)
 	Close() error
 }
 
@@ -60,15 +64,15 @@ func openApp(ctx context.Context, opts app.Options) (application, error) {
 }
 
 func main() {
-	os.Exit(realMain(os.Args[1:], os.Environ(), stdinKey(os.Stdin), os.Stdout, os.Stderr, openApp))
+	os.Exit(realMain(os.Args[1:], os.Environ(), newStdin(os.Stdin), os.Stdout, os.Stderr, openApp))
 }
 
 // realMain is main without os.Exit. It returns the exit status: 0 for success, 2 for a command
 // line that cannot be used (the usage is printed), 1 for anything else.
-func realMain(args, environ []string, readKey keyInput, stdout, stderr io.Writer, open opener) int {
+func realMain(args, environ []string, in input, stdout, stderr io.Writer, open opener) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	err := run(ctx, args, storage.EnvFromList(environ), readKey, stdout, stderr, open)
+	err := run(ctx, args, storage.EnvFromList(environ), in, stdout, stderr, open)
 	if err == nil {
 		return 0
 	}
@@ -115,6 +119,9 @@ Commands:
   info <name>                                       everything Soft knows of one program
   remove <name>...                                  take programs and their menu entries away
   settings [<key> [<value>]]                        show or change the settings
+  review [--yes] [--last] <name>                    send a program's source to Claude for a review of
+                                                    its code; --last prints the kept review
+  about [--yes] [--last] <name>                     ask Claude what the program is and who develops it
   key [set | remove]                                whether a Claude API key is in the keyring;
                                                     set reads one from standard input and stores it
   version                                           print the version
@@ -129,9 +136,9 @@ Flags, before or after the command:
 // cli is one run of the command line.
 type cli struct {
 	stdout, stderr io.Writer
-	// readKey reads the key that soft key set stores.
-	readKey keyInput
-	quiet   bool
+	// in is standard input: the key that soft key set stores, and the answers to questions.
+	in    input
+	quiet bool
 	// err is the first failure to print, kept so that printing stops after it.
 	err error
 }
@@ -158,7 +165,7 @@ func (c *cli) warnf(format string, args ...any) {
 
 // commandFlags are the flags of the commands; each command takes only its own.
 type commandFlags struct {
-	noDesktop, check, json bool
+	noDesktop, check, json, yes, last bool
 }
 
 // parseArgs parses flags anywhere among the arguments: it returns what is not a flag, in order.
@@ -188,9 +195,9 @@ func parseArgs(fs *flag.FlagSet, args []string) ([]string, error) {
 
 // run is the program with its arguments, environment and streams given, so that tests can call
 // it.
-func run(ctx context.Context, args []string, env storage.Env, readKey keyInput, stdout, stderr io.Writer, open opener) error {
+func run(ctx context.Context, args []string, env storage.Env, in input, stdout, stderr io.Writer, open opener) error {
 	var flags app.Flags
-	c := &cli{stdout: stdout, stderr: stderr, readKey: readKey}
+	c := &cli{stdout: stdout, stderr: stderr, in: in}
 	global := app.NewFlagSet(program)
 	flags.Register(global)
 	global.BoolVar(&c.quiet, "quiet", false, "")
@@ -233,6 +240,10 @@ func run(ctx context.Context, args []string, env storage.Env, readKey keyInput, 
 		max = 2
 	case "key":
 		max = 1
+	case "review", "about":
+		fs.BoolVar(&cf.yes, "yes", false, "")
+		fs.BoolVar(&cf.last, "last", false, "")
+		min, max = 1, 1
 	case "version", "help":
 	default:
 		return errors.New(tagCommandUnknown, "there is no command "+command, "command", command)
@@ -293,6 +304,10 @@ func (c *cli) command(ctx context.Context, a application, command string, cf com
 		return c.settings(ctx, a, args)
 	case "key":
 		return c.key(ctx, a, args)
+	case "review":
+		return c.ask(ctx, a, store.ReportReview, cf, args[0])
+	case "about":
+		return c.ask(ctx, a, store.ReportAbout, cf, args[0])
 	}
 	return nil
 }

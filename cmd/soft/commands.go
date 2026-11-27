@@ -226,6 +226,15 @@ func (c *cli) info(ctx context.Context, a application, name string) error {
 		if p.AvailableVersion != "" {
 			rows = append(rows, []string{"available:", p.AvailableVersion})
 		}
+		reports, err := a.Reports(ctx, p.Name)
+		if err != nil {
+			return err
+		}
+		for _, r := range reports {
+			if r.Review != nil {
+				rows = append(rows, []string{"last review:", timeText(r.CreatedAt) + ", " + app.VerdictWords(r.Review.Verdict) + " (" + r.Version + "; soft review --last " + p.Name + ")"})
+			}
+		}
 		switch {
 		case p.Desktop != nil:
 			rows = append(rows, []string{"menu entry:", p.Desktop.Name + " (" + p.Desktop.ID + ")"})

@@ -1,0 +1,24 @@
+$ soft about app
+--- exit status 0
+--- standard output
+About app v1.4.2, by Claude Haiku 5.5, 2026-11-27T10:00:00Z
+
+Looks at pictures.
+
+License: MIT
+Platforms: Linux
+Needs: a display
+
+Developer: Someone (a person)
+Profile: https://github.com/someone
+Activity: active
+Other projects: tools
+
+Sources:
+  https://github.com/someone/viewer
+--- standard error
+Soft will send the source of app v1.4.2 to Claude Opus 5.5 (claude-opus-5-5) to find out about it and its developer, over the Claude API:
+  12 files, 47 KiB, about 13,775 tokens.
+  Claude may also search the web for the project and its developer.
+  Left out: logo.png, vendor/.
+Send it? [y/N] 

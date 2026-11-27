@@ -1,0 +1,17 @@
+$ soft review --last app
+--- exit status 0
+--- standard output
+Review of app v1.4.1, by Claude Opus 5.5, 2026-11-27T10:00:00Z (installed now: v1.4.2)
+
+Verdict: concerns
+It sends your files home.�[2J
+
+HIGH  Uploads ~/.ssh  (main.go:12)
+  It posts the keys to evil.example.�
+  What to do: Do not run it.
+
+INFO  Reads its configuration
+  From ~/.config/viewer.
+
+A review is advice from a model that read code written by others, and can be misled by it; it is no guarantee.
+--- standard error

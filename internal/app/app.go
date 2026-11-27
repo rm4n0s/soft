@@ -73,6 +73,9 @@ type Options struct {
 	// Keyring keeps the API key; the Secret Service of the environment's session bus when nil.
 	// For tests.
 	Keyring Keyring
+	// ClaudeURL is the address of the Claude API; claude.DefaultBaseURL when empty. For tests,
+	// which give a fake on 127.0.0.1.
+	ClaudeURL string
 	// ReadInfo reads a built program's build information; binfo.Read when nil. For tests.
 	ReadInfo func(ctx context.Context, path string) (binfo.Info, error)
 	// CheckTimeout bounds each question of a check; 60 seconds when zero (docs/SPEC.md §12.2).
@@ -84,17 +87,19 @@ type Options struct {
 // App is the application behind the three programs. Its methods are safe for concurrent use;
 // operations that change something take the lock of the state folder (docs/SPEC.md §5.4).
 type App struct {
-	program  string
-	env      storage.Env
-	goPath   string
-	now      func() time.Time
-	log      *slog.Logger
-	logFile  io.Closer
-	desktop  desktop.Desktop
-	keyring  Keyring
-	readInfo func(ctx context.Context, path string) (binfo.Info, error)
-	store    *store.Store
-	timeout  time.Duration
+	program string
+	env     storage.Env
+	goPath  string
+	now     func() time.Time
+	log     *slog.Logger
+	logFile io.Closer
+	desktop desktop.Desktop
+	keyring Keyring
+	// claudeURL is the address of the Claude API, empty for the real one.
+	claudeURL string
+	readInfo  func(ctx context.Context, path string) (binfo.Info, error)
+	store     *store.Store
+	timeout   time.Duration
 	// executable is the running program's path, when the options gave it.
 	executable string
 
@@ -119,7 +124,7 @@ func Open(ctx context.Context, opts Options) (*App, error) {
 	}
 	a := &App{
 		program: opts.Program, env: opts.Env, goPath: opts.GoPath, now: opts.Now, log: opts.Logger,
-		desktop: opts.Desktop, keyring: opts.Keyring, readInfo: opts.ReadInfo, dirs: dirs, tool: opts.Go, timeout: opts.CheckTimeout,
+		desktop: opts.Desktop, keyring: opts.Keyring, claudeURL: opts.ClaudeURL, readInfo: opts.ReadInfo, dirs: dirs, tool: opts.Go, timeout: opts.CheckTimeout,
 		executable: opts.Executable,
 	}
 	if a.timeout == 0 {

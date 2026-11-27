@@ -66,6 +66,10 @@ func StageWords(s StageName) string {
 		return "installing"
 	case Removing:
 		return "removing"
+	case Sending:
+		return "sending to Claude"
+	case Waiting:
+		return "waiting for Claude"
 	case Done:
 		return "done"
 	case Failed:

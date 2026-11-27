@@ -1,0 +1,5 @@
+$ soft review --last app
+--- exit status 0
+--- standard output
+Nothing of that kind is kept for app. Ask with: soft review app
+--- standard error

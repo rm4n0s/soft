@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"io"
 	"os"
@@ -11,7 +12,7 @@ import (
 	"github.com/rm4n0s/soft/internal/core/errtest"
 )
 
-func TestReadKeyLine(t *testing.T) {
+func TestReadLine(t *testing.T) {
 	for in, want := range map[string]string{
 		"sk-ant-key\n":                           "sk-ant-key",
 		"  sk-ant-key \r\n":                      "sk-ant-key",
@@ -20,50 +21,56 @@ func TestReadKeyLine(t *testing.T) {
 		"":                                       "",
 		strings.Repeat("k", maxKeyLine-1) + "\n": strings.Repeat("k", maxKeyLine-1),
 	} {
-		got, err := readKeyLine(strings.NewReader(in))
+		got, err := readLine(bufio.NewReaderSize(strings.NewReader(in), 16))
 		if err != nil || got != want {
-			t.Errorf("readKeyLine(%.20q) = %.20q, %v; want %.20q", in, got, err, want)
+			t.Errorf("readLine(%.20q) = %.20q, %v; want %.20q", in, got, err, want)
 		}
 	}
-	_, err := readKeyLine(strings.NewReader(strings.Repeat("k", maxKeyLine+1)))
-	errtest.Route(t, err, "readKeyLine.SoftKeyTooLong")
+	_, err := readLine(bufio.NewReaderSize(strings.NewReader(strings.Repeat("k", maxKeyLine+1)), 16))
+	errtest.Route(t, err, "readLine.SoftKeyTooLong")
 }
 
-func TestStdinKeyFromAPipe(t *testing.T) {
+// pipe returns the reading end of a pipe into which text was written.
+func pipe(t *testing.T, text string) *os.File {
+	t.Helper()
 	r, w, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = r.Close() }()
-	if _, err := io.WriteString(w, "sk-ant-piped\n"); err != nil {
+	t.Cleanup(func() { _ = r.Close() })
+	if _, err := io.WriteString(w, text); err != nil {
 		t.Fatal(err)
 	}
 	if err := w.Close(); err != nil {
 		t.Fatal(err)
+	}
+	return r
+}
+
+func TestStdinFromAPipe(t *testing.T) {
+	in := newStdin(pipe(t, "sk-ant-piped\nyes\n"))
+	if in.Terminal() {
+		t.Error("a pipe is a terminal")
 	}
 	var prompt strings.Builder
-	got, err := stdinKey(r)(&prompt)
-	if err != nil || got != "sk-ant-piped" {
-		t.Fatalf("stdinKey = %q, %v", got, err)
+	for _, want := range []string{"sk-ant-piped", "yes", ""} {
+		got, err := in.Line(&prompt, "Question? ", true)
+		if err != nil || got != want {
+			t.Fatalf("Line() = %q, %v; want %q", got, err, want)
+		}
 	}
 	if prompt.Len() != 0 {
-		t.Errorf("a pipe was asked for the key: %q", prompt.String())
+		t.Errorf("a pipe was asked: %q", prompt.String())
 	}
 }
 
-func TestStdinKeyFromAClosedFile(t *testing.T) {
-	r, w, err := os.Pipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := w.Close(); err != nil {
-		t.Fatal(err)
-	}
+func TestStdinFromAClosedFile(t *testing.T) {
+	r := pipe(t, "")
 	if err := r.Close(); err != nil {
 		t.Fatal(err)
 	}
-	_, err = stdinKey(r)(io.Discard)
-	errtest.Route(t, err, "readKeyLine.SoftKeyReadFailed")
+	_, err := newStdin(r).Line(io.Discard, "Question? ", false)
+	errtest.Route(t, err, "stdin.Line->readLine.SoftKeyReadFailed")
 }
 
 func TestTheKeyIsNeverPrinted(t *testing.T) {
@@ -81,4 +88,10 @@ func TestKeyActionUnknown(t *testing.T) {
 	open := func(context.Context, app.Options) (application, error) { return &fakeApp{}, nil }
 	err := run(context.Background(), []string{"key", "show"}, nil, nil, io.Discard, io.Discard, open)
 	errtest.Route(t, err, "run.SoftKeyActionUnknown")
+}
+
+func TestReviewWithoutATerminal(t *testing.T) {
+	open := func(context.Context, app.Options) (application, error) { return &fakeApp{}, nil }
+	err := run(context.Background(), []string{"review", "app"}, nil, &fakeInput{}, io.Discard, io.Discard, open)
+	errtest.Route(t, err, "run->cli.command->cli.ask->fakeApp.Review->cli.confirm.func1.ClaudeNotConfirmed")
 }

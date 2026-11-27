@@ -16,7 +16,8 @@ func safe(s string) string {
 	return sanitize.Display(s, maxText)
 }
 
-// buildPrograms builds the Programs page: its title and the list, or what stands for it.
+// buildPrograms builds the Programs page: its title and bar, the list (or what stands for it)
+// with the details of the selected program beside it, and the running operation.
 func (s *softState) buildPrograms(bc m.BuildContext) m.Widget {
 	t := m.ThemeOf(bc)
 	var content m.Widget
@@ -31,18 +32,102 @@ func (s *softState) buildPrograms(bc m.BuildContext) m.Widget {
 				"Applications with a window get a menu entry with their logo.")
 	default:
 		content = m.NewListViewBuilder(func(bc m.BuildContext, i int) m.Widget {
-			return programRow(bc, s.programs[i])
+			return s.programRow(bc, s.programs[i])
 		}, m.ListViewOpts{ItemCount: m.Some(len(s.programs)), Padding: m.NewEdgeInsetsSymmetric(8, 0)})
+		if details := s.buildDetails(bc); details != nil {
+			content = m.NewRow([]m.Widget{
+				m.NewExpanded(content),
+				m.NewVerticalDivider(m.VerticalDividerOpts{Width: m.Some(1.0)}),
+				details,
+			}, m.RowOpts{CrossAxisAlignment: m.CrossAxisAlignmentStretch})
+		}
 	}
 	header := []m.Widget{m.NewText("Programs", m.TextOpts{Style: t.TextTheme.HeadlineSmall})}
 	if s.loaded {
 		header = append(header, m.NewSizedBox(nil, m.SizedBoxOpts{Width: m.Some(12.0)}),
 			m.NewText(counts(s.programs), m.TextOpts{Style: t.TextTheme.BodyMedium.CopyWith(m.TextStyleOpts{Color: m.Some(t.ColorScheme.OnSurfaceVariant())})}))
 	}
-	return m.NewColumn([]m.Widget{
-		m.NewPadding(m.NewEdgeInsetsFromLTRB(24, 20, 24, 8), m.NewRow(header, m.RowOpts{CrossAxisAlignment: m.CrossAxisAlignmentBaseline, TextBaseline: m.TextBaselineAlphabetic})),
+	children := []m.Widget{
+		m.NewPadding(m.NewEdgeInsetsFromLTRB(24, 20, 24, 0), m.NewRow(header, m.RowOpts{CrossAxisAlignment: m.CrossAxisAlignmentBaseline, TextBaseline: m.TextBaselineAlphabetic})),
+		m.NewPadding(m.NewEdgeInsetsFromLTRB(24, 12, 24, 4), s.buildBar(bc)),
 		m.NewExpanded(content),
-	}, m.ColumnOpts{CrossAxisAlignment: m.CrossAxisAlignmentStretch})
+	}
+	if s.op != nil {
+		children = append(children, s.buildProgress(bc))
+	}
+	return m.NewColumn(children, m.ColumnOpts{CrossAxisAlignment: m.CrossAxisAlignmentStretch})
+}
+
+// idle returns f while no operation runs, and nil (a disabled button) while one does.
+func (s *softState) idle(f func()) func() {
+	if s.op != nil {
+		return nil
+	}
+	return f
+}
+
+// buildBar builds the bar above the list: Install…, Check for updates and Update all.
+func (s *softState) buildBar(bc m.BuildContext) m.Widget {
+	outdated := false
+	for _, p := range s.programs {
+		st := app.ProgramState(p.Program)
+		outdated = outdated || st == app.Outdated || st == app.Missing
+	}
+	var checkFn, updateAllFn func()
+	if len(s.programs) > 0 {
+		checkFn = s.idle(func() { s.check(bc) })
+	}
+	if outdated {
+		updateAllFn = s.idle(func() { s.update(bc, nil) })
+	}
+	return m.NewWrap([]m.Widget{
+		m.NewFilledButtonIcon(s.idle(func() { s.askInstall(bc) }), m.NewText("Install…"), m.FilledButtonIconOpts{Icon: m.NewIcon(m.Icons.Add())}),
+		m.NewOutlinedButtonIcon(checkFn, m.NewText("Check for updates"), m.OutlinedButtonIconOpts{Icon: m.NewIcon(m.Icons.Refresh())}),
+		m.NewOutlinedButtonIcon(updateAllFn, m.NewText("Update all"), m.OutlinedButtonIconOpts{Icon: m.NewIcon(m.Icons.SystemUpdateAlt())}),
+	}, m.WrapOpts{Spacing: 8, RunSpacing: 8})
+}
+
+// buildProgress builds the running operation: what runs and its stage, the output panel that
+// can be opened, and Cancel.
+func (s *softState) buildProgress(bc m.BuildContext) m.Widget {
+	t := m.ThemeOf(bc)
+	op := s.op
+	text := op.title + "…"
+	if op.stage.Stage != "" {
+		text += "  " + safe(op.stage.Subject) + ": " + app.StageWords(op.stage.Stage)
+	}
+	outputLabel := "Show output"
+	if s.outputOpen {
+		outputLabel = "Hide output"
+	}
+	var cancel func()
+	if op.ctx.Err() == nil {
+		cancel = func() { op.cancel(); s.SetState(func() {}) }
+	} else {
+		text = "Cancelling: " + text
+	}
+	children := []m.Widget{
+		m.NewLinearProgressIndicator(),
+		m.NewPadding(m.NewEdgeInsetsFromLTRB(24, 8, 16, 8), m.NewRow([]m.Widget{
+			m.NewExpanded(m.NewText(text, m.TextOpts{MaxLines: m.Some(1), Overflow: m.TextOverflowEllipsis})),
+			m.NewTextButton(func() { s.SetState(func() { s.outputOpen = !s.outputOpen }) }, m.NewText(outputLabel)),
+			m.NewSizedBox(nil, m.SizedBoxOpts{Width: m.Some(8.0)}),
+			m.NewOutlinedButton(cancel, m.NewText("Cancel")),
+		})),
+	}
+	if s.outputOpen {
+		lines := op.output
+		if len(lines) == 0 {
+			lines = []string{"Nothing was printed yet."}
+		}
+		children = append(children, m.NewContainer(
+			m.NewListViewBuilder(func(bc m.BuildContext, i int) m.Widget {
+				return m.NewText(lines[len(lines)-1-i], m.TextOpts{Style: t.TextTheme.BodySmall})
+			}, m.ListViewOpts{ItemCount: m.Some(len(lines)), Reverse: true}),
+			m.ContainerOpts{Height: m.Some(140.0), Padding: m.NewEdgeInsetsFromLTRB(24, 0, 24, 8)}))
+	}
+	return m.NewContainer(m.NewColumn(children, m.ColumnOpts{MainAxisSize: m.MainAxisSizeMin, CrossAxisAlignment: m.CrossAxisAlignmentStretch}),
+		m.ContainerOpts{Color: m.Some(t.ColorScheme.SurfaceContainer())})
 }
 
 // counts says how many programs there are and how many can be updated.
@@ -83,31 +168,45 @@ func (s *softState) message(bc m.BuildContext, icon m.IconData, title, text stri
 	}, m.ColumnOpts{MainAxisSize: m.MainAxisSizeMin})))
 }
 
-// programRow is a row of the list: the icon, the menu name and the program's name, the version
-// and the state.
-func programRow(bc m.BuildContext, p listed) m.Widget {
+// programRow is a row of the list: the icon, the menu name and the program's name, the version,
+// the state, and the buttons Update (when outdated or missing) and Remove. A tap selects it.
+func (s *softState) programRow(bc m.BuildContext, p listed) m.Widget {
 	t := m.ThemeOf(bc)
-	title := safe(p.Name)
-	if p.Desktop != nil && p.Desktop.Name != "" {
-		title = safe(p.Desktop.Name)
-	}
 	subtitle := safe(p.Name) + " · " + safe(p.Version)
-	var state m.Widget
+	trailing := []m.Widget{}
+	st := app.ProgramState(p.Program)
 	if words := app.ProgramStateWords(p.Program); words != "" {
 		color := t.ColorScheme.OnSurfaceVariant()
-		switch app.ProgramState(p.Program) {
+		switch st {
 		case app.Outdated:
 			color = t.ColorScheme.Primary()
 		case app.Missing:
 			color = t.ColorScheme.Error()
 		}
-		state = m.NewText(safe(words), m.TextOpts{Style: t.TextTheme.LabelLarge.CopyWith(m.TextStyleOpts{Color: m.Some(color)})})
+		trailing = append(trailing, m.NewText(safe(words), m.TextOpts{Style: t.TextTheme.LabelLarge.CopyWith(m.TextStyleOpts{Color: m.Some(color)})}))
 	}
+	if st == app.Outdated || st == app.Missing {
+		trailing = append(trailing, m.NewSizedBox(nil, m.SizedBoxOpts{Width: m.Some(12.0)}),
+			m.NewFilledButtonTonal(s.idle(func() { s.update(bc, []string{p.Name}) }), m.NewText("Update")))
+	}
+	trailing = append(trailing, m.NewSizedBox(nil, m.SizedBoxOpts{Width: m.Some(4.0)}),
+		m.NewIconButton(s.idle(func() { s.askRemove(bc, p) }), m.NewIcon(m.Icons.DeleteOutline()), m.IconButtonOpts{Tooltip: "Remove " + title(p)}))
+	name := p.Name
 	return m.NewListTile(m.ListTileOpts{
 		Leading:        programIcon(bc, p, 40),
-		Title:          m.NewText(title, m.TextOpts{MaxLines: m.Some(1), Overflow: m.TextOverflowEllipsis}),
+		Title:          m.NewText(title(p), m.TextOpts{MaxLines: m.Some(1), Overflow: m.TextOverflowEllipsis}),
 		Subtitle:       m.NewText(subtitle, m.TextOpts{MaxLines: m.Some(1), Overflow: m.TextOverflowEllipsis}),
-		Trailing:       state,
-		ContentPadding: m.NewEdgeInsetsSymmetric(0, 24),
+		Trailing:       m.NewRow(trailing, m.RowOpts{MainAxisSize: m.MainAxisSizeMin}),
+		ContentPadding: m.NewEdgeInsetsFromLTRB(24, 0, 12, 0),
+		Selected:       s.selected == name,
+		OnTap: func() {
+			s.SetState(func() {
+				if s.selected == name {
+					s.selected = ""
+				} else {
+					s.selected = name
+				}
+			})
+		},
 	})
 }

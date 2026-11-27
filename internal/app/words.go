@@ -220,3 +220,17 @@ func plural(n int, one, many string) string {
 	}
 	return fmt.Sprintf("%d %s", n, many)
 }
+
+// WhenWords writes a time for the details of a program: in UTC, with how long ago when that is
+// less than a month ("2026-11-24 12:00 UTC (3 d ago)"), and "never" for a zero time. UTC keeps
+// what the UIs show the same on every machine.
+func WhenWords(t, now time.Time) string {
+	if t.IsZero() {
+		return "never"
+	}
+	text := t.UTC().Format("2006-01-02 15:04 UTC")
+	if now.Sub(t) < 30*24*time.Hour {
+		text += " (" + Ago(t, now) + ")"
+	}
+	return text
+}

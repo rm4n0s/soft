@@ -4,9 +4,13 @@
 # (docs/IMPLEMENTATION.md "Proof methods", method D). soft and gsoft are built first, with the
 # user's Go setup, and put in PATH.
 #
-# Usage: scripts/proof.sh <out.png> [--size 900x600] [--after <seconds>] [--proxy <fixture folder>]
-#                         [--before '<command>']... [--during '<command>']... -- [gsoft args]
+# Usage: scripts/proof.sh <out.png> [--size 900x600] [--after <seconds>] [--x11]
+#                         [--proxy <fixture folder>] [--before '<command>']...
+#                         [--during '<command>']... -- [gsoft args]
 #
+#   --x11             run under a headless X server (scripts/headless-x11.sh) on Glutter's X11
+#                     backend instead, so that --during can type and click with xdotool (no tool
+#                     in this setup types into a Wayland window); the window is at 0,0
 #   --size WxH        the output's size; the window fills it (default 900x600)
 #   --after <s>       seconds to wait after the window appeared (default 1)
 #   --proxy <dir>     a module proxy made from fixture modules (scripts/isolated.sh --proxy)
@@ -14,8 +18,9 @@
 #   --during <cmd>    a command run with bash while the window is shown, before the wait of
 #                     --after: swaymsg, a second gsoft and the like
 #
-# Needs sway, swaymsg, grim and jq. Exit status: 0; 1 when no window appeared or gsoft ended
-# early; 2 when a tool is missing; 64 for a usage mistake.
+# Needs sway, swaymsg, grim and jq; with --x11, Xvfb, xdotool and ImageMagick's import. Exit
+# status: 0; 1 when no window appeared or gsoft ended early; 2 when a tool is missing; 64 for a
+# usage mistake.
 set -euo pipefail
 
 usage() {
@@ -23,11 +28,12 @@ usage() {
   exit 64
 }
 
-# Inside the compositor: proof.sh --inner <out> <after> <actions...> -- [gsoft args]
+# Inside the compositor: proof.sh --inner <out> <after> <wayland|x11> <actions...> -- [gsoft args]
 if [[ "${1:-}" == "--inner" ]]; then
   out="$2"
   after="$3"
-  shift 3
+  display="$4"
+  shift 4
   before=()
   during=()
   while [[ $# -gt 0 && "$1" != "--" ]]; do
@@ -51,7 +57,12 @@ if [[ "${1:-}" == "--inner" ]]; then
       echo "proof.sh: gsoft ended before it mapped a window" >&2
       exit 1
     fi
-    if [[ "$(swaymsg -t get_tree 2>/dev/null | jq '[.. | objects | select((.pid? // 0) > 0)] | length')" -gt 0 ]]; then
+    if [[ "$display" == x11 ]]; then
+      if xdotool search --onlyvisible --name '^Soft$' >/dev/null 2>&1; then
+        mapped=1
+        break
+      fi
+    elif [[ "$(swaymsg -t get_tree 2>/dev/null | jq '[.. | objects | select((.pid? // 0) > 0)] | length')" -gt 0 ]]; then
       mapped=1
       break
     fi
@@ -65,7 +76,11 @@ if [[ "${1:-}" == "--inner" ]]; then
     bash -c "$cmd"
   done
   sleep "$after"
-  grim "$out"
+  if [[ "$display" == x11 ]]; then
+    import -window root "$out"
+  else
+    grim "$out"
+  fi
   exit 0
 fi
 
@@ -74,6 +89,7 @@ out="$1"
 shift
 size="900x600"
 after="1"
+display="wayland"
 fixture=()
 actions=()
 while [[ $# -gt 0 ]]; do
@@ -87,6 +103,10 @@ while [[ $# -gt 0 ]]; do
       [[ $# -ge 2 && "$2" =~ ^[0-9.]+$ ]] || usage
       after="$2"
       shift 2
+      ;;
+    --x11)
+      display="x11"
+      shift
       ;;
     --proxy)
       [[ $# -ge 2 ]] || usage
@@ -105,7 +125,9 @@ while [[ $# -gt 0 ]]; do
     *) usage ;;
   esac
 done
-for tool in sway swaymsg grim jq; do
+tools=(sway swaymsg grim jq)
+[[ "$display" == x11 ]] && tools=(Xvfb xdotool import)
+for tool in "${tools[@]}"; do
   if ! command -v "$tool" >/dev/null 2>&1; then
     echo "proof.sh: $tool is not installed" >&2
     exit 2
@@ -118,7 +140,9 @@ out="$(cd "$(dirname "$out")" && pwd)/$(basename "$out")"
 bin="$(mktemp -d "${TMPDIR:-/tmp}/soft-proof.XXXXXX")"
 trap 'rm -rf "$bin"' EXIT
 (cd "$repo" && CGO_ENABLED=0 go build -o "$bin/soft" ./cmd/soft && CGO_ENABLED=0 go build -o "$bin/gsoft" ./cmd/gsoft)
+headless=("$repo/scripts/headless-wayland.sh")
+[[ "$display" == x11 ]] && headless=(env GLUTTER_BACKEND=x11 "$repo/scripts/headless-x11.sh")
 PATH="$bin:$PATH" HEADLESS_SIZE="$size" HEADLESS_FLOATING=0 timeout -k 10 300 \
   "$repo/scripts/isolated.sh" "${fixture[@]}" -- \
-  "$repo/scripts/headless-wayland.sh" -- \
-  "$repo/scripts/proof.sh" --inner "$out" "$after" "${actions[@]}" -- "$@"
+  "${headless[@]}" -- \
+  "$repo/scripts/proof.sh" --inner "$out" "$after" "$display" "${actions[@]}" -- "$@"

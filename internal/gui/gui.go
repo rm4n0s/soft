@@ -17,6 +17,10 @@ import (
 type Application interface {
 	Programs(ctx context.Context) ([]app.Program, error)
 	ProgramIcon(ctx context.Context, p app.Program) (app.Icon, bool, error)
+	Install(ctx context.Context, args []string, opts app.InstallOptions, progress app.Progress) ([]app.InstallResult, error)
+	Check(ctx context.Context, names []string, progress app.Progress) ([]app.CheckResult, error)
+	Update(ctx context.Context, names []string, progress app.Progress) ([]app.UpdateResult, error)
+	Remove(ctx context.Context, names []string, progress app.Progress) ([]string, error)
 }
 
 // Options are what the desktop UI is made with.
@@ -74,10 +78,27 @@ type softState struct {
 	loaded   bool
 	programs []listed
 	failure  string
+	// reading says that the list is being read.
+	reading bool
+	// selected is the name of the program whose details are shown, "" for none.
+	selected string
+
+	// op is the running operation, nil when none runs; outputOpen says whether its output panel
+	// is open.
+	op         *operation
+	outputOpen bool
+	// lastOutput is the output of the last operation; lastErr its error, for the tests of its
+	// route.
+	lastOutput []string
+	lastErr    error
+
+	// binding is the binding of the app, to post work to the UI thread.
+	binding *m.WidgetsBinding
 }
 
 // InitState reads the list.
 func (s *softState) InitState() {
+	s.binding = m.WidgetsBindingOf(s.Context())
 	s.load()
 }
 
@@ -85,6 +106,7 @@ func (s *softState) InitState() {
 func (s *softState) load() {
 	w := s.Widget()
 	var programs []listed
+	s.reading = true
 	s.GoErr(func(ctx context.Context) error {
 		list, err := w.app.Programs(ctx)
 		if err != nil {
@@ -104,6 +126,7 @@ func (s *softState) load() {
 		return nil
 	}, func(err error) {
 		s.SetState(func() {
+			s.reading = false
 			if err != nil {
 				w.opts.Logger.Error("the list cannot be read", "err", err)
 				s.failure = app.Message(err)

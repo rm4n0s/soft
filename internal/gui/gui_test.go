@@ -57,9 +57,15 @@ func pump(t *testing.T, tester *gluttertest.Tester, fake *apptest.Fake) *softSta
 	var s *softState
 	testutil.Settle(t, tester, func() bool {
 		s = state(tester)
-		return s.loaded || s.failure != ""
+		return !s.reading && (s.loaded || s.failure != "")
 	})
 	return s
+}
+
+// settle waits until no operation runs and the list was read again.
+func settle(t *testing.T, tester *gluttertest.Tester, s *softState) {
+	t.Helper()
+	testutil.Settle(t, tester, func() bool { return s.op == nil && !s.reading })
 }
 
 // state returns the state of the app on the screen.

@@ -100,3 +100,20 @@ func TestResultWords(t *testing.T) {
 		}
 	}
 }
+
+func TestWhenWords(t *testing.T) {
+	now := time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)
+	for _, tt := range []struct {
+		t    time.Time
+		want string
+	}{
+		{time.Time{}, "never"},
+		{now.Add(-3 * 24 * time.Hour), "2026-11-24 12:00 UTC (3 d ago)"},
+		{now.Add(-40 * 24 * time.Hour), "2026-10-18 12:00 UTC"},
+		{now.Add(-2 * time.Hour).In(time.FixedZone("X", 3600)), "2026-11-27 10:00 UTC (2 h ago)"},
+	} {
+		if got := WhenWords(tt.t, now); got != tt.want {
+			t.Errorf("WhenWords(%v) = %q, want %q", tt.t, got, tt.want)
+		}
+	}
+}

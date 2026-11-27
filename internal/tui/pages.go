@@ -170,16 +170,9 @@ func missingNote(missing bool) string {
 	return ""
 }
 
-// when writes a time for the details: in UTC, with how long ago when that is less than a month.
+// when writes a time for the details.
 func (m *Model) when(t time.Time) string {
-	if t.IsZero() {
-		return "never"
-	}
-	text := t.UTC().Format("2006-01-02 15:04 UTC")
-	if m.now().Sub(t) < 30*24*time.Hour {
-		text += " (" + app.Ago(t, m.now()) + ")"
-	}
-	return text
+	return app.WhenWords(t, m.now())
 }
 
 // helpPage is the page of every key.

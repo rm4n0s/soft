@@ -57,7 +57,7 @@ func Run(ctx context.Context, application Application, opts RunOptions) error {
 	defer ticker.Stop()
 	watch := &trayWatch{}
 	soft := NewSoft(application, Options{
-		Now: opts.Now, Logger: logger, Background: opts.Background, Shows: opts.Shows, Ticks: ticker.C, watch: watch,
+		Now: opts.Now, Logger: logger, Background: opts.Background, Shows: opts.Shows, Ticks: ticker.C, watch: watch, askTray: true,
 	})
 	return m.RunAppContext(ctx, soft, m.RunAppOpts{
 		AppID:         AppID,

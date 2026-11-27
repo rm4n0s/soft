@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/rm4n0s/errors"
+	"github.com/rm4n0s/glutter/desktop"
 	"github.com/rm4n0s/glutter/foundation"
 	"github.com/rm4n0s/glutter/gluttertest"
 	m "github.com/rm4n0s/glutter/material"
@@ -64,8 +65,9 @@ type trayApp struct {
 }
 
 // newTrayApp starts the app on a fake desktop with the settings given, and waits until it has
-// read them (and the tray icon is registered, when the tray is on).
-func newTrayApp(t *testing.T, saved map[string]any, opts Options) *trayApp {
+// read them (and the tray icon is registered, when the tray is on); before changes the fake
+// desktop before the app starts.
+func newTrayApp(t *testing.T, saved map[string]any, opts Options, before ...func(*gluttertest.FakeDesktop)) *trayApp {
 	t.Helper()
 	useLinux(t)
 	a := &trayApp{t: t, fake: fakeWithIcons(t), clock: &testClock{now: apptest.Now}, ticks: make(chan time.Time), shows: make(chan struct{})}
@@ -75,6 +77,9 @@ func newTrayApp(t *testing.T, saved map[string]any, opts Options) *trayApp {
 		}
 	}
 	a.tester, a.fd = testutil.NewWithDesktop(t, 900, 600)
+	for _, f := range before {
+		f(a.fd)
+	}
 	opts.Now, opts.Version, opts.Ticks, opts.Shows = a.clock.Now, testVersion, a.ticks, a.shows
 	a.tester.PumpWidget(NewSoft(a.fake, opts))
 	a.settle(func() bool { return a.s.started })
@@ -250,7 +255,7 @@ func TestATrayThatTheDesktopDoesNotShow(t *testing.T) {
 	watch := &trayWatch{}
 	watch.listen(a.s.trayUnavailable)
 	report := watch.report(slog.New(slog.NewTextHandler(&logs, nil)))
-	report(errors.New("TrayUnavailable", "no watcher"))
+	report(errors.New(desktop.TagTrayUnavailable, "no watcher"))
 	report(errors.New("TestSomethingElse", "else"))
 	a.tester.PumpAndSettle()
 	if a.hidden() || a.s.trayAvailable {
@@ -260,6 +265,25 @@ func TestATrayThatTheDesktopDoesNotShow(t *testing.T) {
 		t.Errorf("log = %q", logs.String())
 	}
 	(&trayWatch{}).report(slog.New(slog.DiscardHandler))(errors.New("TrayUnavailable", "nobody listens")) // no listener yet
+}
+
+func TestAskingWhetherTheDesktopShowsTrayIcons(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		before func(*gluttertest.FakeDesktop)
+		want   bool
+	}{
+		{name: "a desktop that shows them", before: func(*gluttertest.FakeDesktop) {}, want: true},
+		{name: "a desktop without a tray", before: (*gluttertest.FakeDesktop).DisableTray, want: false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			a := newTrayApp(t, nil, Options{askTray: true}, tt.before)
+			a.settle(func() bool { return a.s.trayAsked })
+			if a.s.trayAvailable != tt.want {
+				t.Errorf("tray available %v, want %v", a.s.trayAvailable, tt.want)
+			}
+		})
+	}
 }
 
 func TestStartingInTheBackground(t *testing.T) {

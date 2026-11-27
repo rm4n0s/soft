@@ -49,6 +49,9 @@ type Options struct {
 
 	// watch hears from the error reporter that the desktop shows no tray icons (Run sets it).
 	watch *trayWatch
+	// askTray asks the desktop at the start whether it shows tray icons (Run sets it; a test
+	// sets it only over a fake desktop, so that no test asks the session bus).
+	askTray bool
 }
 
 // Soft is the root widget of the desktop app: the theme, the window's pages, and the state of the
@@ -121,8 +124,9 @@ type softState struct {
 	settingsFailure string
 	// settingsReads counts the reads of the settings that run.
 	settingsReads int
-	// trayAvailable says that the desktop shows tray icons, as far as the app knows.
-	trayAvailable bool
+	// trayAvailable says that the desktop shows tray icons, as far as the app knows; trayAsked
+	// that the desktop answered whether it does (or the question failed).
+	trayAvailable, trayAsked bool
 	// programsDir is the programs folder, or why it is not known; "" until it was asked for.
 	programsDir string
 
@@ -164,6 +168,9 @@ func (s *softState) InitState() {
 	}
 	if w.opts.watch != nil {
 		w.opts.watch.listen(func() { s.post(s.trayUnavailable) })
+	}
+	if w.opts.askTray {
+		s.askTray()
 	}
 	s.listen(w.opts.Shows, s.showWindow)
 	s.listen(w.opts.Ticks, s.tick)

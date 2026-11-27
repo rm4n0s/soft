@@ -47,10 +47,7 @@ func (w *trayWatch) listen(f func()) {
 // other error to the log.
 func (w *trayWatch) report(logger interface{ Error(string, ...any) }) func(err error) {
 	return func(err error) {
-		// Glutter: package desktop does not export the Tag of TrayUnavailable, nor a way to ask
-		// whether the desktop shows tray icons; the Tag is matched by its text
-		// (docs/GLUTTER-ISSUES.md).
-		if appErr, ok := errors.FromError(err); ok && appErr.Tag == "TrayUnavailable" {
+		if appErr, ok := errors.FromError(err); ok && appErr.Tag == desktop.TagTrayUnavailable {
 			w.mu.Lock()
 			f := w.unavailable
 			w.mu.Unlock()
@@ -61,6 +58,28 @@ func (w *trayWatch) report(logger interface{ Error(string, ...any) }) func(err e
 		}
 		logger.Error("the framework reported an error", "err", err)
 	}
+}
+
+// askTray asks the desktop whether it shows tray icons, so that the tray's switch says so before
+// it is turned on (docs/SPEC.md §16.2). A question that fails is logged and changes nothing: the
+// tray then says it when it is placed.
+func (s *softState) askTray() {
+	bc, logger := s.Context(), s.Widget().opts.Logger
+	var available bool
+	s.GoErr(func(ctx context.Context) error {
+		var err error
+		available, err = desktop.TrayAvailable(ctx, bc)
+		return err
+	}, func(err error) {
+		s.trayAsked = true
+		if err != nil {
+			logger.Warn("soft cannot ask whether the desktop shows tray icons", "err", err)
+			return
+		}
+		if !available {
+			s.trayUnavailable()
+		}
+	})
 }
 
 // trayShown says whether gsoft keeps an icon in the tray now: tray.enabled is on and the desktop

@@ -214,3 +214,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: the test above; the two documents were read through after writing.
 - **Manual checks**: none
 - **Glutter issues**: none
+
+## Step 3.1: The frame and the list
+- **Date**: 2026-11-27
+- **Branch**: feat/step-3.1-tui-list
+- **Summary**: `internal/tui`: the model over the `Application` interface it declares (the list for now), the header ("Soft", how many programs and updates), the list (name, version, state, menu name; the selected row reversed, outdated and missing rows in color), the status line for a failure, the footer of keys, moving (arrows, `j`/`k`, `PgUp`/`PgDn`, `Home`/`End`), "Terminal too small" under 60×16, `NO_COLOR`; `tui.Run` (Bubble Tea v2.1.2 and Lip Gloss v2.1.1 added); `cmd/tsoft` (the shared flags, `--version`, `--help`, then the TUI over the application). `internal/app/apptest`: a fake application with fixed content for the UIs. `scripts/tui-proof.sh`: method U, with `--proxy` and `--before` to install programs first.
+- **Decisions**: the list is read by a `tea.Cmd` handed over through `errors.Async`, never on the UI thread. Columns take the width of their widest cell and, when they do not fit, the widest gives up a cell first, down to a minimum; text is cut with `…` by its cell width. Colors are the terminal's 16, so they follow its theme; without colors the selection is still reversed. A failure line goes away with the next key or a list read again. The footer names only the keys that work so far; the next steps add theirs. A cancelled context (a signal) ends `Run` without an error. The cells pass through `sanitize.Display`.
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests, error tags).
+- **Tests**: text goldens of the list (empty, five programs in every state, at 60×16, cut columns, a hostile name with an escape, a bidi override and wide characters, moved, scrolled, at the end), too small and too low, reading, a failed read before and after a list; moving in a full and an empty list, keeping the selection over a new list and a resize, quitting with `q` and `Ctrl+C` (also when too small), colors with and without `NO_COLOR`, the route of reading the list across `errors.Async`, `Run` over a plain input (quits with `q`, ends with its context, fails with its route), and `cmd/tsoft` over a fake application and a fake runner (every flag mistake, help, version, opening, running and closing failures).
+- **Proof**: [3.1-list.txt](implemented-proof-images/3.1-list.txt) (a real install from a proxy on disk, a new version, `soft update --check`, then `tsoft` shows the update available), [3.1-too-small.txt](implemented-proof-images/3.1-too-small.txt) (tsoft in a 50×12 terminal)
+- **Manual checks**: none
+- **Glutter issues**: none

@@ -1,0 +1,15 @@
+
+
+
+
+
+
+                                         Terminal too small
+                                      needs 60×16, has 100×15
+                                              q quits
+
+
+
+
+
+

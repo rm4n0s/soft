@@ -1,0 +1,20 @@
+Soft  30 programs
+
+  NAME        VERSION  STATE  MENU
+  program-03  v1.0.2
+  program-04  v1.0.3
+  program-05  v1.0.4
+  program-06  v1.0.5
+  program-07  v1.0.6
+  program-08  v1.0.7
+  program-09  v1.0.8
+  program-10  v1.0.9
+  program-11  v1.0.10
+  program-12  v1.0.11
+  program-13  v1.0.12
+  program-14  v1.0.13
+  program-15  v1.0.14
+  program-16  v1.0.15
+> program-17  v1.0.16
+
+↑↓ move  q quit

@@ -1,0 +1,16 @@
+Soft  1 program
+
+  NAME           VERSION   STATE  MENU
+> evil�[2Jname�  v1.0.0��         Wide 漢字漢字漢字漢字漢字…
+
+
+
+
+
+
+
+
+
+
+
+↑↓ move  q quit

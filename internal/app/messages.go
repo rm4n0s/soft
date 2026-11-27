@@ -34,6 +34,7 @@ var messages = map[string]string{
 	"FlagsUnexpectedArgument": "This program takes flags only, not {argument}. Run with --help to see them.",
 	"FlagsDirInvalid":         "The folder {dir} cannot be made absolute: {cause}.",
 	"LogLevelInvalid":         "The log level must be debug, info, warn or error, not {level}.",
+	"TuiRunFailed":            "The terminal UI cannot run in this terminal: {cause}.",
 
 	// Install, check, update and remove.
 	"InstallNoArguments":   "Name at least one package to install, such as github.com/someone/app/cmd/app@latest.",

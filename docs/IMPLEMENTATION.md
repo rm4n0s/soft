@@ -91,7 +91,7 @@ This file breaks the milestones in `docs/SPEC.md` §22 into small steps. Each st
 | | Method | How |
 |---|---|---|
 | T | Transcript | The output of a command, saved as text: `scripts/transcript.sh <out.txt> -- <command>` (step 0.4). It removes temporary paths and timings, so the file is stable. For Soft's own commands it is `scripts/cli-proof.sh <fixture folder> -- '<command>'...` (step 2.4), which builds `soft` and runs the commands in `scripts/isolated.sh --proxy <fixture folder>`; the fixture modules of the command line are in `cmd/soft/testdata/proxy` |
-| U | TUI capture | `scripts/tui-proof.sh <out.txt> [--size 100x30] [--keys '<tmux keys>' \| --text '<text>' \| --wait '<regex>']... -- [tsoft args]` (step 3.1): the TUI runs isolated in a private `tmux` server, gets the keys, and the screen is saved as text |
+| U | TUI capture | `scripts/tui-proof.sh <out.txt> [--size 100x30] [--proxy <fixture folder>] [--before '<command>']... [--keys '<tmux keys>' \| --text '<text>' \| --wait '<regex>']... -- [tsoft args]` (step 3.1): `soft` and `tsoft` are built, the `--before` commands set the run up (`soft install …` from the proxy of `--proxy`), the TUI runs isolated in a private `tmux` server, gets the keys, and the screen is saved as text |
 | G | Golden | A golden file made by a `Golden` test (PNG through Glutter's software renderer, text for the TUI and the menu entries), copied to the proofs folder by the step's command |
 | D | Desktop screenshot | `scripts/proof.sh <out.png> [--size 900x600] [--after <seconds>] -- [gsoft args]` (step 4.1): the desktop app runs isolated in a headless compositor and `grim` saves the screen |
 

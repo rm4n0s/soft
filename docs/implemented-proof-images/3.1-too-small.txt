@@ -1,0 +1,13 @@
+$ scripts/tui-proof.sh docs/implemented-proof-images/3.1-too-small.txt --size 50x12 --wait too\ small -- 
+
+
+
+
+                Terminal too small
+              needs 60×16, has 50×12
+                     q quits
+
+
+
+
+

@@ -203,3 +203,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: [2.4-install.txt](implemented-proof-images/2.4-install.txt) (an install from a proxy on disk: the program runs, its menu entry and its three icons), [2.4-update.txt](implemented-proof-images/2.4-update.txt) (a new version on the proxy, `update --check`, `update`, the new program runs and the PNG icons that the new version dropped are gone), [2.4-list.txt](implemented-proof-images/2.4-list.txt) (`list`, `info`, `list --json`, `settings`), [2.4-remove.txt](implemented-proof-images/2.4-remove.txt) (nothing left in the data and programs folders), [2.4-settings.txt](implemented-proof-images/2.4-settings.txt) (a setting set and read, `login.start` refused while `gsoft` is not installed)
 - **Manual checks**: none
 - **Glutter issues**: none
+
+## Step 2.5: The guide
+- **Date**: 2026-11-27
+- **Branch**: feat/step-2.5-guide
+- **Summary**: `README.md` (what Soft is, how to install it, the commands, a short `soft.toml`) and `docs/GUIDE.md` (for authors: every key of `soft.toml` and its rule, the part of TOML Soft reads, icons, the `packaging/` layout, what Soft never takes from a module; for users: the commands, queries and pinning, settings, folders).
+- **Decisions**: the guide states the limits as the code has them (`manifest.Max*`, `icons.ThemeSizes`, `icons.MaxFileBytes`, `icons.MaxSide`), checked against the code before the commit.
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests, error tags).
+- **Tests**: every `toml` block of `docs/GUIDE.md` and `README.md` is parsed and read by `manifest.Read` over a module with the icon files it names, with no warning (`internal/app/guide_test.go`).
+- **Proof**: the test above; the two documents were read through after writing.
+- **Manual checks**: none
+- **Glutter issues**: none

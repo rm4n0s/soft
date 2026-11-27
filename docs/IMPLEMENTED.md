@@ -247,3 +247,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: [3.3-details.txt](implemented-proof-images/3.3-details.txt) (a real install, then `Enter`), [3.3-settings.txt](implemented-proof-images/3.3-settings.txt) (`updates.check` changed with `Enter`), [3.3-help.txt](implemented-proof-images/3.3-help.txt), [3.3-auto-check.txt](implemented-proof-images/3.3-auto-check.txt) (`updates.check onStart` set with `soft`, then `tsoft` checks when it starts)
 - **Manual checks**: none
 - **Glutter issues**: none
+
+## Step 4.1: The window and the list
+- **Date**: 2026-11-27
+- **Branch**: feat/step-4.1-gui-list
+- **Summary**: `internal/gui`: the Material 3 theme from a teal seed, light and dark; the window "Soft" (900×600, at least 640×420) with a navigation rail (Programs, Settings); the Programs page with its title and counts, the list (icon, menu name, program name and version, state), the empty state that says how to install the first program, and the page of a list that cannot be read. Icons are the SVG or the largest PNG that Soft wrote into the icon theme (`App.ProgramIcon`), drawn by Glutter from memory, with a placeholder (the first letter for an application, a terminal glyph for a command) when there is none or it cannot be drawn. `gui.Run`; `cmd/gsoft` (the shared flags, `--version`, `--help`, then the window over the application, logging into Soft's log file through `App.Logger`); `internal/gui/testutil`; `scripts/headless-wayland.sh` (adapted from Glutter's) and `scripts/proof.sh` (method D). Glutter v1.17.15 added.
+- **Decisions**: the list and the icons are read on a goroutine through `State.GoErr`; an icon that cannot be read is logged and drawn as the placeholder. `ProgramIcon` reads only the icons inside the icon theme folder, and only files that `Files` lists. The window's app id is `gsoft`, the id of its menu entry. Glutter's gamepad service is off (`Gamepads: "off"`): Soft has no use for it, and it read the input devices.
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests as a release build, error tags).
+- **Tests**: PNG goldens of the list with an SVG icon, a PNG icon and both placeholders, the empty list, light and dark, and a list that cannot be read; the rows' texts and the counts; the rail changing the page; `App.ProgramIcon` (SVG first, the largest PNG, no icon, files outside the theme, a file that is gone, one too large by its route); `cmd/gsoft` over a fake application and a fake runner.
+- **Proof**: [4.1-programs.png](implemented-proof-images/4.1-programs.png) (the golden), [4.1-window.png](implemented-proof-images/4.1-window.png) (the real window in headless sway, after a real install from a proxy on disk: the viewer with its logo)
+- **Manual checks**: none
+- **Glutter issues**: none

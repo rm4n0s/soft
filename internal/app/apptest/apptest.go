@@ -92,11 +92,30 @@ type Fake struct {
 	calls       []string
 	hold        chan struct{}
 	saved       map[string]string
+	icons       map[string]app.Icon
 }
 
 // NewFake returns a fake application that lists programs, with the default settings.
 func NewFake(programs []app.Program) *Fake {
 	return &Fake{programs: slices.Clone(programs), saved: map[string]string{}}
+}
+
+// SetIcon gives the program name an icon.
+func (f *Fake) SetIcon(name string, icon app.Icon) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.icons == nil {
+		f.icons = map[string]app.Icon{}
+	}
+	f.icons[name] = icon
+}
+
+// ProgramIcon returns the icon SetIcon gave the program.
+func (f *Fake) ProgramIcon(ctx context.Context, p app.Program) (app.Icon, bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	icon, ok := f.icons[p.Name]
+	return icon, ok, nil
 }
 
 // Settings returns the settings set so far, the others at their defaults.

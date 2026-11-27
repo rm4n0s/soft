@@ -154,6 +154,11 @@ func (a *App) Close() error {
 	return logErr
 }
 
+// Logger returns the application's log, for the UIs to log into the same file.
+func (a *App) Logger() *slog.Logger {
+	return a.log
+}
+
 // Dirs returns the folders. The programs folder is empty until an operation found it.
 func (a *App) Dirs() storage.Dirs {
 	a.mu.Lock()

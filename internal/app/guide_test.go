@@ -7,7 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/rm4n0s/soft/internal/core/icons"
 	"github.com/rm4n0s/soft/internal/core/manifest"
+	"github.com/rm4n0s/soft/internal/core/storage/storagetest"
 	"github.com/rm4n0s/soft/internal/core/toml"
 )
 
@@ -70,5 +72,41 @@ func TestTheExamplesOfTheGuideAndTheREADMEAreRead(t *testing.T) {
 				t.Errorf("%s: Read() = %+v, %v, %v, %v", doc, apps, warnings, found, err)
 			}
 		}
+	}
+}
+
+func TestSoftsOwnManifest(t *testing.T) {
+	ctx := context.Background()
+	root := moduleRoot(t)
+	apps, warnings, found, err := manifest.Read(ctx, root, "github.com/rm4n0s/soft")
+	if err != nil || !found || len(warnings) != 0 {
+		t.Fatalf("Read() = %v, %v, %v", warnings, found, err)
+	}
+	if len(apps) != 2 {
+		t.Fatalf("%d applications, want gsoft and tsoft", len(apps))
+	}
+	byID := map[string]manifest.App{}
+	for _, a := range apps {
+		byID[a.ID] = a
+	}
+	g, ok := byID["gsoft"]
+	if !ok || g.Package != "github.com/rm4n0s/soft/cmd/gsoft" || g.Name != "Soft" || g.Terminal || g.WMClass != "gsoft" {
+		t.Errorf("gsoft = %+v", g)
+	}
+	ts, ok := byID["tsoft"]
+	if !ok || ts.Package != "github.com/rm4n0s/soft/cmd/tsoft" || !ts.Terminal {
+		t.Errorf("tsoft = %+v", ts)
+	}
+	// Every picture goes into the icon theme: the eight PNGs and the SVG.
+	set, err := icons.Load(ctx, g.Icons)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := set.Plan(g.ID, storagetest.Isolate(t).Dirs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.Files) != 9 || len(plan.Warnings) != 0 || plan.Icon != "gsoft" {
+		t.Errorf("plan: %d files, warnings %q, icon %q", len(plan.Files), plan.Warnings, plan.Icon)
 	}
 }

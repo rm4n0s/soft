@@ -1,6 +1,14 @@
 package icon
 
-import "testing"
+import (
+	"image/color"
+	"image/png"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+)
 
 func TestDraw(t *testing.T) {
 	for _, size := range []int{16, 48, 256} {
@@ -28,5 +36,45 @@ func TestDrawMarked(t *testing.T) {
 	}
 	if c := img.NRGBAAt(24, 24); c != Draw(48).NRGBAAt(24, 24) {
 		t.Errorf("the middle changed: %v", c)
+	}
+}
+
+func TestThePackagingFilesAreCurrent(t *testing.T) {
+	dir := filepath.Join("..", "..", "..", "packaging")
+	svg, err := os.ReadFile(filepath.Join(dir, "logo.svg"))
+	if err != nil {
+		t.Fatalf("%v (run go generate ./internal/gui/icon)", err)
+	}
+	if string(svg) != SVG() {
+		t.Error("packaging/logo.svg is not current: run go generate ./internal/gui/icon")
+	}
+	for _, size := range Sizes {
+		path := filepath.Join(dir, "icons", "soft-"+strconv.Itoa(size)+".png")
+		f, err := os.Open(path)
+		if err != nil {
+			t.Fatalf("%v (run go generate ./internal/gui/icon)", err)
+		}
+		img, err := png.Decode(f)
+		_ = f.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := Draw(size)
+		if img.Bounds() != want.Bounds() {
+			t.Fatalf("%s is %v, want %v", path, img.Bounds(), want.Bounds())
+		}
+		for y := 0; y < size; y++ {
+			for x := 0; x < size; x++ {
+				if color.NRGBAModel.Convert(img.At(x, y)) != want.NRGBAAt(x, y) {
+					t.Fatalf("%s is not current at %d,%d: run go generate ./internal/gui/icon", path, x, y)
+				}
+			}
+		}
+	}
+}
+
+func TestTheSVGIsAnSVG(t *testing.T) {
+	if !strings.HasPrefix(SVG(), "<svg ") || strings.Contains(SVG(), "<!DOCTYPE") || len(SVG()) > 4<<10 {
+		t.Error("the logo's SVG is not a small SVG document without a doctype")
 	}
 }

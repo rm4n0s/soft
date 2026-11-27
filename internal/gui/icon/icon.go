@@ -127,3 +127,29 @@ func DrawMarked(size int) *image.NRGBA {
 	}
 	return img
 }
+
+// Sizes are the sizes of the PNG files of packaging/icons, one for each folder of the icon theme
+// that a desktop asks for most.
+var Sizes = []int{16, 24, 32, 48, 64, 128, 256, 512}
+
+// SVG is the logo as an SVG document: the same shapes as Draw, for the scalable folder of the
+// icon theme.
+func SVG() string {
+	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="512" height="512">
+  <defs>
+    <linearGradient id="teal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#26A69A"/>
+      <stop offset="1" stop-color="#00695C"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="88" height="88" rx="20" fill="url(#teal)"/>
+  <g fill="#FFFFFF">
+    <rect x="43.5" y="20" width="13" height="32"/>
+    <path d="M30 46 L70 46 L50 66 Z"/>
+    <rect x="24" y="72" width="52" height="8"/>
+    <rect x="24" y="60" width="8" height="20"/>
+    <rect x="68" y="60" width="8" height="20"/>
+  </g>
+</svg>
+`
+}

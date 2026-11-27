@@ -1,0 +1,20 @@
+# Soft's own desktop applications: when Soft installs itself, they get menu entries with its logo.
+# The pictures are made by go generate ./internal/gui/icon.
+
+[[app]]
+cmd        = "./cmd/gsoft"
+name       = "Soft"
+comment    = "Install and update programs written in Go"
+categories = ["System", "PackageManager"]
+keywords   = ["go", "golang", "install", "update", "programs"]
+wm-class   = "gsoft"
+icons      = ["packaging/icons/soft-*.png", "packaging/logo.svg"]
+
+[[app]]
+cmd        = "./cmd/tsoft"
+name       = "Soft (terminal)"
+comment    = "Install and update programs written in Go, in a terminal"
+categories = ["System", "PackageManager", "ConsoleOnly"]
+keywords   = ["go", "golang", "install", "update", "programs"]
+terminal   = true
+icons      = ["packaging/icons/soft-*.png", "packaging/logo.svg"]

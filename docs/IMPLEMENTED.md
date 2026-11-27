@@ -292,3 +292,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: [4.4-tray.png](implemented-proof-images/4.4-tray.png) (the window shown again by a second gsoft after it was hidden in the tray, from the display test), [4.4-quit-question.png](implemented-proof-images/4.4-quit-question.png) (the golden of the question)
 - **Manual checks**: pending, see docs/MANUAL-CHECKS.md (the tray on KDE Plasma and on GNOME, the start at login)
 - **Glutter issues**: new entry "The tray's availability" in docs/GLUTTER-ISSUES.md
+
+## Step 4.5: Soft's own logo and manifest
+- **Date**: 2026-11-27
+- **Branch**: feat/step-4.5-logo
+- **Summary**: Soft's logo as files: `packaging/logo.svg` and `packaging/icons/soft-<size>.png` (16 to 512), drawn by `internal/gui/icon` and written by `go generate ./internal/gui/icon` (`icon/cmd/makelogo`). The window's icon (sizes 32, 64 and 128, named `gsoft`) and the tray's icon come from the same drawing. `soft.toml` of Soft itself: `gsoft` ("Soft", WM class `gsoft`) and `tsoft` ("Soft (terminal)", `terminal = true`), both with the logo.
+- **Decisions**: the window's app id and WM class are `gsoft`, the name of the program, so that the desktop matches the window to its menu entry.
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests as a release build, error tags).
+- **Tests**: the packaging files are what `internal/gui/icon` draws now (fails with the command to run when not); `soft.toml` read with `manifest.Read` (two applications, the WM class, the terminal one, the plan of 9 icon files); the window's icon and app id match the menu entry.
+- **Proof**: [4.5-window.png](implemented-proof-images/4.5-window.png) (Soft installed by Soft from a proxy on disk made of this tree: gsoft and tsoft listed with the logo read from Soft's own `soft.toml`)
+- **Manual checks**: none
+- **Glutter issues**: none

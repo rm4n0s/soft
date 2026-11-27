@@ -7,6 +7,7 @@ import (
 
 	m "github.com/rm4n0s/glutter/material"
 	"github.com/rm4n0s/glutter/ui"
+	"github.com/rm4n0s/soft/internal/gui/icon"
 )
 
 // AppID is the Wayland app_id and the X11 WM_CLASS of the window; it is the id of gsoft's menu
@@ -18,6 +19,16 @@ var (
 	windowSize    = ui.Size{Width: 900, Height: 600}
 	windowMinSize = ui.Size{Width: 640, Height: 420}
 )
+
+// windowIcon is the window's icon: the name of gsoft's icon in the theme, which its menu entry
+// installed, and the logo's pictures for a desktop that takes them from the window.
+func windowIcon() ui.WindowIcon {
+	wi := ui.WindowIcon{Name: AppID}
+	for _, size := range []int{32, 64, 128} {
+		wi.Images = append(wi.Images, ui.WindowIconImage{Size: size, RGBA: icon.Draw(size).Pix})
+	}
+	return wi
+}
 
 // RunOptions are the options of Run.
 type RunOptions struct {
@@ -50,7 +61,7 @@ func Run(ctx context.Context, application Application, opts RunOptions) error {
 	})
 	return m.RunAppContext(ctx, soft, m.RunAppOpts{
 		AppID:         AppID,
-		Window:        m.WindowConfig{Title: "Soft", Size: windowSize, MinSize: windowMinSize},
+		Window:        m.WindowConfig{Title: "Soft", Size: windowSize, MinSize: windowMinSize, Icon: windowIcon()},
 		Logger:        logger,
 		ErrorReporter: watch.report(logger),
 		// Soft has no use for gamepads: their service would read the input devices.

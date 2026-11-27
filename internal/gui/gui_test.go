@@ -2,9 +2,11 @@ package gui
 
 import (
 	"bytes"
+	"context"
 	"image"
 	"image/color"
 	"image/png"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -13,6 +15,7 @@ import (
 	m "github.com/rm4n0s/glutter/material"
 	"github.com/rm4n0s/soft/internal/app"
 	"github.com/rm4n0s/soft/internal/app/apptest"
+	"github.com/rm4n0s/soft/internal/core/manifest"
 	"github.com/rm4n0s/soft/internal/gui/testutil"
 )
 
@@ -140,5 +143,26 @@ func TestPlural(t *testing.T) {
 		if got := plural(n, "program", "programs"); got != want {
 			t.Errorf("plural(%d) = %q", n, got)
 		}
+	}
+}
+
+func TestTheWindowIsTheMenuEntrysWindow(t *testing.T) {
+	// The desktop finds gsoft's menu entry, and its logo, from the window's app id.
+	root, err := filepath.Abs(filepath.Join("..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	apps, _, _, err := manifest.Read(context.Background(), root, "github.com/rm4n0s/soft")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range apps {
+		if a.Package == "github.com/rm4n0s/soft/cmd/gsoft" && (a.ID != AppID || a.WMClass != AppID) {
+			t.Errorf("gsoft's menu entry is %q with the window class %q; the window's app id is %q", a.ID, a.WMClass, AppID)
+		}
+	}
+	wi := windowIcon()
+	if wi.Name != AppID || len(wi.Images) != 3 || wi.Validate() != nil {
+		t.Errorf("window icon %q with %d pictures: %v", wi.Name, len(wi.Images), wi.Validate())
 	}
 }

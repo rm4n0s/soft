@@ -48,6 +48,8 @@ var allowedDependencies = []string{
 	"charm.land/lipgloss/v2",
 	// The D-Bus library of the keyring (CLAUDE.md "Go conventions"), only under internal/core/keyring.
 	"github.com/godbus/dbus/v5",
+	// The official SDK of the Claude API (CLAUDE.md "Go conventions"), only under internal/core/claude.
+	"github.com/anthropics/anthropic-sdk-go/v2",
 	// What Bubble Tea and Lip Gloss bring in, which the terminal UI uses for cell widths and for
 	// cutting text that holds styles (CLAUDE.md: "and what these bring in").
 	"github.com/charmbracelet/x/ansi",
@@ -56,7 +58,8 @@ var allowedDependencies = []string{
 // confinedModules are the modules that only one package may import (rule 11), by the folder of
 // that package.
 var confinedModules = map[string]string{
-	"github.com/godbus/dbus/v5": "internal/core/keyring/",
+	"github.com/godbus/dbus/v5":                 "internal/core/keyring/",
+	"github.com/anthropics/anthropic-sdk-go/v2": "internal/core/claude/",
 }
 
 // charmPrefixes are the import path prefixes of Bubble Tea, Lip Gloss and the rest of Charm.

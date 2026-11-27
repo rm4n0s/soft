@@ -7,4 +7,5 @@ login.start     false   false    The desktop app starts when you log in, in the 
 updates.check   daily   never    When the apps look for updates by themselves. They never install them.
 notify.updates  true    true     The desktop app shows a notification when it found updates by itself.
 ui.theme        system  system   Light, dark, or as the system says.
+llm.model       none    none     The Claude model of reviews and about. With none, nothing is sent.
 --- standard error

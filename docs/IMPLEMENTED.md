@@ -336,3 +336,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: [6.1-key.txt](implemented-proof-images/6.1-key.txt) (the goldens of `soft key`, `soft key set` and `soft key remove`)
 - **Manual checks**: pending, see docs/MANUAL-CHECKS.md (storing, reading and removing the key in the real GNOME Keyring or KWallet)
 - **Glutter issues**: none
+
+## Step 6.2: The model setting and the Claude client
+- **Date**: 2026-11-28
+- **Branch**: feat/step-6.2-claude
+- **Summary**: the setting `llm.model` (`none`, the default, and the four Claude models), with the words and explanations the UIs show (`app.ModelText`). `internal/core/claude` over the official Go SDK v2.15.0: `New(Options{Key, Model, BaseURL, Timeout})` and `Ask(ctx, Request{System, User, Schema, WebSearch})`: one streamed request to the beta Messages API with adaptive thinking, the effort `high`, `max_tokens` 64000, the answer constrained to the JSON schema, the server-side fallback (`fallbacks: "default"`) for the models that have it, and the web search tool (the basic one for Haiku) when asked; a paused turn continued up to five times; the text written after a fallback block taken as the answer; the tokens and searches counted. `Answer.Decode` reads the answer strictly. Every way a request fails has its Tag: a refusal with its category, an answer cut, the context exceeded, too many pauses, an answer that is not JSON or too long, a stream Soft cannot read, and the API's errors by status (key refused, forbidden, model unknown, too large, rate limited, overloaded, server failure, other refusals) and the network. CLAUDE.md and archtest rule 11: the SDK only under `internal/core/claude`.
+- **Decisions**: the client is made with `option.WithoutEnvironmentDefaults()`, so that no `ANTHROPIC_*` variable (base URL, key, custom headers) reaches the SDK, and without OpenTelemetry. The SDK sends the key as `Authorization: Bearer`. The TUI's settings page shows the new setting at once, since it lists the whole schema (its goldens changed by those two lines).
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests as a release build, error tags).
+- **Tests**: against a fake Messages API on `127.0.0.1`, port 0: the request as sent (path, the key in its header and nowhere else, model, `max_tokens`, streaming, adaptive thinking, effort, the schema, the system prompt, the fallback and its beta, no tools without web search), the web search tool and the fallback for each model, a paused turn continued with the turn sent back, a fallback's answer taken, each stop and each status by its route, no server, a cancelled request, the environment's `ANTHROPIC_*` variables changing nothing, `New` without a key or a model, strict decoding. The setting's choices and its default.
+- **Proof**: none (the step has no proof item)
+- **Manual checks**: none
+- **Glutter issues**: none

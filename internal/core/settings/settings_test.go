@@ -22,6 +22,9 @@ func TestDefaults(t *testing.T) {
 	if s.Value("nope") != nil || s.Bool(UITheme) || s.String(TrayEnabled) != "" {
 		t.Error("a value of the wrong kind or key is not empty")
 	}
+	if (Snapshot{}).String(LLMModel) != ModelNone {
+		t.Error("a model is chosen by default")
+	}
 	if (Snapshot{}).Bool(NotifyUpdates) != true {
 		t.Error("an empty snapshot does not follow the defaults")
 	}
@@ -32,7 +35,7 @@ func TestDefaults(t *testing.T) {
 			t.Errorf("Lookup(%s) failed", d.Key)
 		}
 	}
-	if !reflect.DeepEqual(keys, []string{TrayEnabled, LoginStart, UpdatesCheck, NotifyUpdates, UITheme}) {
+	if !reflect.DeepEqual(keys, []string{TrayEnabled, LoginStart, UpdatesCheck, NotifyUpdates, UITheme, LLMModel}) {
 		t.Errorf("Schema() = %v", keys)
 	}
 }

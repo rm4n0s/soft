@@ -27,6 +27,7 @@ const (
 	UpdatesCheck  = "updates.check"
 	NotifyUpdates = "notify.updates"
 	UITheme       = "ui.theme"
+	LLMModel      = "llm.model"
 	// LastCheck is when a check that updates.check started last ran; it is kept with the
 	// settings and is not shown as one.
 	LastCheck = "updates.lastCheck"
@@ -45,6 +46,15 @@ const (
 	ThemeSystem = "system"
 	ThemeLight  = "light"
 	ThemeDark   = "dark"
+)
+
+// The choices of llm.model: none, or a Claude model by its id (docs/SPEC.md §13.1, D23).
+const (
+	ModelNone   = "none"
+	ModelOpus   = "claude-opus-5-5"
+	ModelSonnet = "claude-sonnet-5-5"
+	ModelHaiku  = "claude-haiku-5-5"
+	ModelFable  = "claude-fable-5-2"
 )
 
 // Kind is the kind of a setting's value.
@@ -80,6 +90,7 @@ func Schema() []Def {
 		{Key: UpdatesCheck, Kind: KindChoice, Default: CheckNever, Choices: []string{CheckNever, CheckOnStart, CheckDaily, CheckWeekly}},
 		{Key: NotifyUpdates, Kind: KindBool, Default: true, DesktopOnly: true},
 		{Key: UITheme, Kind: KindChoice, Default: ThemeSystem, Choices: []string{ThemeSystem, ThemeLight, ThemeDark}, DesktopOnly: true},
+		{Key: LLMModel, Kind: KindChoice, Default: ModelNone, Choices: []string{ModelNone, ModelOpus, ModelSonnet, ModelHaiku, ModelFable}},
 	}
 }
 

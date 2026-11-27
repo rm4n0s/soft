@@ -107,8 +107,27 @@ func SettingText(key string) (label, explanation string) {
 		return "Notify about updates", "The desktop app shows a notification when it found updates by itself."
 	case settings.UITheme:
 		return "Theme", "Light, dark, or as the system says."
+	case settings.LLMModel:
+		return "Language model", "The Claude model of reviews and about. With none, nothing is sent."
 	}
 	return key, ""
+}
+
+// ModelText is what a choice of llm.model is good at, as the UIs explain it.
+func ModelText(choice string) string {
+	switch choice {
+	case settings.ModelNone:
+		return "No model: nothing is sent, and reviews and about are off."
+	case settings.ModelOpus:
+		return "Thorough reviews of code; the default choice."
+	case settings.ModelSonnet:
+		return "Cheaper and faster; somewhat less thorough on subtle problems."
+	case settings.ModelHaiku:
+		return "Much cheaper; enough for about, weak for reviews of code."
+	case settings.ModelFable:
+		return "The most capable, and the most expensive."
+	}
+	return ""
 }
 
 // ChoiceWords is how the UIs say a choice of a setting.
@@ -128,6 +147,16 @@ func ChoiceWords(choice string) string {
 		return "light"
 	case settings.ThemeDark:
 		return "dark"
+	case settings.ModelNone:
+		return "none"
+	case settings.ModelOpus:
+		return "Claude Opus 5.5"
+	case settings.ModelSonnet:
+		return "Claude Sonnet 5.5"
+	case settings.ModelHaiku:
+		return "Claude Haiku 5.5"
+	case settings.ModelFable:
+		return "Claude Fable 5.2"
 	}
 	return choice
 }

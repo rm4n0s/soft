@@ -17,4 +17,4 @@ the build failed
 
 
 
-↑↓ scroll  esc back
+↑↓ scroll  esc back  q quit

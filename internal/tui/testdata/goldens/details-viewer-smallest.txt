@@ -1,0 +1,16 @@
+Details  viewer
+
+  name          viewer
+  state         update available (v1.1.0)
+  version       v1.0.0
+  query         latest
+  package       example.com/viewer/cmd/viewer
+  module        example.com/viewer
+  built with    go1.27.4
+  file          /home/user/go/bin/viewer
+  installed     2026-11-07 12:00 UTC (20 d ago)
+  updated       2026-11-07 12:00 UTC (20 d ago)
+  checked       2026-11-27 10:00 UTC (2 h ago)
+  menu entry    Viewer (viewer)
+  comment       Looks at pictures
+↑↓ scroll  esc back  q quit

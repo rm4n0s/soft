@@ -12,6 +12,7 @@ import (
 
 	"github.com/rm4n0s/soft/internal/app"
 	"github.com/rm4n0s/soft/internal/core/pkgarg"
+	"github.com/rm4n0s/soft/internal/core/settings"
 	"github.com/rm4n0s/soft/internal/core/store"
 )
 
@@ -81,17 +82,58 @@ type Fake struct {
 	OnCheck   func(ctx context.Context, names []string, progress app.Progress) ([]app.CheckResult, error)
 	OnUpdate  func(ctx context.Context, names []string, progress app.Progress) ([]app.UpdateResult, error)
 	OnRemove  func(ctx context.Context, names []string, progress app.Progress) ([]string, error)
+	// OnSettings and OnSet, when set, run in place of the fake's own Settings and Set.
+	OnSettings func(ctx context.Context) (settings.Snapshot, error)
+	OnSet      func(ctx context.Context, key string, value any) error
 
 	mu          sync.Mutex
 	programs    []app.Program
 	programsErr func() error
 	calls       []string
 	hold        chan struct{}
+	saved       map[string]string
 }
 
-// NewFake returns a fake application that lists programs.
+// NewFake returns a fake application that lists programs, with the default settings.
 func NewFake(programs []app.Program) *Fake {
-	return &Fake{programs: slices.Clone(programs)}
+	return &Fake{programs: slices.Clone(programs), saved: map[string]string{}}
+}
+
+// Settings returns the settings set so far, the others at their defaults.
+func (f *Fake) Settings(ctx context.Context) (settings.Snapshot, error) {
+	f.record("Settings", nil)
+	if f.OnSettings != nil {
+		return f.OnSettings(ctx)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	snap, _ := settings.FromSaved(f.saved)
+	return snap, nil
+}
+
+// Set checks and keeps a setting's value, like the real one, without its effects.
+func (f *Fake) Set(ctx context.Context, key string, value any) error {
+	f.record("Set", []string{key, settings.Format(value)})
+	if f.OnSet != nil {
+		return f.OnSet(ctx, key, value)
+	}
+	text, err := settings.Encode(key, value)
+	if err != nil {
+		return err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.saved[key] = text
+	return nil
+}
+
+// SetLastCheck keeps when a check that updates.check started ran.
+func (f *Fake) SetLastCheck(ctx context.Context, t time.Time) error {
+	f.record("SetLastCheck", []string{t.UTC().Format(time.RFC3339)})
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.saved[settings.LastCheck] = settings.EncodeLastCheck(t)
+	return nil
 }
 
 // SetPrograms changes what the fake lists.
@@ -128,7 +170,7 @@ func (f *Fake) Release() {
 }
 
 // Calls returns the calls made so far, in order: "Programs", "Install a b", "Check", "Update
-// viewer", "Remove viewer".
+// viewer", "Remove viewer", "Settings", "Set updates.check daily", "SetLastCheck <time>".
 func (f *Fake) Calls() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()

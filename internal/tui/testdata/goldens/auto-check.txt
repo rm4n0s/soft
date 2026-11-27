@@ -1,0 +1,20 @@
+Soft  5 programs, 1 update available
+
+  NAME    VERSION  STATE                      MENU
+> editor  v2.3.0   up to date                 Editor
+  lint    v0.9.1   pinned
+  notes   v1.2.0   missing                    Notes
+  tool    v0.1.0   up to date
+  viewer  v1.0.0   update available (v1.1.0)  Viewer
+
+
+
+
+
+
+
+
+
+
+1 update available, 1 program missing
+? keys  i install  c check  u update  U update all  d remove  q quit

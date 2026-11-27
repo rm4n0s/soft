@@ -17,4 +17,4 @@ go: downloading example.com/viewer v1.1.0
 
 
 
-↑↓ scroll  esc back
+↑↓ scroll  esc back  q quit

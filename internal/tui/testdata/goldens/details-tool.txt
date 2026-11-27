@@ -1,0 +1,24 @@
+Details  tool
+
+  name          tool
+  state         not checked yet
+  version       v0.1.0
+  query         latest
+  package       example.com/tool/cmd/tool
+  module        example.com/tool
+  built with    go1.27.4
+  file          /home/user/go/bin/tool
+  installed     2026-11-26 12:00 UTC (1 d ago)
+  updated       2026-11-26 12:00 UTC (1 d ago)
+  checked       never
+  menu entry    none: the module names no desktop application
+
+
+
+
+
+
+
+
+
+↑↓ scroll  esc back  q quit

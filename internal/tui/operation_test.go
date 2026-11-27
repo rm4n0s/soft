@@ -19,7 +19,7 @@ func calls(t *testing.T, fake *apptest.Fake, want ...string) {
 	t.Helper()
 	var got []string
 	for _, c := range fake.Calls() {
-		if c != "Programs" {
+		if c != "Programs" && c != "Settings" {
 			got = append(got, c)
 		}
 	}
@@ -359,9 +359,13 @@ func TestTheOutputPage(t *testing.T) {
 	if h.m.mode != modeList {
 		t.Errorf("mode %d after esc", h.m.mode)
 	}
+	h.press("l", "l")
+	if h.m.mode != modeList {
+		t.Errorf("l on the output page: mode %d", h.m.mode)
+	}
 	h.press("l", "q")
-	if h.m.mode != modeList || h.quit {
-		t.Errorf("q on the output page: mode %d, quit %v", h.m.mode, h.quit)
+	if !h.quit {
+		t.Error("q on the output page did not quit")
 	}
 }
 

@@ -17,4 +17,4 @@ line 38
 line 39
 line 40
 installed app v1.0.0
-↑↓ scroll  esc back
+↑↓ scroll  esc back  q quit

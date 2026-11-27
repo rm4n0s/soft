@@ -17,4 +17,4 @@ Soft  5 programs, 1 update available
 
 
 1 update available, 1 program missing
-i install  c check  u update  U update all  d remove  l output  ↑↓ move  q quit
+? keys  i install  c check  u update  U update all  d remove  q quit

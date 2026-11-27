@@ -62,8 +62,16 @@ func (m *Model) render() string {
 	if m.width < MinWidth || m.height < MinHeight {
 		return m.tooSmall()
 	}
-	if m.mode == modeOutput {
-		return m.outputPage()
+	pageKeys := [][2]string{{"↑↓", "scroll"}, {"esc", "back"}, {"q", "quit"}}
+	switch m.mode {
+	case modeOutput:
+		return m.drawPage(m.outputPage(), m.outputOffset, pageKeys)
+	case modeDetails:
+		return m.drawPage(m.detailsPage(), m.detailsOffset, pageKeys)
+	case modeHelp:
+		return m.drawPage(helpPage(), m.helpOffset, pageKeys)
+	case modeSettings:
+		return m.settingsPage()
 	}
 	lower := m.lower()
 	lines := make([]string, 0, m.height)
@@ -321,38 +329,6 @@ func (m *Model) cursor() (x, y int, ok bool) {
 	return len("Install: ") + lipgloss.Width(m.fieldText()), m.height - footerLines - len(lower), true
 }
 
-// outputRows is the number of lines the output page draws at once.
-func (m *Model) outputRows() int {
-	return m.height - headerLines - footerLines
-}
-
-// outputPage draws the whole output of the last operation.
-func (m *Model) outputPage() string {
-	op := m.last
-	state := "ended"
-	if !op.ended {
-		state = "running"
-	}
-	lines := []string{m.styles.title.Render("Output") + "  " + m.styles.dim.Render(cut(sanitize.Display(op.title, maxCell)+" ("+state+")", m.width-len("Output  "))), ""}
-	rows := m.outputRows()
-	offset := m.outputOffset
-	if offset < 0 {
-		offset = max(0, len(op.output)-rows)
-	}
-	end := min(len(op.output), offset+rows)
-	for _, l := range op.output[offset:end] {
-		lines = append(lines, cut(l, m.width))
-	}
-	if len(op.output) == 0 {
-		lines = append(lines, m.styles.dim.Render("  Nothing was printed."))
-	}
-	for len(lines) < m.height-footerLines {
-		lines = append(lines, "")
-	}
-	lines = append(lines, m.keys([][2]string{{"↑↓", "scroll"}, {"esc", "back"}}))
-	return strings.Join(lines, "\n")
-}
-
 // footer is the last line: the keys of what the screen shows.
 func (m *Model) footer() string {
 	switch {
@@ -369,11 +345,14 @@ func (m *Model) footer() string {
 // listKeys are the keys the footer names under the list, in the order it names them; "q quit"
 // comes last and is always named.
 var listKeys = [][2]string{
+	{"?", "keys"},
 	{"i", "install"},
 	{"c", "check"},
 	{"u", "update"},
 	{"U", "update all"},
 	{"d", "remove"},
+	{"enter", "details"},
+	{"s", "settings"},
 	{"l", "output"},
 	{"↑↓", "move"},
 }

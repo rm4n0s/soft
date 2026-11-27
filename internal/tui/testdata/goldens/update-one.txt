@@ -17,4 +17,4 @@ Soft  5 programs
 
 
 updated viewer v1.0.0 -> v1.1.0 (menu entry: Viewer)
-i install  c check  u update  U update all  d remove  l output  ↑↓ move  q quit
+? keys  i install  c check  u update  U update all  d remove  q quit

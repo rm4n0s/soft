@@ -1,0 +1,24 @@
+Settings  Enter or Space changes the selected one
+
+  the database is broken
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+↑↓ move  enter change  esc back

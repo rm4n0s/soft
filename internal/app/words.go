@@ -98,11 +98,11 @@ func Ago(t, now time.Time) string {
 func SettingText(key string) (label, explanation string) {
 	switch key {
 	case settings.TrayEnabled:
-		return "Keep in the system tray", "The desktop app stays in the tray while it runs; closing its window hides it."
+		return "Keep in the system tray", "The desktop app stays in the tray while it runs; its close button hides it."
 	case settings.LoginStart:
 		return "Start at login", "The desktop app starts when you log in, in the tray when that is on."
 	case settings.UpdatesCheck:
-		return "Look for updates", "When the apps look for updates by themselves. They never install one without you."
+		return "Look for updates", "When the apps look for updates by themselves. They never install them."
 	case settings.NotifyUpdates:
 		return "Notify about updates", "The desktop app shows a notification when it found updates by itself."
 	case settings.UITheme:

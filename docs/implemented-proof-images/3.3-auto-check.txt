@@ -1,0 +1,25 @@
+$ scripts/tui-proof.sh docs/implemented-proof-images/3.3-auto-check.txt --size 100x24 --proxy cmd/soft/testdata/proxy/v1 --before soft\ --quiet\ install\ example.com/viewer/cmd/viewer --before soft\ settings\ updates.check\ onStart --wait everything\ is\ up\ to\ date -- 
+Soft  1 program
+
+  NAME    VERSION  STATE       MENU
+> viewer  v1.0.0   up to date  Viewer
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+everything is up to date
+? keys  i install  c check  u update  U update all  d remove  enter details  s settings  q quit

@@ -1,0 +1,16 @@
+Details  viewer
+
+  module        example.com/viewer
+  built with    go1.27.4
+  file          /home/user/go/bin/viewer
+  installed     2026-11-07 12:00 UTC (20 d ago)
+  updated       2026-11-07 12:00 UTC (20 d ago)
+  checked       2026-11-27 10:00 UTC (2 h ago)
+  menu entry    Viewer (viewer)
+  comment       Looks at pictures
+
+  Files Soft wrote for the menu:
+    /home/user/.local/share/applications/viewer.desktop
+    /home/user/.local/share/icons/hicolor/256x256/apps/view…
+    /home/user/.local/share/icons/hicolor/scalable/apps/vie…
+↑↓ scroll  esc back  q quit

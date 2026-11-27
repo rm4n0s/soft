@@ -17,4 +17,4 @@ Soft  5 programs, 1 update available
 
 
 Nothing has run yet: l shows the output of the last install, check, update or r…
-i install  c check  u update  U update all  d remove  l output  ↑↓ move  q quit
+? keys  i install  c check  u update  U update all  d remove  q quit

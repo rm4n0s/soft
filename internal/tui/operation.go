@@ -201,38 +201,6 @@ func (m *Model) showOutput() {
 	m.mode, m.outputOffset = modeOutput, -1
 }
 
-// outputKey handles a key on the output page.
-func (m *Model) outputKey(k string) {
-	rows := m.outputRows()
-	last := max(0, len(m.last.output)-rows)
-	offset := m.outputOffset
-	if offset < 0 {
-		offset = last
-	}
-	switch k {
-	case "esc", "l", "q":
-		m.mode = modeList
-		return
-	case "up", "k":
-		offset--
-	case "down", "j":
-		offset++
-	case "pgup":
-		offset -= rows
-	case "pgdown":
-		offset += rows
-	case "home":
-		offset = 0
-	case "end":
-		offset = last
-	}
-	offset = max(0, min(offset, last))
-	if offset == last {
-		offset = -1 // at the end: follow new lines
-	}
-	m.outputOffset = offset
-}
-
 // splitLines splits a text into its lines.
 func splitLines(text string) []string {
 	return strings.Split(strings.TrimRight(text, "\n"), "\n")

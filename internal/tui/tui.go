@@ -11,6 +11,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/rm4n0s/errors"
 	"github.com/rm4n0s/soft/internal/app"
+	"github.com/rm4n0s/soft/internal/core/settings"
 )
 
 // The smallest terminal the TUI draws in; a smaller one shows "Terminal too small".
@@ -26,6 +27,9 @@ type Application interface {
 	Check(ctx context.Context, names []string, progress app.Progress) ([]app.CheckResult, error)
 	Update(ctx context.Context, names []string, progress app.Progress) ([]app.UpdateResult, error)
 	Remove(ctx context.Context, names []string, progress app.Progress) ([]string, error)
+	Settings(ctx context.Context) (settings.Snapshot, error)
+	Set(ctx context.Context, key string, value any) error
+	SetLastCheck(ctx context.Context, t time.Time) error
 }
 
 // Options are what a Model is made with.
@@ -52,6 +56,12 @@ const (
 	modeQuit
 	// modeOutput: the whole output of the last operation.
 	modeOutput
+	// modeDetails: the details of a program.
+	modeDetails
+	// modeSettings: the settings.
+	modeSettings
+	// modeHelp: every key.
+	modeHelp
 )
 
 // Model is the TUI's state, a tea.Model.
@@ -87,6 +97,19 @@ type Model struct {
 	lastErr error
 	// outputOffset is the first line the output page draws; -1 follows the end.
 	outputOffset int
+	// details is the name of the program the details page is about; detailsOffset and
+	// helpOffset are the first lines those pages draw.
+	details                   string
+	detailsOffset, helpOffset int
+
+	// settings are the settings as last read; settingSel is the one selected on their page.
+	settings       settings.Snapshot
+	settingsLoaded bool
+	settingSel     int
+	// settingsFailure is the sentence of why the settings page could not read them.
+	settingsFailure string
+	// tick returns the command that sends the next tickMsg.
+	tick func() tea.Cmd
 }
 
 // noticeLine is a line of the notice.
@@ -97,7 +120,7 @@ type noticeLine struct {
 
 // New returns the model of the TUI over an application.
 func New(application Application, opts Options) *Model {
-	m := &Model{ctx: opts.Context, app: application, now: opts.Now, styles: newStyles(opts.NoColor), outputOffset: -1}
+	m := &Model{ctx: opts.Context, app: application, now: opts.Now, styles: newStyles(opts.NoColor), outputOffset: -1, tick: defaultTick}
 	if m.ctx == nil {
 		m.ctx = context.Background()
 	}
@@ -113,9 +136,10 @@ type programsMsg struct {
 	err      error
 }
 
-// Init reads the list.
+// Init reads the list and the settings (a check may be due), and starts the ticks after which
+// the TUI looks whether one is due again.
 func (m *Model) Init() tea.Cmd {
-	return m.loadPrograms()
+	return tea.Batch(m.loadPrograms(), m.loadSettings(forStart), m.tick())
 }
 
 // loadPrograms returns the command that reads the list away from the UI thread.
@@ -144,6 +168,14 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.receiveEvent(msg)
 	case doneMsg:
 		return m, m.receiveDone(msg)
+	case settingsMsg:
+		return m, m.receiveSettings(msg)
+	case setMsg:
+		return m, m.receiveSet(msg)
+	case tickMsg:
+		// The settings are read again before each check they start: another program may have
+		// changed them.
+		return m, tea.Batch(m.tick(), m.loadSettings(forTick))
 	case tea.PasteMsg:
 		if m.mode == modeInstall {
 			m.typeText(msg.Content)
@@ -215,11 +247,21 @@ func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
 			return m.cancelAndQuit()
 		}
 		return nil
-	case modeOutput:
-		m.outputKey(k)
-		return nil
 	}
 	m.notice = nil // a notice goes away with the next key
+	switch m.mode {
+	case modeOutput:
+		return m.pageKey(k, &m.outputOffset, len(m.last.output), true)
+	case modeDetails:
+		return m.pageKey(k, &m.detailsOffset, len(m.detailsPage().lines), false)
+	case modeHelp:
+		return m.pageKey(k, &m.helpOffset, len(helpPage().lines), false)
+	case modeSettings:
+		if k == "q" {
+			return m.quit()
+		}
+		return m.settingsKey(k)
+	}
 	switch k {
 	case "q":
 		return m.quit()
@@ -237,9 +279,32 @@ func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
 		m.moveTo(len(m.programs) - 1)
 	case "l":
 		m.showOutput()
+	case "enter":
+		if m.selected < len(m.programs) {
+			m.mode, m.details, m.detailsOffset = modeDetails, m.programs[m.selected].Name, 0
+		}
+	case "s":
+		return m.openSettings()
+	case "?":
+		m.mode, m.helpOffset = modeHelp, 0
 	case "i", "c", "u", "U", "d":
 		return m.operationKey(k)
 	}
+	return nil
+}
+
+// pageKey handles a key on a page that scrolls: Esc, or the key that opened the page, goes
+// back; q quits.
+func (m *Model) pageKey(k string, offset *int, lines int, follow bool) tea.Cmd {
+	opener := map[mode]string{modeOutput: "l", modeHelp: "?", modeDetails: "enter"}
+	if k == "esc" || k == opener[m.mode] {
+		m.mode = modeList
+		return nil
+	}
+	if k == "q" {
+		return m.quit()
+	}
+	m.scroll(offset, k, lines, follow)
 	return nil
 }
 

@@ -1,0 +1,24 @@
+Details  notes
+
+  name          notes
+  state         missing
+  version       v1.2.0
+  query         v1
+  package       example.com/notes
+  module        example.com/notes
+  built with    go1.27.4
+  file          /home/user/go/bin/notes (missing: u installs it again)
+  installed     2026-11-17 12:00 UTC (10 d ago)
+  updated       2026-11-17 12:00 UTC (10 d ago)
+  checked       never
+  menu entry    Notes (notes)
+
+  Files Soft wrote for the menu:
+    /home/user/.local/share/applications/notes.desktop
+    /home/user/.local/share/icons/hicolor/48x48/apps/notes.png
+
+
+
+
+
+↑↓ scroll  esc back  q quit

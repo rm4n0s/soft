@@ -1,0 +1,25 @@
+$ scripts/tui-proof.sh docs/implemented-proof-images/3.3-details.txt --size 100x24 --proxy cmd/soft/testdata/proxy/v1 --before soft\ --quiet\ install\ example.com/viewer/cmd/viewer --wait viewer --keys Enter -- 
+Details  viewer
+
+  name          viewer
+  state         up to date
+  version       v1.0.0
+  query         latest
+  package       example.com/viewer/cmd/viewer
+  module        example.com/viewer
+  built with    go1.27.3
+  file          <root>/bin/viewer
+  installed     2026-11-27 17:21 UTC (just now)
+  updated       2026-11-27 17:21 UTC (just now)
+  checked       2026-11-27 17:21 UTC (just now)
+  menu entry    Viewer (com.example.viewer)
+  comment       Looks at pictures
+
+  Files Soft wrote for the menu:
+    <root>/data/applications/com.example.viewer.desktop
+    <root>/data/icons/hicolor/256x256/apps/com.example.viewer.png
+    <root>/data/icons/hicolor/48x48/apps/com.example.viewer.png
+    <root>/data/icons/hicolor/scalable/apps/com.example.viewer.svg
+
+
+↑↓ scroll  esc back  q quit

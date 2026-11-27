@@ -222,11 +222,11 @@ func TestTheRouteOfReadingTheList(t *testing.T) {
 		return errors.New("TestListFailed", "the database is broken")
 	})
 	m := New(fake, Options{Context: context.Background()})
-	cmd := m.Init() // errors.Async is called here, on the UI thread
+	cmd := m.loadPrograms() // errors.Async is called here, on the UI thread
 	done := make(chan tea.Msg, 1)
 	go func() { done <- cmd() }()
 	msg := (<-done).(programsMsg)
-	errtest.Route(t, msg.err, "TestTheRouteOfReadingTheList->Model.Init->Model.loadPrograms->Model.loadPrograms.func1->Fake.Programs->", "TestListFailed")
+	errtest.Route(t, msg.err, "TestTheRouteOfReadingTheList->Model.loadPrograms->Model.loadPrograms.func1->Fake.Programs->", "TestListFailed")
 }
 
 func TestCut(t *testing.T) {

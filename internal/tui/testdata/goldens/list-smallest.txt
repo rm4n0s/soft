@@ -13,4 +13,4 @@ Soft  5 programs, 1 update available
 
 
 
-i install  c check  u update  U update all  d remove  q quit
+? keys  i install  c check  u update  U update all  q quit

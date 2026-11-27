@@ -1,0 +1,16 @@
+Keys
+
+  i           install: type <package>[@<version>], then Ent…
+  c           look for updates
+  u           update the selected program
+  U           update every program
+  d           remove the selected program, its menu entry a…
+  l           the whole output of the last install, check, …
+  s           settings
+  ?           these keys
+  Esc         back
+  q  Ctrl+C   quit (asks while something runs; quitting can…
+
+  One install, check, update or remove runs at a time.
+  Soft never installs an update by itself; see s for when i…
+↑↓ scroll  esc back  q quit

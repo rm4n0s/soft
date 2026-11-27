@@ -40,8 +40,10 @@ func newHarness(t *testing.T, fake *apptest.Fake, width, height int) *harness {
 	return h
 }
 
-// wrap makes a harness over a model that is not started.
+// wrap makes a harness over a model that is not started. The model sends no ticks by itself:
+// a test sends tickMsg.
 func wrap(t *testing.T, fake *apptest.Fake, m *Model) *harness {
+	m.tick = func() tea.Cmd { return nil }
 	return &harness{t: t, fake: fake, m: m, msgs: make(chan tea.Msg, 100)}
 }
 
@@ -212,4 +214,9 @@ func golden(t *testing.T, name, text string) {
 	if string(want) != text {
 		t.Errorf("%s differs from the golden file:\n--- got\n%s--- want\n%s", name, text, want)
 	}
+}
+
+// teaSize is the message of a terminal of width×height.
+func teaSize(width, height int) tea.WindowSizeMsg {
+	return tea.WindowSizeMsg{Width: width, Height: height}
 }

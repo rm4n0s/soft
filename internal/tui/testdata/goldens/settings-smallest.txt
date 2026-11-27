@@ -1,0 +1,16 @@
+Settings  Enter or Space changes the selected one
+
+  Keep in the system tray  off                 desktop app
+    The desktop app stays in the tray while it runs; its cl…
+  Start at login           off                 desktop app
+    The desktop app starts when you log in, in the tray whe…
+> Look for updates         when an app starts
+    When the apps look for updates by themselves. They neve…
+  Notify about updates     on                  desktop app
+    The desktop app shows a notification when it found upda…
+  Theme                    as the system       desktop app
+    Light, dark, or as the system says.
+
+
+
+↑↓ move  enter change  esc back

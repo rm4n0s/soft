@@ -1,0 +1,25 @@
+$ scripts/tui-proof.sh docs/implemented-proof-images/3.2-install.txt --size 100x24 --proxy cmd/soft/testdata/proxy/v1 --keys i --text example.com/viewer/cmd/viewer@latest --keys Enter --wait installed\ viewer -- 
+Soft  1 program
+
+  NAME    VERSION  STATE       MENU
+> viewer  v1.0.0   up to date  Viewer
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+installed viewer v1.0.0 (menu entry: Viewer)
+i install  c check  u update  U update all  d remove  l output  ↑↓ move  q quit

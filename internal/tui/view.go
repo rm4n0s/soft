@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"charm.land/lipgloss/v2"
@@ -40,16 +41,17 @@ func newStyles(noColor bool) styles {
 }
 
 // The lines that are not the list: the header and a blank line, the column headings, and the
-// status line and the footer.
+// footer. Above the footer is the lower part: at least a line, and at most maxLower.
 const (
 	headerLines = 2
 	columnLines = 1
-	footerLines = 2
+	footerLines = 1
+	maxLower    = 7
 )
 
 // listRows is the number of programs the list draws at once.
 func (m *Model) listRows() int {
-	return m.height - headerLines - columnLines - footerLines
+	return m.height - headerLines - columnLines - footerLines - len(m.lower())
 }
 
 // render draws the whole screen.
@@ -60,13 +62,18 @@ func (m *Model) render() string {
 	if m.width < MinWidth || m.height < MinHeight {
 		return m.tooSmall()
 	}
+	if m.mode == modeOutput {
+		return m.outputPage()
+	}
+	lower := m.lower()
 	lines := make([]string, 0, m.height)
 	lines = append(lines, m.header(), "")
 	lines = append(lines, m.list()...)
-	for len(lines) < m.height-footerLines {
+	for len(lines) < m.height-footerLines-len(lower) {
 		lines = append(lines, "")
 	}
-	lines = append(lines, m.status(), m.footer())
+	lines = append(lines, lower...)
+	lines = append(lines, m.footer())
 	return strings.Join(lines, "\n")
 }
 
@@ -125,13 +132,13 @@ const (
 // list draws the column headings and the visible rows.
 func (m *Model) list() []string {
 	if !m.loaded {
-		if m.failure != "" {
-			return nil // the status line says why
+		if len(m.notice) > 0 {
+			return nil // the lower part says why
 		}
 		return []string{m.styles.dim.Render("  Reading the list…")}
 	}
 	if len(m.programs) == 0 {
-		return []string{"", cut("  No programs are installed by Soft.", m.width)}
+		return []string{"", cut("  "+app.NoProgramsWords, m.width)}
 	}
 	cells := make([][]string, len(m.programs))
 	for i, p := range m.programs {
@@ -146,8 +153,13 @@ func (m *Model) list() []string {
 	}
 	widths := columnWidths(columnHeadings, cells, m.width-markWidth)
 	lines := []string{m.styles.heading.Render(row("  ", columnHeadings, widths))}
-	end := min(len(m.programs), m.offset+m.listRows())
-	for i := m.offset; i < end; i++ {
+	rows := m.listRows()
+	offset := m.offset // the lower part may have grown since the list was last moved
+	if m.selected >= offset+rows {
+		offset = m.selected - rows + 1
+	}
+	end := min(len(m.programs), offset+rows)
+	for i := offset; i < end; i++ {
 		lines = append(lines, m.programRow(i, cells[i], widths))
 	}
 	return lines
@@ -238,35 +250,153 @@ func cut(s string, width int) string {
 	return b.String() + "…"
 }
 
-// status is the line above the footer: the last failure, else nothing.
-func (m *Model) status() string {
-	if m.failure == "" {
+// lower is the lower part of the screen, maxLower lines at most and at least one: the install
+// field, a question, the running operation, or the notice.
+func (m *Model) lower() []string {
+	var lines []string
+	switch {
+	case m.mode == modeInstall:
+		lines = []string{
+			m.styles.key.Render("Install: ") + m.fieldText(),
+			m.styles.dim.Render(cut("<package>[@<version>], several with spaces, such as github.com/someone/app/cmd/app@latest", m.width)),
+		}
+	case m.mode == modeRemove:
+		lines = []string{m.styles.key.Render(cut("Remove "+sanitize.Display(m.removing, maxCell)+", its menu entry and its icons? y/n", m.width))}
+	case m.mode == modeQuit:
+		lines = []string{m.styles.key.Render(cut("Something is running: "+m.op.title+". Cancel it and quit? y/n", m.width))}
+	case m.op != nil:
+		lines = m.progressLines()
+	}
+	for _, n := range m.notice {
+		text := cut(n.text, m.width)
+		if n.failure {
+			text = m.styles.failure.Render(text)
+		}
+		lines = append(lines, text)
+	}
+	if len(lines) > maxLower {
+		lines = append(lines[:maxLower-1], m.styles.dim.Render(cut("… l shows everything", m.width)))
+	}
+	if len(lines) == 0 {
+		lines = []string{""}
+	}
+	return lines
+}
+
+// progressLines are the lines of the running operation: what runs, its stage, and the last lines
+// the Go command printed.
+func (m *Model) progressLines() []string {
+	op := m.op
+	title := strings.ToUpper(op.title[:1]) + op.title[1:] + "…"
+	if m.quitting {
+		title = "Cancelling " + op.title + "…"
+	}
+	lines := []string{m.styles.title.Render(cut(sanitize.Display(title, maxCell), m.width))}
+	if op.stage.Stage != "" {
+		lines = append(lines, cut(sanitize.Display(op.stage.Subject, maxCell)+": "+app.StageWords(op.stage.Stage), m.width))
+	}
+	tail := op.output[max(0, len(op.output)-(maxLower-3)):]
+	for _, l := range tail {
+		lines = append(lines, m.styles.dim.Render(cut("  "+l, m.width)))
+	}
+	return lines
+}
+
+// fieldText is the install field's text, its end shown when it is wider than the screen.
+func (m *Model) fieldText() string {
+	room := m.width - len("Install: ") - 1
+	text := []rune(string(m.field))
+	for lipgloss.Width(string(text)) > room {
+		text = text[1:]
+	}
+	return string(text)
+}
+
+// cursor is where the terminal's cursor is: at the end of the install field, when it is open.
+func (m *Model) cursor() (x, y int, ok bool) {
+	if m.mode != modeInstall || m.width < MinWidth || m.height < MinHeight {
+		return 0, 0, false
+	}
+	lower := m.lower()
+	return len("Install: ") + lipgloss.Width(m.fieldText()), m.height - footerLines - len(lower), true
+}
+
+// outputRows is the number of lines the output page draws at once.
+func (m *Model) outputRows() int {
+	return m.height - headerLines - footerLines
+}
+
+// outputPage draws the whole output of the last operation.
+func (m *Model) outputPage() string {
+	op := m.last
+	state := "ended"
+	if !op.ended {
+		state = "running"
+	}
+	lines := []string{m.styles.title.Render("Output") + "  " + m.styles.dim.Render(cut(sanitize.Display(op.title, maxCell)+" ("+state+")", m.width-len("Output  "))), ""}
+	rows := m.outputRows()
+	offset := m.outputOffset
+	if offset < 0 {
+		offset = max(0, len(op.output)-rows)
+	}
+	end := min(len(op.output), offset+rows)
+	for _, l := range op.output[offset:end] {
+		lines = append(lines, cut(l, m.width))
+	}
+	if len(op.output) == 0 {
+		lines = append(lines, m.styles.dim.Render("  Nothing was printed."))
+	}
+	for len(lines) < m.height-footerLines {
+		lines = append(lines, "")
+	}
+	lines = append(lines, m.keys([][2]string{{"↑↓", "scroll"}, {"esc", "back"}}))
+	return strings.Join(lines, "\n")
+}
+
+// footer is the last line: the keys of what the screen shows.
+func (m *Model) footer() string {
+	switch {
+	case m.mode == modeInstall:
+		return m.keys([][2]string{{"enter", "install"}, {"esc", "cancel"}})
+	case m.mode == modeRemove || m.mode == modeQuit:
+		return m.keys([][2]string{{"y", "yes"}, {"n", "no"}})
+	case m.op != nil:
+		return m.keys([][2]string{{"↑↓", "move"}, {"l", "output"}, {"q", "cancel and quit"}})
+	}
+	return m.keys(listKeys)
+}
+
+// listKeys are the keys the footer names under the list, in the order it names them; "q quit"
+// comes last and is always named.
+var listKeys = [][2]string{
+	{"i", "install"},
+	{"c", "check"},
+	{"u", "update"},
+	{"U", "update all"},
+	{"d", "remove"},
+	{"l", "output"},
+	{"↑↓", "move"},
+}
+
+// keys names keys and what they do, as many as fit, with the last of them always named.
+func (m *Model) keys(keys [][2]string) string {
+	if len(keys) == 0 {
 		return ""
 	}
-	first, _, _ := strings.Cut(m.failure, "\n")
-	return m.styles.failure.Render(cut(first, m.width))
-}
-
-// The keys the footer names, in the order it names them.
-var footerKeys = [][2]string{
-	{"↑↓", "move"},
-	{"q", "quit"},
-}
-
-// footer is the last line: the keys.
-func (m *Model) footer() string {
-	parts := make([]string, 0, len(footerKeys))
-	used := 0
-	for _, k := range footerKeys {
-		w := lipgloss.Width(k[0]) + 1 + lipgloss.Width(k[1])
-		if used > 0 {
-			w += 2
-		}
-		if used+w > m.width {
+	if !slices.Contains(keys, [2]string{"q", "quit"}) && m.op == nil && m.mode == modeList {
+		keys = append(slices.Clone(keys), [2]string{"q", "quit"})
+	}
+	width := func(k [2]string) int { return lipgloss.Width(k[0]) + 1 + lipgloss.Width(k[1]) }
+	used := width(keys[len(keys)-1])
+	var parts []string
+	for _, k := range keys[:len(keys)-1] {
+		if used+2+width(k) > m.width {
 			break
 		}
 		parts = append(parts, m.styles.key.Render(k[0])+" "+m.styles.dim.Render(k[1]))
-		used += w
+		used += 2 + width(k)
 	}
+	k := keys[len(keys)-1]
+	parts = append(parts, m.styles.key.Render(k[0])+" "+m.styles.dim.Render(k[1]))
 	return strings.Join(parts, "  ")
 }

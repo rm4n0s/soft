@@ -2,9 +2,11 @@ package app
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/rm4n0s/soft/internal/core/pkgarg"
+	"github.com/rm4n0s/soft/internal/core/sanitize"
 	"github.com/rm4n0s/soft/internal/core/settings"
 )
 
@@ -128,4 +130,93 @@ func ChoiceWords(choice string) string {
 		return "dark"
 	}
 	return choice
+}
+
+// maxWordsValue is the most characters of one value that a result sentence keeps.
+const maxWordsValue = 200
+
+// safeValue makes a value safe to put into a sentence.
+func safeValue(s string) string {
+	return sanitize.Display(s, maxWordsValue)
+}
+
+// menuNote says the menu entry of a program, when it has one: " (menu entry: App)".
+func menuNote(menu string) string {
+	if menu == "" {
+		return ""
+	}
+	return " (menu entry: " + safeValue(menu) + ")"
+}
+
+// InstallWords says what an install did to one program: "installed app v1.4.2 (menu entry:
+// App)", "app v1.4.2 is already installed", "updated app v1.4.1 -> v1.4.2".
+func InstallWords(r InstallResult) string {
+	switch r.Before {
+	case "":
+		return "installed " + safeValue(r.Name) + " " + safeValue(r.After) + menuNote(r.Menu)
+	case r.After:
+		return safeValue(r.Name) + " " + safeValue(r.After) + " is already installed" + menuNote(r.Menu)
+	}
+	return "updated " + safeValue(r.Name) + " " + safeValue(r.Before) + " -> " + safeValue(r.After) + menuNote(r.Menu)
+}
+
+// UpdateWords says what an update did to one program: "updated app v1.4.1 -> v1.4.2", "installed
+// app v1.4.2 again", "app was not updated", "app v1.4.2 is up to date".
+func UpdateWords(r UpdateResult) string {
+	switch {
+	case r.Updated && r.State == Missing:
+		return "installed " + safeValue(r.Name) + " " + safeValue(r.After) + " again" + menuNote(r.Menu)
+	case r.Updated:
+		return "updated " + safeValue(r.Name) + " " + safeValue(r.Before) + " -> " + safeValue(r.After) + menuNote(r.Menu)
+	case r.Err != nil || r.State == CheckFailed:
+		return safeValue(r.Name) + " was not updated"
+	}
+	return safeValue(r.Name) + " " + safeValue(r.After) + " is " + StateWords(r.State)
+}
+
+// RemoveWords says that a program was removed: "removed app".
+func RemoveWords(name string) string {
+	return "removed " + safeValue(name)
+}
+
+// WarningWords is a warning as the programs show it: "warning: …".
+func WarningWords(w string) string {
+	return "warning: " + safeValue(w)
+}
+
+// NoProgramsWords is what the programs say of an empty list.
+const NoProgramsWords = "No programs are installed by Soft."
+
+// CheckWords sums up a check in one sentence: "1 update available", "everything is up to
+// date", "2 updates available, 1 program missing, the check failed for 1 program".
+func CheckWords(results []CheckResult) string {
+	if len(results) == 0 {
+		return NoProgramsWords
+	}
+	counts := map[State]int{}
+	for _, r := range results {
+		counts[r.State]++
+	}
+	var parts []string
+	if n := counts[Outdated]; n > 0 {
+		parts = append(parts, plural(n, "update available", "updates available"))
+	}
+	if n := counts[Missing]; n > 0 {
+		parts = append(parts, plural(n, "program missing", "programs missing"))
+	}
+	if n := counts[CheckFailed]; n > 0 {
+		parts = append(parts, "the check failed for "+plural(n, "program", "programs"))
+	}
+	if len(parts) == 0 {
+		return "everything is up to date"
+	}
+	return strings.Join(parts, ", ")
+}
+
+// plural says n things: "1 program", "3 programs".
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return fmt.Sprintf("%d %s", n, many)
 }

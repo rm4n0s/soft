@@ -13,4 +13,4 @@ Soft  1 program
 
 
 
-↑↓ move  q quit
+i install  c check  u update  U update all  d remove  q quit

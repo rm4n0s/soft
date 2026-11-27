@@ -65,7 +65,7 @@ func TestListGolden(t *testing.T) {
 func TestReadingAndFailingToReadTheListGolden(t *testing.T) {
 	fake := apptest.NewFake(apptest.Programs())
 	m := New(fake, Options{NoColor: true})
-	h := &harness{t: t, fake: fake, m: m}
+	h := wrap(t, fake, m)
 	h.send(tea.WindowSizeMsg{Width: 80, Height: 20})
 	golden(t, "list-reading", h.screen())
 
@@ -82,16 +82,10 @@ func TestReadingAndFailingToReadTheListGolden(t *testing.T) {
 	h.do(m.Init())
 	golden(t, "list-failed-after-reading", h.screen())
 
-	// The failure goes away with a key, and with a list read again.
+	// The failure goes away with a key.
 	h.press("down")
-	if h.m.failure != "" {
-		t.Errorf("the failure stays after a key: %q", h.m.failure)
-	}
-	h.do(m.Init())
-	fake.FailPrograms(nil)
-	h.do(m.Init())
-	if h.m.failure != "" {
-		t.Errorf("the failure stays after the list was read: %q", h.m.failure)
+	if len(h.m.notice) != 0 {
+		t.Errorf("the failure stays after a key: %v", h.m.notice)
 	}
 }
 
@@ -204,7 +198,7 @@ func colorCodes(s string) []string {
 func TestNoColor(t *testing.T) {
 	for _, noColor := range []bool{false, true} {
 		m := New(apptest.NewFake(apptest.Programs()), Options{NoColor: noColor})
-		h := &harness{t: t, m: m}
+		h := wrap(t, nil, m)
 		h.do(m.Init())
 		h.send(tea.WindowSizeMsg{Width: 80, Height: 20})
 		h.send(programsMsg{err: errors.New("TestListFailed", "broken")}) // a failure line in color

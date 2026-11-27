@@ -4,11 +4,14 @@ package apptest
 
 import (
 	"context"
+	"path"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/rm4n0s/soft/internal/app"
+	"github.com/rm4n0s/soft/internal/core/pkgarg"
 	"github.com/rm4n0s/soft/internal/core/store"
 )
 
@@ -67,13 +70,23 @@ func Programs() []app.Program {
 	}
 }
 
-// Fake is an application with content that a test sets. It is safe for concurrent use: the UIs
-// call it from their operations' goroutines.
+// Fake is an application with content that a test sets. Its operations work on its own list
+// and report progress like the real ones; a test replaces one with its On… field (set before the
+// UI runs) to give other results or an error. It is safe for concurrent use: the UIs call it
+// from their operations' goroutines.
 type Fake struct {
+	// OnInstall, OnCheck, OnUpdate and OnRemove, when set, run in place of the fake's own
+	// operations.
+	OnInstall func(ctx context.Context, args []string, opts app.InstallOptions, progress app.Progress) ([]app.InstallResult, error)
+	OnCheck   func(ctx context.Context, names []string, progress app.Progress) ([]app.CheckResult, error)
+	OnUpdate  func(ctx context.Context, names []string, progress app.Progress) ([]app.UpdateResult, error)
+	OnRemove  func(ctx context.Context, names []string, progress app.Progress) ([]string, error)
+
 	mu          sync.Mutex
 	programs    []app.Program
 	programsErr func() error
 	calls       []string
+	hold        chan struct{}
 }
 
 // NewFake returns a fake application that lists programs.
@@ -96,22 +109,228 @@ func (f *Fake) FailPrograms(fail func() error) {
 	f.programsErr = fail
 }
 
-// Calls returns the names of the methods called so far, in order.
+// Hold makes the fake's own operations wait, after they reported their progress and before they
+// change anything, until Release is called or their context ends.
+func (f *Fake) Hold() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.hold = make(chan struct{})
+}
+
+// Release lets the operations that Hold stopped go on.
+func (f *Fake) Release() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.hold != nil {
+		close(f.hold)
+		f.hold = nil
+	}
+}
+
+// Calls returns the calls made so far, in order: "Programs", "Install a b", "Check", "Update
+// viewer", "Remove viewer".
 func (f *Fake) Calls() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return slices.Clone(f.calls)
 }
 
-// Programs returns the programs the fake was given, or the error it was told to fail with.
-func (f *Fake) Programs(ctx context.Context) ([]app.Program, error) {
+// record adds a call and returns the channel of a Hold, nil when there is none.
+func (f *Fake) record(call string, names []string) chan struct{} {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.calls = append(f.calls, "Programs")
+	if len(names) > 0 {
+		call += " " + strings.Join(names, " ")
+	}
+	f.calls = append(f.calls, call)
+	return f.hold
+}
+
+// wait waits for a Hold to be released; it returns ctx's error when the context ends first.
+func wait(ctx context.Context, hold chan struct{}) error {
+	if hold == nil {
+		return nil
+	}
+	select {
+	case <-hold:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// Programs returns the programs the fake was given, or the error it was told to fail with.
+func (f *Fake) Programs(ctx context.Context) ([]app.Program, error) {
+	f.record("Programs", nil)
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	if f.programsErr != nil {
 		if err := f.programsErr(); err != nil {
 			return nil, err
 		}
 	}
 	return slices.Clone(f.programs), nil
+}
+
+// emit reports a stage to a progress that may be nil.
+func emit(progress app.Progress, e app.Event) {
+	if progress != nil {
+		progress(e)
+	}
+}
+
+// Install installs every argument as a program named after the last element of its package, at
+// v1.0.0, without a menu entry. It reports building, a line of the Go command, installing and
+// done for each.
+func (f *Fake) Install(ctx context.Context, args []string, opts app.InstallOptions, progress app.Progress) ([]app.InstallResult, error) {
+	call := "Install"
+	if opts.NoDesktop {
+		call += " --no-desktop"
+	}
+	hold := f.record(call, args)
+	if f.OnInstall != nil {
+		return f.OnInstall(ctx, args, opts, progress)
+	}
+	for _, arg := range args {
+		emit(progress, app.Stage{Subject: arg, Stage: app.Building})
+		emit(progress, app.Output{Subject: arg, Line: "go: downloading " + strings.Split(arg, "@")[0] + " v1.0.0"})
+		emit(progress, app.Stage{Subject: arg, Stage: app.Installing})
+	}
+	if err := wait(ctx, hold); err != nil {
+		return nil, err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	results := make([]app.InstallResult, 0, len(args))
+	for _, arg := range args {
+		pkg := strings.Split(arg, "@")[0]
+		name := path.Base(pkg)
+		f.programs = slices.DeleteFunc(f.programs, func(p app.Program) bool { return p.Name == name })
+		f.programs = append(f.programs, app.Program{Program: store.Program{
+			Name: name, Package: pkg, Module: pkg, Version: "v1.0.0", Query: "latest", InstalledAt: Now, UpdatedAt: Now,
+		}})
+		results = append(results, app.InstallResult{Arg: arg, Name: name, Package: pkg, After: "v1.0.0"})
+		emit(progress, app.Stage{Subject: arg, Stage: app.Done})
+	}
+	slices.SortFunc(f.programs, func(a, b app.Program) int { return strings.Compare(a.Name, b.Name) })
+	return results, nil
+}
+
+// selected returns the programs named, or all of them for no names. The caller holds f.mu.
+func (f *Fake) selected(names []string) []int {
+	var out []int
+	for i, p := range f.programs {
+		if len(names) == 0 || slices.Contains(names, p.Name) {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+// state is what a check of the fake finds for a program.
+func state(p app.Program) app.State {
+	switch {
+	case p.Missing:
+		return app.Missing
+	case p.AvailableVersion != "" && p.AvailableVersion != p.Version:
+		return app.Outdated
+	case pkgarg.IsPinned(p.Query):
+		return app.Pinned
+	}
+	return app.UpToDate
+}
+
+// Check finds what the programs' AvailableVersion says, and records it as checked at Now.
+func (f *Fake) Check(ctx context.Context, names []string, progress app.Progress) ([]app.CheckResult, error) {
+	hold := f.record("Check", names)
+	if f.OnCheck != nil {
+		return f.OnCheck(ctx, names, progress)
+	}
+	f.mu.Lock()
+	for _, i := range f.selected(names) {
+		emit(progress, app.Stage{Subject: f.programs[i].Name, Stage: app.Resolving})
+	}
+	f.mu.Unlock()
+	if err := wait(ctx, hold); err != nil {
+		return nil, err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var results []app.CheckResult
+	for _, i := range f.selected(names) {
+		p := &f.programs[i]
+		available := p.AvailableVersion
+		if available == "" {
+			available = p.Version
+		}
+		p.CheckedAt = Now
+		results = append(results, app.CheckResult{Name: p.Name, Installed: p.Version, Available: available, State: state(*p)})
+	}
+	return results, nil
+}
+
+// Update installs the available version of every outdated or missing program named (every
+// program for no names).
+func (f *Fake) Update(ctx context.Context, names []string, progress app.Progress) ([]app.UpdateResult, error) {
+	hold := f.record("Update", names)
+	if f.OnUpdate != nil {
+		return f.OnUpdate(ctx, names, progress)
+	}
+	f.mu.Lock()
+	for _, i := range f.selected(names) {
+		if s := state(f.programs[i]); s == app.Outdated || s == app.Missing {
+			name := f.programs[i].Name
+			emit(progress, app.Stage{Subject: name, Stage: app.Building})
+			emit(progress, app.Output{Subject: name, Line: "go: downloading " + f.programs[i].Module + " " + f.programs[i].AvailableVersion})
+		}
+	}
+	f.mu.Unlock()
+	if err := wait(ctx, hold); err != nil {
+		return nil, err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var results []app.UpdateResult
+	for _, i := range f.selected(names) {
+		p := &f.programs[i]
+		r := app.UpdateResult{Name: p.Name, Before: p.Version, After: p.Version, State: state(*p)}
+		if p.Desktop != nil {
+			r.Menu = p.Desktop.Name
+		}
+		if r.State == app.Outdated || r.State == app.Missing {
+			if p.AvailableVersion != "" {
+				p.Version = p.AvailableVersion
+			}
+			p.AvailableVersion, p.Missing, p.UpdatedAt, p.CheckedAt = "", false, Now, Now
+			r.After, r.Updated = p.Version, true
+			emit(progress, app.Stage{Subject: p.Name, Stage: app.Done})
+		}
+		results = append(results, r)
+	}
+	return results, nil
+}
+
+// Remove takes the programs named out of the list; a name that is not there is left out.
+func (f *Fake) Remove(ctx context.Context, names []string, progress app.Progress) ([]string, error) {
+	hold := f.record("Remove", names)
+	if f.OnRemove != nil {
+		return f.OnRemove(ctx, names, progress)
+	}
+	for _, name := range names {
+		emit(progress, app.Stage{Subject: name, Stage: app.Removing})
+	}
+	if err := wait(ctx, hold); err != nil {
+		return nil, err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var removed []string
+	for _, name := range names {
+		before := len(f.programs)
+		f.programs = slices.DeleteFunc(f.programs, func(p app.Program) bool { return p.Name == name })
+		if len(f.programs) < before {
+			removed = append(removed, name)
+		}
+	}
+	return removed, nil
 }

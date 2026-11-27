@@ -1,0 +1,20 @@
+Output  updating viewer (running)
+
+go: downloading example.com/viewer v1.1.0
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+↑↓ scroll  esc back

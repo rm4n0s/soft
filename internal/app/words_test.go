@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/rm4n0s/errors"
 	"github.com/rm4n0s/soft/internal/core/settings"
 	"github.com/rm4n0s/soft/internal/core/store"
 )
@@ -65,5 +66,37 @@ func TestWords(t *testing.T) {
 	}
 	if ChoiceWords("other") != "other" {
 		t.Error("an unknown choice is not said as it is")
+	}
+}
+
+func TestResultWords(t *testing.T) {
+	failed := &errors.Error{Tag: "X"}
+	tests := []struct {
+		got, want string
+	}{
+		{InstallWords(InstallResult{Name: "app", After: "v1.4.2", Menu: "App"}), "installed app v1.4.2 (menu entry: App)"},
+		{InstallWords(InstallResult{Name: "app", After: "v1.4.2"}), "installed app v1.4.2"},
+		{InstallWords(InstallResult{Name: "app", Before: "v1.4.2", After: "v1.4.2"}), "app v1.4.2 is already installed"},
+		{InstallWords(InstallResult{Name: "app", Before: "v1.4.1", After: "v1.4.2", Menu: "App"}), "updated app v1.4.1 -> v1.4.2 (menu entry: App)"},
+		{InstallWords(InstallResult{Name: "a\x1bpp", After: "v1\n"}), "installed a\uFFFDpp v1\uFFFD"},
+		{UpdateWords(UpdateResult{Name: "app", Before: "v1", After: "v2", Updated: true, State: Outdated}), "updated app v1 -> v2"},
+		{UpdateWords(UpdateResult{Name: "app", After: "v2", Updated: true, State: Missing, Menu: "App"}), "installed app v2 again (menu entry: App)"},
+		{UpdateWords(UpdateResult{Name: "app", After: "v1", State: Outdated, Err: failed}), "app was not updated"},
+		{UpdateWords(UpdateResult{Name: "app", After: "v1", State: CheckFailed}), "app was not updated"},
+		{UpdateWords(UpdateResult{Name: "app", After: "v1", State: UpToDate}), "app v1 is up to date"},
+		{UpdateWords(UpdateResult{Name: "app", After: "v1", State: Pinned}), "app v1 is pinned"},
+		{RemoveWords("app"), "removed app"},
+		{WarningWords("an icon\u202e was left out"), "warning: an icon\uFFFD was left out"},
+		{CheckWords(nil), NoProgramsWords},
+		{CheckWords([]CheckResult{{State: UpToDate}, {State: Pinned}}), "everything is up to date"},
+		{CheckWords([]CheckResult{{State: Outdated}, {State: UpToDate}}), "1 update available"},
+		{CheckWords([]CheckResult{{State: Outdated}, {State: Outdated}, {State: Missing}}), "2 updates available, 1 program missing"},
+		{CheckWords([]CheckResult{{State: Missing}, {State: Missing}, {State: CheckFailed}}), "2 programs missing, the check failed for 1 program"},
+		{CheckWords([]CheckResult{{State: CheckFailed}, {State: CheckFailed}}), "the check failed for 2 programs"},
+	}
+	for _, tt := range tests {
+		if tt.got != tt.want {
+			t.Errorf("got %q, want %q", tt.got, tt.want)
+		}
 	}
 }

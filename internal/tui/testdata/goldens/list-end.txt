@@ -17,4 +17,4 @@ Soft  30 programs
   program-29  v1.0.28
 > program-30  v1.0.29
 
-↑↓ move  q quit
+i install  c check  u update  U update all  d remove  l output  ↑↓ move  q quit

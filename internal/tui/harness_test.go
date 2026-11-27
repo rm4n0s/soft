@@ -18,55 +18,102 @@ import (
 var updateGoldens = flag.Bool("update-goldens", false, "rewrite the golden files of this package")
 
 // harness drives a Model the way Bubble Tea does: messages go to Update, and the commands it
-// returns run on another goroutine, their messages coming back to Update.
+// returns run on goroutines of their own, their messages coming back to Update on the test's
+// goroutine.
 type harness struct {
 	t    *testing.T
 	m    *Model
 	fake *apptest.Fake
 	quit bool
+	// msgs carries the messages of the commands that run; pending counts them.
+	msgs    chan tea.Msg
+	pending int
 }
 
 // newHarness makes a model over fake, without colors, in a terminal of width×height, and lets
 // it read the list.
 func newHarness(t *testing.T, fake *apptest.Fake, width, height int) *harness {
 	t.Helper()
-	h := &harness{t: t, fake: fake, m: New(fake, Options{NoColor: true, Now: func() time.Time { return apptest.Now }})}
+	h := wrap(t, fake, New(fake, Options{NoColor: true, Now: func() time.Time { return apptest.Now }}))
 	h.do(h.m.Init())
 	h.send(tea.WindowSizeMsg{Width: width, Height: height})
 	return h
 }
 
-// send gives msg to Update and runs the command it returns.
-func (h *harness) send(msg tea.Msg) {
-	h.t.Helper()
-	_, cmd := h.m.Update(msg)
-	h.do(cmd)
+// wrap makes a harness over a model that is not started.
+func wrap(t *testing.T, fake *apptest.Fake, m *Model) *harness {
+	return &harness{t: t, fake: fake, m: m, msgs: make(chan tea.Msg, 100)}
 }
 
-// do runs a command on another goroutine and hands its message to Update.
+// send gives msg to Update and waits until every command has ended.
+func (h *harness) send(msg tea.Msg) {
+	h.t.Helper()
+	h.sendNoWait(msg)
+	h.settle()
+}
+
+// sendNoWait gives msg to Update and starts the command it returns.
+func (h *harness) sendNoWait(msg tea.Msg) {
+	h.t.Helper()
+	_, cmd := h.m.Update(msg)
+	h.start(cmd)
+}
+
+// do runs a command and waits until every command has ended.
 func (h *harness) do(cmd tea.Cmd) {
 	h.t.Helper()
+	h.start(cmd)
+	h.settle()
+}
+
+// start runs a command on a goroutine of its own.
+func (h *harness) start(cmd tea.Cmd) {
 	if cmd == nil {
 		return
 	}
-	done := make(chan tea.Msg, 1)
-	go func() { done <- cmd() }()
-	var msg tea.Msg
+	h.pending++
+	go func() { h.msgs <- cmd() }()
+}
+
+// step handles the next message of a command.
+func (h *harness) step() {
+	h.t.Helper()
 	select {
-	case msg = <-done:
-	case <-time.After(10 * time.Second):
-		h.t.Fatal("a command did not end")
-	}
-	switch msg := msg.(type) {
-	case nil:
-	case tea.QuitMsg:
-		h.quit = true
-	case tea.BatchMsg:
-		for _, c := range msg {
-			h.do(c)
+	case msg := <-h.msgs:
+		h.pending--
+		switch msg := msg.(type) {
+		case nil:
+		case tea.QuitMsg:
+			h.quit = true
+		case tea.BatchMsg:
+			for _, c := range msg {
+				h.start(c)
+			}
+		default:
+			_, cmd := h.m.Update(msg)
+			h.start(cmd)
 		}
-	default:
-		h.send(msg)
+	case <-time.After(10 * time.Second):
+		h.t.Fatalf("a command did not end; the screen:\n%s", h.screen())
+	}
+}
+
+// settle handles messages until no command runs.
+func (h *harness) settle() {
+	h.t.Helper()
+	for h.pending > 0 {
+		h.step()
+	}
+}
+
+// until handles messages until cond holds.
+func (h *harness) until(cond func() bool) {
+	h.t.Helper()
+	for !cond() {
+		if h.pending == 0 {
+			h.t.Fatalf("nothing runs and the condition does not hold; the screen:\n%s", h.screen())
+		}
+		h.step()
 	}
 }
 
@@ -75,23 +122,46 @@ var keyNames = map[string]tea.KeyPressMsg{
 	"up": {Code: tea.KeyUp}, "down": {Code: tea.KeyDown}, "pgup": {Code: tea.KeyPgUp}, "pgdown": {Code: tea.KeyPgDown},
 	"home": {Code: tea.KeyHome}, "end": {Code: tea.KeyEnd}, "enter": {Code: tea.KeyEnter}, "esc": {Code: tea.KeyEscape},
 	"space": {Code: tea.KeySpace, Text: " "}, "backspace": {Code: tea.KeyBackspace}, "tab": {Code: tea.KeyTab},
-	"ctrl+c": {Code: 'c', Mod: tea.ModCtrl},
+	"ctrl+c": {Code: 'c', Mod: tea.ModCtrl}, "ctrl+u": {Code: 'u', Mod: tea.ModCtrl},
 }
 
-// press presses keys: names of keyNames, or single characters.
+// press presses keys, each after the commands of the one before have ended: names of keyNames,
+// or single characters.
 func (h *harness) press(keys ...string) {
 	h.t.Helper()
 	for _, k := range keys {
-		msg, ok := keyNames[k]
-		if !ok {
-			r, size := utf8.DecodeRuneInString(k)
-			if size != len(k) {
-				h.t.Fatalf("unknown key %q", k)
-			}
-			msg = tea.KeyPressMsg{Code: r, Text: k}
-		}
-		h.send(msg)
+		h.send(h.keyMsg(k))
 	}
+}
+
+// pressNoWait presses keys without waiting for the commands they start.
+func (h *harness) pressNoWait(keys ...string) {
+	h.t.Helper()
+	for _, k := range keys {
+		h.sendNoWait(h.keyMsg(k))
+	}
+}
+
+// typeText types text into the screen, a key for each character.
+func (h *harness) typeText(text string) {
+	h.t.Helper()
+	for _, r := range text {
+		h.send(tea.KeyPressMsg{Code: r, Text: string(r)})
+	}
+}
+
+// keyMsg is the message of a key.
+func (h *harness) keyMsg(k string) tea.KeyPressMsg {
+	h.t.Helper()
+	msg, ok := keyNames[k]
+	if !ok {
+		r, size := utf8.DecodeRuneInString(k)
+		if size != len(k) {
+			h.t.Fatalf("unknown key %q", k)
+		}
+		msg = tea.KeyPressMsg{Code: r, Text: k}
+	}
+	return msg
 }
 
 // sgr matches the escape sequences Lip Gloss writes.

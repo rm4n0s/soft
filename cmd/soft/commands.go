@@ -47,27 +47,12 @@ func (c *cli) table(header []string, rows [][]string) {
 func (c *cli) install(ctx context.Context, a application, cf commandFlags, args []string) error {
 	results, err := a.Install(ctx, args, app.InstallOptions{NoDesktop: cf.noDesktop}, c.progress)
 	for _, r := range results {
-		switch r.Before {
-		case "":
-			c.printf("installed %s %s%s\n", safe(r.Name), safe(r.After), menuNote(r.Menu))
-		case r.After:
-			c.printf("%s %s is already installed%s\n", safe(r.Name), safe(r.After), menuNote(r.Menu))
-		default:
-			c.printf("updated %s %s -> %s%s\n", safe(r.Name), safe(r.Before), safe(r.After), menuNote(r.Menu))
-		}
+		c.printf("%s\n", app.InstallWords(r))
 		for _, w := range r.Warnings {
-			c.warnf("warning: %s\n", safe(w))
+			c.warnf("%s\n", app.WarningWords(w))
 		}
 	}
 	return err
-}
-
-// menuNote says the menu entry of a program, when it has one.
-func menuNote(menu string) string {
-	if menu == "" {
-		return ""
-	}
-	return " (menu entry: " + safe(menu) + ")"
 }
 
 // check runs soft update --check.
@@ -85,7 +70,7 @@ func (c *cli) check(ctx context.Context, a application, names []string) error {
 		rows = append(rows, []string{r.Name, r.Installed, found, app.StateWords(r.State)})
 	}
 	if len(rows) == 0 {
-		c.printf("No programs are installed by Soft.\n")
+		c.printf("%s\n", app.NoProgramsWords)
 		return err
 	}
 	c.table([]string{"NAME", "INSTALLED", "FOUND", "STATE"}, rows)
@@ -96,22 +81,13 @@ func (c *cli) check(ctx context.Context, a application, names []string) error {
 func (c *cli) update(ctx context.Context, a application, names []string) error {
 	results, err := a.Update(ctx, names, c.progress)
 	for _, r := range results {
-		switch {
-		case r.Updated && r.State == app.Missing:
-			c.printf("installed %s %s again%s\n", safe(r.Name), safe(r.After), menuNote(r.Menu))
-		case r.Updated:
-			c.printf("updated %s %s -> %s%s\n", safe(r.Name), safe(r.Before), safe(r.After), menuNote(r.Menu))
-		case r.Err != nil || r.State == app.CheckFailed:
-			c.printf("%s was not updated\n", safe(r.Name))
-		default:
-			c.printf("%s %s is %s\n", safe(r.Name), safe(r.After), app.StateWords(r.State))
-		}
+		c.printf("%s\n", app.UpdateWords(r))
 		for _, w := range r.Warnings {
-			c.warnf("warning: %s\n", safe(w))
+			c.warnf("%s\n", app.WarningWords(w))
 		}
 	}
 	if len(results) == 0 && err == nil {
-		c.printf("No programs are installed by Soft.\n")
+		c.printf("%s\n", app.NoProgramsWords)
 	}
 	return err
 }
@@ -182,7 +158,7 @@ func (c *cli) list(ctx context.Context, a application, asJSON bool) error {
 		return nil
 	}
 	if len(programs) == 0 {
-		c.printf("No programs are installed by Soft.\n")
+		c.printf("%s\n", app.NoProgramsWords)
 		return nil
 	}
 	rows := make([][]string, 0, len(programs))
@@ -259,7 +235,7 @@ func (c *cli) info(ctx context.Context, a application, name string) error {
 func (c *cli) remove(ctx context.Context, a application, names []string) error {
 	removed, err := a.Remove(ctx, names, c.progress)
 	for _, name := range removed {
-		c.printf("removed %s\n", safe(name))
+		c.printf("%s\n", app.RemoveWords(name))
 	}
 	return err
 }

@@ -17,4 +17,4 @@ Soft  5 programs, 1 update available
 
 
 the database is broken
-↑↓ move  q quit
+i install  c check  u update  U update all  d remove  l output  ↑↓ move  q quit

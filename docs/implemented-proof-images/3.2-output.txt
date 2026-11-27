@@ -1,0 +1,17 @@
+$ scripts/tui-proof.sh docs/implemented-proof-images/3.2-output.txt --size 100x16 --proxy cmd/soft/testdata/proxy/v1 --keys i --text example.com/viewer/cmd/viewer@latest --keys Enter --wait installed\ viewer --keys l -- 
+Output  installing example.com/viewer/cmd/viewer@latest (ended)
+
+go: downloading example.com/viewer v1.0.0
+installed viewer v1.0.0 (menu entry: Viewer)
+
+
+
+
+
+
+
+
+
+
+
+↑↓ scroll  esc back

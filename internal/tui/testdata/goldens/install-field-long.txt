@@ -1,0 +1,16 @@
+Soft  no programs
+
+
+  No programs are installed by Soft.
+
+
+
+
+
+
+
+
+
+Install: omeone/with/a/very/long/path/to/the/command@v1.2.3
+<package>[@<version>], several with spaces, such as github.…
+enter install  esc cancel

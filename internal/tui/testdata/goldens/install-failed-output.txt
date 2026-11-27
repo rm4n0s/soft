@@ -1,0 +1,20 @@
+Output  installing example.com/app/cmd/app (ended)
+
+main.go:3:1: syntax error
+the build failed
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+↑↓ scroll  esc back

@@ -105,7 +105,7 @@ var skippedDirs = []string{"vendor", "testdata", "node_modules", "target", ".git
 
 // firstFiles are the names, at the module's root, of the files sent first, in this order; a name
 // ending in "*" is a prefix.
-var firstFiles = []string{"README*", "LICENSE*", "COPYING*", "go.mod", "Cargo.toml", "soft.toml"}
+var firstFiles = []string{"README*", "LICENSE*", "COPYING*", "go.mod", "soft.toml"}
 
 // candidate is a regular file of the module that may be sent.
 type candidate struct {

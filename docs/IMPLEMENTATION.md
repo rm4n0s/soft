@@ -312,22 +312,41 @@ This file breaks the milestones in `docs/SPEC.md` §22 into small steps. Each st
 - **Tasks**: `docs/SECURITY.md`: the rules of SPEC §17 about the Claude API, the model's answer and the key, with the tests that prove their refusal; read every place that takes the model's answer or the key once more; the README and the guide: choosing a model, storing the key, a review and about, what is sent, what a review cannot promise.
 - **Finish**: the last step of M7: set `devVersion` to `0.9.0-dev`, publish `v0.8.0`.
 
-## M8: Rust
+## M8: Android
 
-### Step 8.1: cargo
-- **Read**: SPEC §7.4, §18.1; `cargo install`, `cargo generate-lockfile` and the `local-registry` source of cargo's documentation (as installed: `cargo help install`).
-- **Tasks**: `internal/core/cargotool`: `Tool`, `Find`, `Version`, `Install` (reading `.crates2.json`), `Resolve` (the query project in `<state>/work/cargo-query/`), `SourceDir`; output by lines and its tail; the process group killed when the `ctx` ends. `cargotool/cargotooltest`: `Require(t)`, `NewRegistry(t)` with `Add(crate, version, files)` (writes the `.crate` and its index line in Go) and `Env()` (a cargo home whose configuration replaces crates.io with the registry, `--offline`, a target folder of the test's own).
-- **cargo tests**: install a tiny fixture crate from the registry and run nothing of it; `.crates2.json` read; resolve `latest` and `^1` before and after a second version is added; the source folder found; a crate that does not exist, a crate that does not build, an unreadable `.crates2.json`, cargo too old and a cancelled `ctx`, each by its route.
+### Step 8.1: The manifest's platforms and the database version 3
+- **Read**: SPEC §8.1, §8.3, §11, §21.1.
+- **Tasks**: `manifest`: `platforms` (`linux`, `android`, others left out with a warning; `["linux"]` by default and for the `packaging/` layout), `android-permissions`, the Android application ID and permission rules with their Tags; an application without `linux` gets no menu entry on the computer. `store` version 3: the table `android_apps`, brought from version 2 in one transaction; `PutAndroidApp`, `RemoveAndroidApp`, `AndroidApps(device)`, `AndroidDevices()`, and the check's record per phone.
+- **Tests**: the new keys, good and refused, each by its route; a manifest written for a newer Soft (an unknown platform); an application for Android only; version 2 brought to 3 with its programs, reports and settings; a phone's apps kept, replaced, removed, listed by phone; a row Soft cannot read.
 
-### Step 8.2: Rust in the operations and the command line
-- **Read**: SPEC §5, §6, §8.1, §12.1–12.4, §13.1, §14.
-- **Tasks**: `pkgarg`: `crates.io/<crate>[@<version>]`; the Rust programs folder (`--cargo-bin-dir`, `SOFT_CARGO_BIN_DIR`, the rule) and `--cargo`; the manifest's `bin`; install, check, update and remove of Rust programs; `rust.confirmed` and the question (`InstallOptions.Confirm`, `soft install --yes`); `scripts/isolated.sh --crates <fixture folder>` (a registry on disk and a cargo home for it) and the fixture crate of the command line under `cmd/soft/testdata/crates`.
-- **Tests**: the arguments (good and refused); the folder rule; `bin` and its refusals; over fakes of cargo: install with the question (yes, no, already confirmed, no way to ask), a name taken by a Go program, check and update of a Rust program, remove; with the real cargo and a registry on disk, one scenario of `internal/app`; `soft` goldens.
-- **Proof** (T): `8.2-rust.txt`: the real `soft` installing a fixture Rust application with a logo from a registry on disk, listing it, checking and updating it to a second version, and removing it.
+### Step 8.2: The Android SDK, the phones and the signing key
+- **Read**: SPEC §5.1, §7.4, §7.6, §21.2, §21.3; `adb help`, `apksigner help` and `zipalign` as the SDK documents them.
+- **Tasks**: `internal/core/android`: `Find` (the folders of §5.1, the newest build-tools and NDK, `java` in `PATH`, what is missing named with its `sdkmanager` package), `Phones` (`adb devices -l` and `getprop`, read within bounds), `Installed`, `Install` (the phone's refusal and its reason), `Uninstall`, `Align`, `Sign`, `Signer`; output by lines and its tail; the process group killed when the `ctx` ends. The signing key: made with the standard library (RSA 3072, a certificate for 30 years), as PEM, and back. `keyring`: the functions take their item (the Claude key, the signing key). Archtest rule 6 (`os/exec` in `gotool` and `android`). `android/androidtest`: a fake runner with phones, their apps, states and refusals.
+- **Tests**: over the fake runner: each command as sent (no argument starting with `-` from a module or a user), phones in every state, getprop answers that are too long or hostile, each refusal of `install` by its route, a missing SDK piece, a cancelled `ctx`; the key made, written as PEM and read back, a PEM that is not a key; both keyring items side by side in the fake Secret Service.
 
-### Step 8.3: Rust in the UIs, and the whole path
-- **Read**: SPEC §15, §16.1, §17.
-- **Tasks**: the question of D26 in the TUI and in the desktop app; a test of a Rust application's whole life with the real `soft` and the real cargo, like step 5.1; `docs/SECURITY.md` (D26, the arguments given to cargo), the README and the guide (Rust).
-- **Tests**: the question in both UIs (yes, no) over the fake application, with goldens; the whole life.
-- **Proof** (T): `8.3-life.txt`.
+### Step 8.3: The Android tools and the build
+- **Read**: SPEC §7.2, §21.1, §21.4; `glutter-android` in the module cache (its `build` flags), and gomobile's documentation for `gomobile build`.
+- **Tasks**: `gotool`: `ModFile` (`go mod edit -json`) and `RunTool` (`go run <tool>@<version>`, for the two module paths only). The choice of the tool and its version, `replace` refused. The build of §21.4 step 5: the work folder (`0700`), the copy of the module (links refused, bounded), the key's files and their removal whatever happens, the two tools' commands, `Align`/`Sign` for gomobile, `Signer` checked; the `AndroidManifest.xml` permissions of a gomobile application. `gotooltest`: fixture modules `github.com/rm4n0s/glutter` and `golang.org/x/mobile` whose commands write a small APK and record their arguments, and fixture applications of each kind.
+- **Tests**: with the real `go` and the proxy on disk: a Glutter and a gomobile fixture built through the fake tools (the arguments they got, the APK signed), no key file left after a success, a failure and a cancellation; a module with `replace`, with neither tool, with a Glutter too old, too large, with a link; a hostile `AndroidManifest.xml`.
+
+### Step 8.4: The operations and the command line
+- **Read**: SPEC §12, §13, §14, §21.4–21.6.
+- **Tasks**: `AndroidPhones`, `AndroidApps`, `AndroidInstall` (the order of §21.4, the question, the stage `Signing`), `AndroidCheck`, `AndroidUpdate`, `AndroidRemove`, `SigningKeyStatus`, `ExportSigningKey`, `ImportSigningKey`; `--android-sdk` and `SOFT_ANDROID_SDK`; their sentences. `soft android devices|install|list|update|remove|key`.
+- **Tests**: over fakes of the phones and the tools: an install with its question (yes, no, `--yes`, no terminal), an app of somebody else refused before the build, a second phone, no phone, an unauthorized phone, a 32-bit phone, the phone's refusals; check without the phone; an update; a remove of an app already gone; key export (an existing file kept), import, `--replace`; the `soft` goldens.
+- **Proof** (G): `8.4-android.txt` (the goldens of `soft android`).
+
+### Step 8.5: The TUI
+- **Read**: SPEC §15, §21.6.
+- **Tasks**: the Phones page (`p`): the phones and `Tab`, the apps of the chosen phone, `i`, `c`, `u`, `U`, `d`, the question page.
+- **Tests**: text goldens of the page with no phone, one, several, an unauthorized one, and of the question; the keys over the fake application; a no builds nothing.
+- **Proof** (G): `8.5-phones.txt` (goldens).
+
+### Step 8.6: The desktop app
+- **Read**: SPEC §16, §21.6.
+- **Tasks**: the Phones page in the rail; "Install on phone…", Update, Remove, "Check for updates", "Refresh"; the question dialog; the signing key in Settings with Export… and Import… (file dialogs).
+- **Tests**: PNG goldens of the page (no phone, a phone with apps; light and dark) and of the question; the buttons over the fake application; Cancel; the key never in a widget's text.
+- **Proof** (G): `8.6-phones.png` (golden).
+
+### Step 8.7: The security pass of Android, and the guide
+- **Tasks**: `docs/SECURITY.md`: the rules of SPEC §17 about the Android tools, `adb`, a phone's apps and the signing key, with the tests that prove their refusal; read every place that runs a tool or `adb` or touches the key once more; the README and the guide: what a phone needs, `soft.toml`'s `platforms`, installing on a phone, backing up the key. A manual check in docs/MANUAL-CHECKS.md: a real phone, a real SDK, a Glutter application installed, updated and removed.
 - **Finish**: the last step of M8: set `devVersion` to `0.10.0-dev`, publish `v0.9.0`.

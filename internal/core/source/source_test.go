@@ -49,7 +49,7 @@ func leftOut(sel Selection) map[string]string {
 func TestTheOrder(t *testing.T) {
 	dir := module(t, map[string]string{
 		"main.go": "package main", "go.mod": "module example.com/viewer", "README.md": "# Viewer", "soft.toml": "[[app]]",
-		"LICENSE": "MIT", "cmd/viewer/main.go": "package main", "cmd/viewer/main_test.go": "package main", "Cargo.toml": "[package]",
+		"LICENSE": "MIT", "cmd/viewer/main.go": "package main", "cmd/viewer/main_test.go": "package main",
 		"internal/a/a.go": "package a", "tests/it.rs": "fn main() {}", "readme.txt": "lower case", "docs/README.md": "not at the root",
 		"COPYING": "GPL",
 	})
@@ -57,7 +57,7 @@ func TestTheOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"README.md", "readme.txt", "LICENSE", "COPYING", "go.mod", "Cargo.toml", "soft.toml",
+	want := []string{"README.md", "readme.txt", "LICENSE", "COPYING", "go.mod", "soft.toml",
 		"cmd/viewer/main.go", "docs/README.md", "internal/a/a.go", "main.go", "cmd/viewer/main_test.go", "tests/it.rs"}
 	if got := paths(sel); !reflect.DeepEqual(got, want) {
 		t.Errorf("order:\n%q\nwant\n%q", got, want)

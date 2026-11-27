@@ -199,7 +199,6 @@ var messages = map[string]string{
 	"AboutNothingToSend":        "Nothing of the source of {program} can be sent: it has no text file Soft sends.",
 	"ReviewAnswerInvalid":       "Claude's review is not in the form Soft asked for, so it was not kept.",
 	"AboutAnswerInvalid":        "Claude's answer about the program is not in the form Soft asked for, so it was not kept.",
-	"ReviewKindUnsupported":     "Soft cannot read the source of {program} yet.",
 	"ReviewSeverityInvalid":     "Claude's review is not in the form Soft asked for, so it was not kept.",
 	"ReviewProgramNotInstalled": "No program named {program} is installed by Soft.",
 	"ReviewEncodeFailed":        "The report of {program} cannot be written down: {cause}.",

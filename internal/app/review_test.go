@@ -301,19 +301,6 @@ func TestReviewRefusals(t *testing.T) {
 			errtest.Route(t, err, tt.route)
 		})
 	}
-	t.Run("a Rust program, until cargo comes", func(t *testing.T) {
-		_, a, _ := reviewFixture(t, reviewAnswer)
-		p, _, err := a.store.Get(ctx, "viewer")
-		if err != nil {
-			t.Fatal(err)
-		}
-		p.Name, p.Kind = "rg", store.KindRust
-		if err := a.store.Put(ctx, p); err != nil {
-			t.Fatal(err)
-		}
-		_, err = a.Review(ctx, "rg", yes(&Question{}), nil)
-		errtest.Route(t, err, "App.Review->App.askModel.ReviewKindUnsupported")
-	})
 	t.Run("Claude refuses", func(t *testing.T) {
 		_, a, claude := reviewFixture(t, reviewAnswer)
 		claude.refuse = true

@@ -27,7 +27,6 @@ const (
 	TagSeverityInvalid     = "ReviewSeverityInvalid"
 	TagReviewNotInstalled  = "ReviewProgramNotInstalled"
 	TagAboutAnswerInvalid  = "AboutAnswerInvalid"
-	TagKindUnsupported     = "ReviewKindUnsupported"
 	TagReviewEncodeFailed  = "ReviewEncodeFailed"
 	TagReportUnreadable    = "ReportUnreadable"
 	TagReportKindUnknown   = "ReportKindUnknown"
@@ -297,10 +296,6 @@ func (a *App) askModel(ctx context.Context, name, kind string, confirm Confirm, 
 		return Report{}, errors.New(TagReviewNotInstalled, "no program of that name is installed", "program", name)
 	}
 	progress.emit(Stage{Subject: name, Stage: Reading})
-	if p.KindOrGo() != store.KindGo {
-		// TODO(step 8.2): the source of a Rust program is cargotool's SourceDir.
-		return Report{}, errors.New(TagKindUnsupported, "Soft cannot read the source of this kind of program yet", "program", name, "kind", p.Kind)
-	}
 	tool, err := a.goTool()
 	if err != nil {
 		return Report{}, err

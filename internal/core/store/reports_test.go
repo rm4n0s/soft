@@ -177,21 +177,20 @@ func TestReportFailures(t *testing.T) {
 func TestKinds(t *testing.T) {
 	ctx := context.Background()
 	s := openStore(t, dirs(t))
-	p := program("rg", false)
-	p.Kind, p.Toolchain = KindRust, "rustc 1.100.0"
-	if err := s.Put(ctx, p); err != nil {
-		t.Fatal(err)
-	}
 	q := program("app", false)
 	q.Kind = ""
 	if err := s.Put(ctx, q); err != nil {
 		t.Fatal(err)
 	}
 	programs, err := s.Programs(ctx)
-	if err != nil || len(programs) != 2 || programs[0].Kind != KindGo || programs[1].Kind != KindRust || programs[1].Toolchain != "rustc 1.100.0" {
+	if err != nil || len(programs) != 1 || programs[0].Kind != KindGo {
 		t.Errorf("Programs() = %+v, %v", programs, err)
 	}
-	if (Program{}).KindOrGo() != KindGo || p.KindOrGo() != KindRust {
+	if (Program{}).KindOrGo() != KindGo {
 		t.Error("KindOrGo")
 	}
+	r := program("rg", false)
+	r.Kind = "rust" // not a kind of this Soft
+	err = s.Put(ctx, r)
+	errtest.Route(t, err, "Store.Put.StoreProgramInvalid")
 }

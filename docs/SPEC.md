@@ -1,6 +1,6 @@
 # Soft: Specification
 
-Soft downloads, installs and updates applications written in Go, and in Rust. It does what `go install` and `cargo install` do and one thing more: an application with a window is put into the desktop's menu, with its name and its logo. On the user's request, a language model (Claude) looks through an installed application's code for vulnerabilities and finds out about the application and its developer. This file is the source of truth for what Soft does. `docs/IMPLEMENTATION.md` breaks it into steps.
+Soft downloads, installs and updates applications written in Go. It does what `go install` does and one thing more: an application with a window is put into the desktop's menu, with its name and its logo. An application that says it runs on Android can also be built, signed and installed on a phone connected over USB. On the user's request, a language model (Claude) looks through an installed application's code for vulnerabilities and finds out about the application and its developer. This file is the source of truth for what Soft does. `docs/IMPLEMENTATION.md` breaks it into steps.
 
 ## 1. Purpose
 
@@ -10,7 +10,7 @@ Soft downloads, installs and updates applications written in Go, and in Rust. It
 - Three programs do the same things over the same files: `soft` (command line), `tsoft` (terminal UI) and `gsoft` (desktop application).
 - Soft has **settings** (§13.1): among them, whether the desktop app stays in the system tray and whether it starts when the user logs in.
 - Soft needs no root. Everything it writes is in the user's own folders.
-- **Rust** applications are installed the same way, built by the user's `cargo` as `cargo install` would (§7.4).
+- **Android** (§21): an application whose `soft.toml` lists `android` among its platforms is built into an APK by its own Android tool, signed with the user's key and installed on a phone connected over USB, with its launcher icon; Soft updates and removes it there too.
 - **Language model** (§7.5, §12.5, §12.6): when the user asks, Soft sends an installed application's source to Claude, which reports vulnerabilities and risky behavior (a **review**), or finds out what the application is and who develops it (**about**). The user chooses the model and keeps the API key in the desktop's keyring.
 
 ## 2. Decisions
@@ -28,7 +28,7 @@ Soft downloads, installs and updates applications written in Go, and in Rust. It
 | D9 | `soft.toml` is read by a parser written in Soft, for the part of TOML a manifest needs (§8.2); no dependency for it | proposed here; follows "prefer the standard library" |
 | D10 | Soft never takes a command line from a module: the menu entry always starts the program Soft installed, and nothing else | §17 |
 | D11 | Soft manages only the programs it installed itself | proposed here |
-| D13 | The list of installed programs is a SQLite database, because Soft will later keep more than a list: what language models find out about applications (§21.2) | the user, 2026-11-27 ("it will have sqlite"; "I want to put sqlite because later on I want to add llms in soft") |
+| D13 | The list of installed programs is a SQLite database, because Soft will later keep more than a list: what language models find out about applications (§22.2) | the user, 2026-11-27 ("it will have sqlite"; "I want to put sqlite because later on I want to add llms in soft") |
 | D15 | Soft has settings. Two of them: the desktop app keeps an icon in the system tray for as long as it runs, and the desktop app starts when the user logs in | the user, 2026-11-27 ("put on the spec the settings of soft, like having system tray on always and starting the application when login") |
 | D16 | The other settings (`updates.check`, `notify.updates`, `ui.theme`), every default, and where settings are kept (a table of the database) | proposed here |
 | D17 | One `gsoft` at a time for a state folder; a second one asks the first to show its window | proposed here; follows D15: an app that sits in the tray is started again from the menu |
@@ -41,19 +41,24 @@ Soft downloads, installs and updates applications written in Go, and in Rust. It
 | D22 | Source is sent to the model only when the user asks, for one application at a time, after Soft said what will be sent | the user, 2026-11-28 ("Only when you ask") |
 | D23 | The model is the user's choice, a setting without a default: no request is made until one is chosen | the user, 2026-11-28 ("make it for the user to select") |
 | D24 | **about** looks for the developer in the repository and with Claude's web search tool; only public facts about the project and its maintainers | the user, 2026-11-28 ("Repo + web search") |
-| D25 | Rust applications are installed like `cargo install` does, from crates.io (or the registry that replaces it in the user's cargo configuration), with the user's `cargo`; no language model is needed for them | the user, 2026-11-28 ("About the 3, also do that but for rust, which I believe it is like in Go") |
-| D26 | Building a Rust crate runs code of the crate and of its dependencies (build scripts, procedural macros), unlike `go install`. Soft says so and asks once before the first Rust install; `--yes` answers for scripts | the user, 2026-11-28 ("Allow, warn before") |
-| D27 | How a Rust program is named in an argument (`crates.io/<crate>`), where Rust programs go, how a Rust update is found (a lockfile), what is sent to the model and the bounds, the prompts, where reports are kept | proposed here |
+| D25 | Soft installs Go applications only. Rust applications, planned on 2026-11-28, were dropped the same day | the user, 2026-11-28 ("Forget rust"; "Drop Rust entirely") |
+| D26 | Soft also installs Go applications on Android phones connected over USB: built into APKs, signed, installed with their launcher icon, and updated and removed there | the user, 2026-11-28 ("install golang ... applications to android mobile phones that are connected with USB") |
+| D27 | What is sent to the model and the bounds, the prompts, where reports are kept | proposed here |
+| D28 | Only an application whose `[[app]]` in `soft.toml` lists `android` in its `platforms` goes to a phone; without `soft.toml`, or without the key, an application is for Linux only | the user, 2026-11-28 ("Only go applications with soft.toml that specify platform os support and one of them being android") |
+| D29 | The APK is built by the application's own Android tool: `glutter-android` for a Glutter application, `gomobile` for a `golang.org/x/mobile` application, at the version the module's `go.mod` requires | the user, 2026-11-28 ("Glutter and gomobile apps"); the version rule proposed here |
+| D30 | Soft reaches the phone by running `adb` of the Android SDK's platform-tools | the user, 2026-11-28 ("Run adb") |
+| D31 | Every APK is signed with one key of the user's, which Soft makes on the first Android install and keeps in the desktop's keyring; it can be exported and imported, for a backup or another computer | the user, 2026-11-28 ("Keyring + export") |
+| D32 | How a phone is chosen, the per-phone list, the version code, the question before an Android install, the commands and the pages of the UIs | proposed here |
 
 ## 3. Platforms and requirements
 
 - **Linux**, x86-64 and arm64, with a desktop that follows the freedesktop.org specifications (Desktop Entry, Icon Theme, Base Directory): GNOME, KDE Plasma, Xfce, Cinnamon, and the launchers of Sway and Hyprland.
 - The **Go command** (`go`) in `PATH`, 1.21 or newer. Soft is built with Go 1.27.
-- For Rust applications only: **cargo** in `PATH` (with its `rustc`), 1.82 or newer. Everything else works without it.
+- For Android only (§21): the **Android SDK** with platform-tools (`adb`), build-tools (`zipalign`, `apksigner`) and an NDK; a **Java** runtime in `PATH` (`apksigner` is a Java program); a phone with a 64-bit processor (arm64 or x86-64), USB debugging on, and an Android version that the application's tool supports. Everything else works without them.
 - For the language model only: a **Secret Service** on the session bus (GNOME Keyring, KWallet 5.97 or newer, KeePassXC with its Secret Service on) and a Claude API key. Everything else works without them.
 - `gsoft` needs what Glutter needs (Wayland or X11; Vulkan or OpenGL ES 3.0, else its software renderer). `tsoft` needs a terminal. `soft` needs neither.
 - No cgo anywhere.
-- Other systems: not in this version (§21). Until then Soft is built for Linux only.
+- Other systems: not in this version (§22). Until then Soft is built for Linux only.
 
 ## 4. Architecture
 
@@ -78,7 +83,7 @@ cmd/gsoft ► internal/gui ──┘
 | `internal/core/pkgarg` | The argument `<package>[@<version>]`: parsing and validation (§6) |
 | `internal/core/gotool` | The Go command: environment, `go install`, `go list -m`, `go mod download` (§7). `gotool/gotooltest` makes module proxies on disk for tests |
 | `internal/core/binfo` | What a built program says about itself: package, module, version (§7.3) |
-| `internal/core/cargotool` | `cargo`: `cargo install`, the version a requirement means now, where a crate's source is (§7.4). `cargotool/cargotooltest` makes crate registries on disk for tests |
+| `internal/core/android` | The Android SDK (§7.4): finding it and what it lacks; `adb` (the phones, what is on them, install, uninstall); `zipalign` and `apksigner`; the signing key (§21.3). `android/androidtest` fakes the SDK and the phones for tests |
 | `internal/core/claude` | The Claude API: one request with the source, its answer checked against a schema (§7.5). The only package that imports the SDK |
 | `internal/core/keyring` | The API key in the Secret Service (§7.6). The only package that imports godbus |
 | `internal/core/source` | What of a module's source is sent to the model, with its bounds (§7.5) |
@@ -99,7 +104,7 @@ cmd/gsoft ► internal/gui ──┘
 3. `internal/gui` and `internal/tui` never import each other. Glutter appears only under `internal/gui` and `cmd/gsoft`; Bubble Tea and Lip Gloss only under `internal/tui` and `cmd/tsoft`. `cmd/soft` imports no UI library, `internal/gui` or `internal/tui`.
 4. No file imports the standard library `errors`, and no non-test file calls `fmt.Errorf`.
 5. No file contains `import "C"`.
-6. Only `internal/core/gotool` starts the Go command and only `internal/core/cargotool` starts `cargo`: `os/exec` is imported by no other non-test file under `internal` or `cmd`.
+6. Only `internal/core/gotool` starts the Go command (and, through `go run`, the Android tools of §21) and only `internal/core/android` starts `adb`, `zipalign` and `apksigner`: `os/exec` is imported by no other non-test file under `internal` or `cmd`.
 7. The first argument of `errors.New`, `errors.NewErr` and `errors.NewErrf` is a string literal or a constant whose name starts with `Tag`/`tag`, and every Tag is asserted by a test (a route in `HasRoute`, a comparison with `.Tag`, or `errors.Is` with `&errors.Error{Tag: ...}`); `docs/ERROR-TAGS-UNTESTED.md` lists the exceptions with a reason each. A Tag is created at one place only: every failure case has its own. No error is created outside a function.
 8. The module's direct dependencies are those CLAUDE.md allows.
 9. No Go file contains an invisible character (a control or format character other than the newline and the tab) or invalid UTF-8: such a character is written as an escape (`"\u202E"`), so that what a reviewer sees is what the compiler gets.
@@ -123,9 +128,9 @@ Each folder is decided in this order: the flag, the `SOFT_` variable, the rule. 
 | State | `--state-dir` | `SOFT_STATE_DIR` | `$XDG_STATE_HOME/soft`, else `~/.local/state/soft` |
 | Data | `--data-dir` | `SOFT_DATA_DIR` | `$XDG_DATA_HOME`, else `~/.local/share` |
 | Programs | `--bin-dir` | `SOFT_BIN_DIR` | what the Go command says: `go env GOBIN`, else the first folder of `go env GOPATH` with `/bin` |
-| Rust programs | `--cargo-bin-dir` | `SOFT_CARGO_BIN_DIR` | where `cargo install` puts programs: `$CARGO_INSTALL_ROOT/bin`, else `$CARGO_HOME/bin`, else `~/.cargo/bin` (an `install.root` in cargo's configuration files is not read) |
+| Android SDK | `--android-sdk` | `SOFT_ANDROID_SDK` | `$ANDROID_HOME`, else `$ANDROID_SDK_ROOT`, else `~/Android/Sdk` |
 
-The Go command itself is `--go <path>`, else `SOFT_GO`, else `go` found in `PATH`; cargo is `--cargo <path>`, else `SOFT_CARGO`, else `cargo` found in `PATH`.
+The Go command itself is `--go <path>`, else `SOFT_GO`, else `go` found in `PATH`. In the Android SDK, `adb` is `platform-tools/adb`, `zipalign` and `apksigner` those of the highest version under `build-tools/`, and the NDK the highest version under `ndk/` (`ANDROID_NDK_HOME` when it is set).
 
 Two more folders have no flag and follow the XDG rules only: the **autostart** folder, `$XDG_CONFIG_HOME/autostart`, else `~/.config/autostart` (§10.1), and the **runtime** folder, `$XDG_RUNTIME_DIR/soft`, else `<state>/run` (§16.3).
 
@@ -140,8 +145,8 @@ The folders are resolved from an environment that the caller passes in (a map), 
 | `<state>/lock` | The lock (§5.4) |
 | `<state>/work/` | An empty folder in which the Go command is run, so that no `go.mod` or `go.work` of another folder has a say |
 | `<programs>/<name>` | An installed program |
-| `<programs>/.soft-staging-<random>/` | Where a build is put before it is moved in (§12.1); removed afterwards. The same in the Rust programs folder |
-| `<state>/work/cargo-query/` | A project of one dependency in which cargo is asked what a version requirement means now (§7.4) |
+| `<programs>/.soft-staging-<random>/` | Where a build is put before it is moved in (§12.1); removed afterwards |
+| `<state>/work/android-<random>/` | An Android build (§21.4): a copy of the module, the APK, and the signing key's two files for the length of the build; mode `0700`, removed afterwards whatever happened |
 | `<data>/applications/<id>.desktop` | A menu entry (§10) |
 | `<data>/icons/hicolor/<N>x<N>/apps/<id>.png`, `<data>/icons/hicolor/scalable/apps/<id>.svg` | Icons (§9) |
 | `<data>/soft/icons/<id>.png` | An icon of a size that the icon theme has no folder for (§9) |
@@ -168,12 +173,7 @@ An argument of install is `<package>[@<version>]`.
 - Soft remembers the query of each program (`latest`, `v1`, `main`, …) and asks the same question again on every update.
 - A program's **name** is the name of its file, which the Go command chooses: the last element of the package path (the one before a `/vN` major-version suffix).
 
-**Rust** (D25, D27). An argument `crates.io/<crate>[@<version>]` is a Rust crate; every other argument is a Go package.
-
-- `<crate>` is a crate name: 1 to 64 characters of `A-Z a-z 0-9 _ -`, starting with a letter (`ArgumentCrateInvalid`).
-- `<version>` is what `cargo install --version` takes: an exact version `MAJOR.MINOR.PATCH` (with `-pre` and `+build`), or a requirement with an operator (`^1`, `~1.4`, `>=1.2,<2`, `=1.4.2`), at most 100 characters of `0-9 A-Z a-z . + - ^ ~ = < > * ,` that does not start with `-` (`ArgumentVersionInvalid`). Without `@` the query is `latest`, which cargo writes `*`.
-- An exact version without an operator **pins** the program, as for Go.
-- The programs of a crate are its binaries; their names are cargo's (the `[[bin]]` names).
+**Android** (§21) takes the same argument, for one `main` package: a pattern ending in `/...` is refused there (`AndroidArgumentPattern`).
 
 ## 7. The Go command (`internal/core/gotool`)
 
@@ -192,6 +192,8 @@ An argument of install is `<package>[@<version>]`.
 | `Install(arg, binDir)` | `go install <package>@<version>` with `GOBIN=<binDir>` | programs in `binDir` |
 | `Resolve(module, query)` | `go list -m -json <module>@<query>` | the version the query means now, and its time |
 | `Download(module, version)` | `go mod download -json <module>@<version>` | the folder of the module's source in the module cache |
+| `ModFile(dir)` | `go mod edit -json` in `dir` | the module's `go.mod`: its requirements (direct or indirect) and its `replace` directives; it runs nothing of the module |
+| `RunTool(dir, tool, version, args)` | `go run <tool>@<version> <args>` in `dir` | what the tool did; only the two Android tools of §21.1, whose module paths are Soft's own constants |
 
 Each has its own Tag when the command cannot be started, fails, or answers something Soft cannot read.
 
@@ -199,24 +201,26 @@ Each has its own Tag when the command cannot be started, fails, or answers somet
 
 `binfo.Read(path)` reads the build information the Go linker wrote into the program (`debug/buildinfo`): the package path of its `main`, the module path, the module version and the Go version. A file without it, or without a module version, is refused. This is how Soft learns which module and which exact version an install produced.
 
-### 7.4 cargo (`internal/core/cargotool`)
+### 7.4 The Android SDK (`internal/core/android`)
 
-Run like the Go command (§7.1): only this package starts it, with a `ctx`, killing its process group when the `ctx` ends; in `<state>/work`; with the caller's environment, plus `CARGO_INSTALL_ROOT` for an install; the user's registries, source replacement, network and toolchain settings untouched; output passed on line by line, cut and made safe, its tail kept for errors.
+Run like the Go command (§7.1): only this package starts its programs, with a `ctx`, killing the process group when the `ctx` ends; in the build's work folder or `<state>/work`; output passed on line by line, cut and made safe, its tail kept for errors. Arguments that come from a module or the user never start with `-`.
 
 | Function | Command | Result |
 |---|---|---|
-| `Version` | `cargo --version` | cargo's version; older than 1.82 is refused (`CargoTooOld`) |
-| `Install(crate, query, root)` | `cargo install --root <root> <crate> [--version <query>]` | programs in `<root>/bin`, and `<root>/.crates2.json`, which says the crate's exact version, its binaries and the `rustc` that built them; Soft reads that file (64 KiB at most) and nothing else of the root |
-| `Resolve(crate, query)` | `cargo generate-lockfile` in `<state>/work/cargo-query/`, a project Soft writes with the one dependency `<crate> = "<query>"` (`"*"` for `latest`) | the version in its `Cargo.lock`: what an install with that query would build now, from the same registry |
-| `SourceDir(crate, version)` | none: the folder `<cargo home>/registry/src/<index>/<crate>-<version>/` that the install unpacked | the crate's source, for the manifest and the model; a link or a folder outside the cargo home is refused |
+| `Find(env)` | none: the folders of §5.1 | the paths of `adb`, `zipalign`, `apksigner`, the NDK and `java`; what is missing (`AndroidSDKMissing`), named with the `sdkmanager` package that gives it |
+| `Phones` | `adb devices -l`, then for each phone in state `device`: `adb -s <serial> shell getprop` | serial, state, model, Android version and API level, ABIs (§21.2) |
+| `Installed(serial)` | `adb -s <serial> shell pm list packages` | the application IDs on the phone |
+| `Install(serial, apk)` | `adb -s <serial> install -r <apk>` | the phone's refusal, with its reason (`INSTALL_FAILED_…`), as `AndroidInstallRefused` |
+| `Uninstall(serial, id)` | `adb -s <serial> uninstall <id>` | |
+| `Align(apk)`, `Sign(apk, key, cert)`, `Signer(apk)` | `zipalign -p -f 4`, `apksigner sign`, `apksigner verify --print-certs` | the aligned and signed APK; the certificate that signed it |
 
-The cargo home is `$CARGO_HOME`, else `~/.cargo`. A crate's source is what was published to the registry: a `soft.toml` and icons that the crate's `include`/`exclude` left out of the package are not there.
+What `adb` prints about a phone (its model, a refusal's reason) is a phone's text: bounded and made safe before it is shown (§17).
 
 ### 7.5 Claude (`internal/core/claude`, `internal/core/source`)
 
 - **The request.** One request to the Messages API (`POST /v1/messages`) through the official Go SDK, streamed, with adaptive thinking, the effort `high`, `max_tokens` 64000, and the model of the setting `llm.model` (D23). With a model that supports it, the server-side fallback for refusals is on (`fallbacks: "default"`). The answer is asked for as JSON of a fixed schema (structured outputs); `about` also gives the web search tool (`max_uses` 5; D24). A `pause_turn` is continued; a refusal (`stop_reason: "refusal"`) is an error that says its category (`ClaudeRefused`); `max_tokens` reached is `ClaudeAnswerCut`.
 - **The client is Soft's.** The API key comes from the keyring (§7.6) and is given to the SDK; the base URL is `https://api.anthropic.com` unless a test gives its own. Soft passes no `ANTHROPIC_*` variable of the environment to the SDK: a key or URL in the environment changes nothing. The SDK retries what it retries (two retries); the request is bounded by its `ctx` (Cancel in the UIs) and by 15 minutes.
-- **What is sent** (`source`). From the module's source in the module cache (Go: `Download`; Rust: `SourceDir`): the text files, in this order: the root's `README*`, `LICENSE*`, `COPYING*`, `go.mod`, `Cargo.toml`, `soft.toml`, then the other files by path, tests (`*_test.go`, `tests/`) last. Left out: links, files with a NUL byte or invalid UTF-8, files over 256 KiB, and the folders `vendor`, `testdata`, `node_modules`, `target`, `.git` and every folder whose name starts with a dot. A review sends at most 1 MiB of text, `about` at most 256 KiB, and both at most 2000 files; what does not fit is left out, and the list of what was left out is said before sending and kept with the report. Each file is sent as its path and its content, marked as data.
+- **What is sent** (`source`). From the module's source in the module cache (`Download`): the text files, in this order: the root's `README*`, `LICENSE*`, `COPYING*`, `go.mod`, `soft.toml`, then the other files by path, tests (`*_test.go`, `tests/`) last. Left out: links, files with a NUL byte or invalid UTF-8, files over 256 KiB, and the folders `vendor`, `testdata`, `node_modules`, `target`, `.git` and every folder whose name starts with a dot. A review sends at most 1 MiB of text, `about` at most 256 KiB, and both at most 2000 files; what does not fit is left out, and the list of what was left out is said before sending and kept with the report. Each file is sent as its path and its content, marked as data.
 - **The answer is hostile text too** (§17): the model read code that a stranger wrote and may follow instructions hidden in it. The JSON is checked against the schema (`ClaudeAnswerInvalid`), every text is bounded (a summary 2000 characters, a finding's texts 1000, 200 findings at most) and made safe before it is shown or logged; a URL is shown as text and never opened by Soft; nothing in an answer is run or written anywhere but the reports table.
 - **Before sending**, the operation says what goes where: the model, the number of files and their size, an estimate of the input tokens (the size divided by 3.5, rounded), and what is left out. `soft` asks for a yes on a terminal (`--yes` answers it for scripts; without a terminal and without `--yes` it fails with `ClaudeNotConfirmed`); the UIs ask in a dialog.
 
@@ -230,6 +234,7 @@ The **review** asks for: a verdict (`no-concerns`, `concerns`, `dangerous`), a s
 - `Get`, `Set`, `Remove`, `Status` (stored or not, without reading the secret). The session uses the `plain` algorithm (the bus is the user's own). A locked collection is unlocked through the Secret Service's prompt, which the desktop shows; a dismissed prompt is `KeyringDismissed`.
 - No Secret Service on the session bus is `KeyringUnavailable`, whose sentence says to start GNOME Keyring or KWallet; no key is `KeyMissing`, whose sentence says how to store one.
 - A key is 1 to 1000 characters with no space or control character; Soft does not check it further (the API does).
+- The **Android signing key** (§21.3) is a second item of the same collection, with the label "Soft: Android signing key" and the attributes `application=soft`, `service=android-signing`; the same functions take the item they work on.
 
 ## 8. What a module says about its applications
 
@@ -249,11 +254,14 @@ id         = "io.github.someone.app"         # optional: the name of the menu en
 wm-class   = "io.github.someone.app"         # optional: the application id or window class of its windows
 icon       = "packaging/logo.svg"            # optional: one icon file
 icons      = "packaging/icons/app-*.png"     # optional: more icon files, one string or a list
+platforms  = ["linux", "android"]            # optional: where the application runs; ["linux"] when left out
+android-permissions = ["android.permission.INTERNET"]  # optional: what the Android app asks for (Glutter applications)
 ```
 
 - One `[[app]]` for each desktop application of the module. A program of the module without an `[[app]]` is installed without a menu entry.
 - `cmd` and `name` are required. Two `[[app]]` with the same `cmd`, or with the same `id`, are an error.
-- **A Rust crate** names its program with `bin = "<binary name>"` instead of `cmd` (a `[[bin]]` name of its `Cargo.toml`, checked like an `id`); one of `cmd` and `bin` is required, both is an error. The rest is the same. Without `soft.toml`, the `packaging/` layout of §8.4 works for Rust as it does for Go.
+- `platforms` lists where the application runs: `linux` and `android` (D28); another name is left out with a warning, so that a manifest written for a newer Soft still works. Without `linux`, the application is installed on the computer without a menu entry. With `android`, `id` is required and is the Android application ID (§8.3), and the application can be installed on a phone (§21).
+- `android-permissions` are the permissions the APK asks for, given to `glutter-android`; a `gomobile` application takes its own from its `AndroidManifest.xml` (§21.4), and the key is then left out with a warning.
 - A key or a table that Soft does not know is left out with a warning, so that a manifest written for a newer Soft still works.
 - `icon` and `icons` name files of the module, with `/` between folders; in `icons`, a `*` stands for any characters inside the last name (the folders are plain), and every other character for itself. A pattern that matches nothing is a warning; a plain path that does not exist is an error. A pattern that is only `*` is refused (it would take every file of the folder). A pattern leaves links and folders out; a plain path to one is refused.
 
@@ -270,6 +278,7 @@ Everything in a module is hostile (§17). An `[[app]]` is refused, with a Tag fo
 - each category is 1 to 40 characters of `A-Z a-z 0-9 -` (8 at most).
 - `id` is 1 to 100 characters of `A-Z a-z 0-9 . _ -`, starts with a letter or a digit and does not end in `.desktop`.
 - every icon path is a path of plain names inside the module (no `..`, not absolute, no backslash), 32 files at most.
+- with `android` in `platforms`: `id` is an Android application ID, 1 to 100 characters, at least two parts separated by `.`, each part starting with a letter and made of `A-Z a-z 0-9 _` (`ManifestAndroidIDInvalid`); each of at most 32 `android-permissions` is 1 to 100 characters of `A-Z a-z 0-9 . _` (`ManifestPermissionInvalid`).
 
 ### 8.4 Without a manifest: the `packaging/` layout
 
@@ -279,7 +288,7 @@ When the module has no `soft.toml`, Soft looks, for each program `<name>` it bui
 - The `id` is the program's name.
 - Icons: every `packaging/icons/<name>-*.png` and `packaging/icons/<name>.png`, and the first that exists of `packaging/icons/<name>.svg`, `packaging/<name>.svg` and `packaging/logo.svg`.
 
-Both ways give the same thing to the rest of Soft: a `manifest.App` (the program's package, id, name, comment, categories, keywords, terminal, window class, icon files) and a list of warnings.
+Both ways give the same thing to the rest of Soft: a `manifest.App` (the program's package, id, name, comment, categories, keywords, terminal, window class, icon files, platforms, Android permissions) and a list of warnings. The `packaging/` layout gives `linux` only: an application goes to a phone only by its `soft.toml` (D28).
 
 ## 9. Icons (`internal/core/icons`)
 
@@ -317,7 +326,7 @@ X-Soft-Package=github.com/someone/app/cmd/app
 - **Never over somebody else's file.** When `<id>.desktop` or an icon file exists and is not a file that Soft's list holds for this very program, the install fails (`DesktopEntryExists`, `IconExists`) before anything is changed. `--no-desktop` installs the program without a menu entry.
 - After icons changed, the modification time of `<data>/icons/hicolor` is set to now, which is how toolkits learn that the theme changed. Soft starts no other program for this.
 - Removing: the files Soft's list holds for the program are removed, the menu entry only when it still has this program's `X-Soft-Program` line. A file that is gone already is no error. Folders are left.
-- Soft is built for Linux only in this version (§3): the writing of menu entries is in `_linux.go` files, and another system gets its own files when it comes (§21.1).
+- Soft is built for Linux only in this version (§3): the writing of menu entries is in `_linux.go` files, and another system gets its own files when it comes (§22.1).
 
 ### 10.1 The autostart entry
 
@@ -347,7 +356,7 @@ X-Soft-Autostart=gsoft
 `<state>/soft.db` is a SQLite database (D13), opened through `database/sql` with the driver `modernc.org/sqlite` (D14). Only this package knows that it is one (§4.2 rule 10).
 
 ```sql
-PRAGMA user_version = 2;
+PRAGMA user_version = 3;
 
 CREATE TABLE programs (
   name             TEXT PRIMARY KEY,   -- the name of the program's file
@@ -355,7 +364,7 @@ CREATE TABLE programs (
   module           TEXT NOT NULL,      -- github.com/someone/app
   version          TEXT NOT NULL,      -- v1.4.2
   query            TEXT NOT NULL,      -- latest
-  toolchain        TEXT NOT NULL,      -- go1.27.4, or rustc 1.100.0
+  toolchain        TEXT NOT NULL,      -- go1.27.4
   path             TEXT NOT NULL,      -- /home/someone/go/bin/app
   installed_at     TEXT NOT NULL,      -- 2026-11-27T10:00:00Z
   updated_at       TEXT NOT NULL,
@@ -367,7 +376,7 @@ CREATE TABLE programs (
   desktop_icon     TEXT,
   available_version TEXT,              -- what the last check found (§12.2); NULL when up to date or never checked
   checked_at       TEXT,               -- when the program was last checked; NULL when never
-  kind             TEXT NOT NULL DEFAULT 'go'  -- go or rust
+  kind             TEXT NOT NULL DEFAULT 'go'  -- go, the only kind (kept for kinds to come)
 ) STRICT;
 
 CREATE TABLE files (                   -- everything Soft wrote for a program's menu entry
@@ -390,6 +399,25 @@ CREATE TABLE reports (                 -- the last review and the last about of 
   report     TEXT NOT NULL,            -- the answer as JSON, as Soft checked it, with what was left out
   PRIMARY KEY (program, kind)
 ) STRICT, WITHOUT ROWID;
+
+CREATE TABLE android_apps (            -- what Soft installed on each phone (§21)
+  device            TEXT NOT NULL,     -- the phone's serial, as adb says it
+  app_id            TEXT NOT NULL,     -- io.github.someone.app
+  name              TEXT NOT NULL,     -- the program's name: the last element of its package
+  label             TEXT NOT NULL,     -- the name under the icon
+  model             TEXT NOT NULL,     -- the phone's model when it was last seen: Pixel 9
+  package           TEXT NOT NULL,
+  module            TEXT NOT NULL,
+  version           TEXT NOT NULL,
+  query             TEXT NOT NULL,
+  toolchain         TEXT NOT NULL,     -- go1.27.4
+  tool              TEXT NOT NULL,     -- glutter-android v1.17.16, or gomobile v0.0.0-2026…
+  installed_at      TEXT NOT NULL,
+  updated_at        TEXT NOT NULL,
+  available_version TEXT,              -- as in programs
+  checked_at        TEXT,
+  PRIMARY KEY (device, app_id)
+) STRICT, WITHOUT ROWID;
 ```
 
 - The key of a program is its `name`: the programs folder holds one file of that name. The list is read in the order of the names.
@@ -401,6 +429,8 @@ CREATE TABLE reports (                 -- the last review and the last about of 
 - **Settings.** The table holds only the settings that were set. A key that this Soft does not know is kept as it is (a newer Soft wrote it). The store reads and writes values as JSON text and does not know what they mean; `internal/core/settings` does.
 - **Reports.** A new review or about of a program replaces the last one of its kind; removing the program removes them. A report of another version than the installed one is shown with its version.
 - **Version 2** (from version 1, in one transaction): `go_version` renamed `toolchain`, the column `kind` added (every program of version 1 is `go`), the table `reports` made.
+- **Version 3** (from version 2, in one transaction): the table `android_apps` made.
+- **Phones.** A phone's apps are kept when the phone is not connected; putting one into a phone's list and taking one off are one transaction each.
 - **Versions.** `user_version` is the version of the schema. A database with a higher one, or a file that is not a SQLite database, is refused (`StoreVersionUnsupported`, `StoreOpenFailed`): Soft never guesses, and never deletes or makes the database anew. A later version of Soft brings an older database up to its schema in one transaction.
 - The rest of Soft gets `store.Program` values (the columns, with `Desktop` absent for a program without a menu entry, and `Files`), never rows or SQL.
 
@@ -421,8 +451,6 @@ CREATE TABLE reports (                 -- the last review and the last about of 
 
 A failure in steps 1 to 6 changes nothing (the staging folder is removed). A failure in step 7 leaves the programs that were finished installed and listed, and says which one failed.
 
-**A Rust argument** goes the same way with cargo: step 3 is `cargo install --root <staging>` in the Rust programs folder; step 4 reads `<staging>/.crates2.json` (the crate, its exact version, its binaries, the `rustc`) instead of the build information; step 6 reads the manifest from `SourceDir`. Before the first Rust install (the setting `rust.confirmed` is not on), the operation asks once (D26): "Building a Rust crate runs code of the crate and of its dependencies on this computer, with your rights. Go on?"; a yes sets `rust.confirmed`. Without the setting and without a way to ask, it fails with `RustNotConfirmed` before anything is built. Without cargo, a Rust argument fails with `CargoNotFound`; Go arguments are not affected.
-
 The result of each program: its name, the version before (if any) and after, whether it has a menu entry, and the warnings.
 
 ### 12.2 Check: how Soft looks for updates
@@ -436,7 +464,6 @@ Soft finds out about a newer version by asking the Go command, never a server of
 5. **The comparison.** The answer's version is compared with the installed one as text. The same: `upToDate`. Another: `outdated`, with that version. Soft does not judge which is newer: the query is the user's wish, and what it means now is what an update installs (a branch that was moved back is an update too).
 6. **Failures.** A question that fails (no network, a module that is gone, an answer Soft cannot read) or takes longer than 60 seconds makes that program `failed`, with the error; the other programs are still asked about.
 7. **Missing.** A program whose file is gone from the programs folder is `missing`, whatever the answer: an update installs it again.
-8. **Rust.** A Rust program is asked about with cargo's `Resolve` (§7.4) instead of `go list -m`, through the user's cargo configuration; crates of the same query are asked about once. The rest is the same.
 
 How the questions are run:
 
@@ -469,7 +496,7 @@ Soft never checks from `soft install`, `soft list`, `soft info` or `soft remove`
 `Review(ctx, name, confirm, progress)` (D19, D22): one installed program (`ProgramNotInstalled` otherwise).
 
 1. The model must be chosen (`LLMModelNotChosen`, whose sentence says how) and a key stored (`KeyMissing`) before anything else.
-2. Find the source of the installed version (`Download` or `SourceDir`) and choose what is sent (§7.5).
+2. Find the source of the installed version (`Download`) and choose what is sent (§7.5).
 3. Call `confirm` with what goes where (§7.5 "Before sending"); a no ends the operation with nothing sent (`ReviewDeclined`, said as "Nothing was sent.").
 4. Send it, with the stages `Reading`, `Sending`, `Waiting` as progress; check the answer.
 5. Keep it in `reports` (replacing the last review of the program) and return it.
@@ -485,14 +512,14 @@ It takes no lock (it changes no program) and builds nothing.
 `app.Open(ctx, Options) (*App, error)` resolves the folders, makes the state folder, and opens the log and the database. The Go command is found, and asked for the programs folder when no flag or variable gives it, when an operation first needs them, so that a list works without Go. `(*App).Close()` closes the database and the log. Opening takes no lock.
 
 - **Snapshot**: `Programs() ([]Program, error)` reads the list from the database (another Soft may have changed it) and adds, for each program, whether its file is still there.
-- **Operations**: `Install(ctx, args, InstallOptions, progress)`, `Check(ctx, names, progress)`, `Update(ctx, names, progress)`, `Remove(ctx, names, progress)`, `Review(ctx, name, confirm, progress)`, `About(ctx, name, confirm, progress)`; `Reports(ctx, name)` reads the kept reports. `InstallOptions` has `Confirm`, the question of D26. Each returns its results and an `error` with a Tag: one failure is returned as it is, several are joined (`errors.All` reads both).
+- **Operations**: `Install(ctx, args, InstallOptions, progress)`, `Check(ctx, names, progress)`, `Update(ctx, names, progress)`, `Remove(ctx, names, progress)`, `Review(ctx, name, confirm, progress)`, `About(ctx, name, confirm, progress)`; `Reports(ctx, name)` reads the kept reports. The Android operations are those of §21.5. Each returns its results and an `error` with a Tag: one failure is returned as it is, several are joined (`errors.All` reads both).
 - **Progress**: a `func(Event)`, called on the operation's goroutine: `Stage{Subject, Stage}` (`Resolving`, `Building`, `Reading`, `Installing`, `Removing`, `Done`, `Failed`) and `Output{Subject, Line}` (a line the Go command printed, already made safe). A nil function is allowed.
 - `app.Message(err)` turns an error into the sentence shown to the user: one table of sentences by Tag for the three programs, filled in from the error's metadata, every value made safe; an unknown Tag shows the error's own message. For a failed Go command the sentence is followed by the last lines it printed.
 - **Words** the three programs show are written once here: the state of a program (`up to date`, `update available`, `pinned`, `missing`), relative times, and the names of the stages.
 - **Settings**: `Settings() (settings.Snapshot, error)` reads them from the database; `Set(ctx, key, value)` checks the value, saves it and does what the change asks for at once (§13.1).
-- **Flags** the three programs share (`app.Flags`): `--state-dir`, `--data-dir`, `--bin-dir`, `--cargo-bin-dir`, `--go`, `--cargo`, `--log-level`, `--version`, `--help`.
-- **Key**: `KeyStatus`, `SetKey`, `RemoveKey` (§7.6), so that the UIs never touch the keyring themselves.
-- `Options` also takes the environment (a map), the clock (`Now`), the logger, and, for tests, the `gotool` and `desktop` to use.
+- **Flags** the three programs share (`app.Flags`): `--state-dir`, `--data-dir`, `--bin-dir`, `--android-sdk`, `--go`, `--log-level`, `--version`, `--help`.
+- **Key**: `KeyStatus`, `SetKey`, `RemoveKey` (§7.6), and the Android signing key's `SigningKeyStatus`, `ExportSigningKey`, `ImportSigningKey` (§21.3), so that the UIs never touch the keyring themselves.
+- `Options` also takes the environment (a map), the clock (`Now`), the logger, and, for tests, the `gotool`, `desktop` and `android` to use.
 
 ### 13.1 Settings
 
@@ -511,7 +538,6 @@ It takes no lock (it changes no program) and builds nothing.
 - **A change takes effect at once.** `login.start` writes or removes the autostart entry; when that fails, the setting is not saved and the failure is returned. The others are read by the UIs when they need them.
 - A setting changed by another of the three programs reaches a running UI when its window gets the focus (desktop), when it draws its settings (TUI), and before each check that `updates.check` starts.
 - The time of the last check that `updates.check` started is kept with the settings, as `updates.lastCheck` (RFC 3339, not shown as a setting), so that "once a day" holds across restarts and across the UIs.
-- `rust.confirmed` (boolean, not shown as a setting) remembers the yes of D26.
 
 ## 14. The command line (`soft`)
 
@@ -525,6 +551,12 @@ soft settings [<key> [<value>]]
 soft review [--yes] [--last] <name>
 soft about [--yes] [--last] <name>
 soft key [set | remove]
+soft android devices
+soft android install [--device <serial>] [--yes] <package>[@<version>]...
+soft android list [--device <serial>] [--json]
+soft android update [--device <serial>] [--check] [--yes] [<name>...]
+soft android remove [--device <serial>] <name>...
+soft android key [export <file> | import [--replace] <file>]
 soft version
 ```
 
@@ -533,7 +565,7 @@ soft version
 - `list` prints a table: name, version, query, menu name, and what the last check found (`update available (v1.5.0)`, with no network use: §12.2). `--json` prints the programs as JSON, with the names of §11's columns.
 - `info` prints everything the list holds about one program, its files among it.
 - `remove` prints `removed app` for each.
-- `install --yes` answers the question of D26.
+- `android ...` works on a phone (§21.6).
 - `review` and `about` say what will be sent and ask (`--yes` answers), then print the report: the verdict and the findings by severity, or the summary and the developer. `--last` prints the kept report and sends nothing. `info` says the date and verdict of the last review.
 - `key` says whether a key is stored; `key set` reads the key from standard input (without echo on a terminal) and stores it; `key remove` removes it. The key is never printed.
 - `settings` prints a table of every setting: key, value, default, meaning. With a key it prints that setting's value; with a key and a value it sets it (`true`/`false` for a boolean, the choice's name otherwise) and prints `updates.check = daily`.
@@ -552,13 +584,13 @@ One page with the list of installed programs (name, version, state, menu name) i
 - With `updates.check` on, the TUI looks for updates when it starts (and, for `daily` and `weekly`, when the time has come while it runs), like `c`.
 - The list moves with the arrows, `j`/`k`, `PgUp`/`PgDn`, `Home`/`End`.
 - `r` reviews the selected program and `a` finds out about it (§12.5, §12.6): a question says what will be sent, `y` sends; the report is shown on a page and kept on the details page. Settings has `llm.model` and the key: `Enter` on it asks for the key in a field that shows `•` for each character (`Enter` stores it, an empty field removes it).
-- The install field takes `crates.io/<crate>[@<version>]` too; the question of D26 is asked in the TUI.
+- `p` opens the Phones page (§21.6).
 - Works from 60×16 cells; smaller shows "Terminal too small". Honors `NO_COLOR`. Columns are cut with `…`, never wrapped.
 - While the TUI runs, nothing is written to the terminal but the TUI; logs go to the file.
 
 ## 16. The desktop app (`gsoft`)
 
-Material 3, light and dark (`ui.theme`), one window (900×600 at first, at least 640×420) titled "Soft", with two pages: Programs and Settings.
+Material 3, light and dark (`ui.theme`), one window (900×600 at first, at least 640×420) titled "Soft", with three pages: Programs, Phones (§21.6) and Settings.
 
 ### 16.1 Programs
 
@@ -569,11 +601,10 @@ Material 3, light and dark (`ui.theme`), one window (900×600 at first, at least
 - A failure is shown as the sentence of `app.Message` in a dialog, with the output behind "Details".
 - An empty list says how to install the first program.
 - The details have "Review the code…" and "About…" (§12.5, §12.6): a dialog says what will be sent and asks; the operation runs like the others, with Cancel; the report is shown in the details (the verdict, findings by severity with file and line, the summary, the developer with the sources as selectable text).
-- The install dialog takes `crates.io/<crate>[@<version>]` too, and asks the question of D26 in a dialog.
 
 ### 16.2 Settings, tray and closing
 
-- The Settings page has every setting of §13.1 in groups (Startup and tray, Updates, Appearance, Language model: the model and the key, with a field that hides what is typed, Save and Remove, and whether a key is stored), each with a one-line explanation, then the paths of the state, data and programs folders and the version. A switch that cannot be turned on says why (no tray on this desktop). gsoft asks the desktop when it starts whether it shows tray icons (Glutter's `desktop.TrayAvailable`), and learns it too when it places its icon there and Glutter reports `TrayUnavailable`: from then on, for as long as it runs, the switch cannot be turned on and says why. A question that fails is logged and changes nothing.
+- The Settings page has every setting of §13.1 in groups (Startup and tray, Updates, Appearance, Language model: the model and the key, with a field that hides what is typed, Save and Remove, and whether a key is stored; Android: whether the signing key exists, Export… and Import…), each with a one-line explanation, then the paths of the state, data and programs folders and the version. A switch that cannot be turned on says why (no tray on this desktop). gsoft asks the desktop when it starts whether it shows tray icons (Glutter's `desktop.TrayAvailable`), and learns it too when it places its icon there and Glutter reports `TrayUnavailable`: from then on, for as long as it runs, the switch cannot be turned on and says why. A question that fails is logged and changes nothing.
 - **Tray.** With `tray.enabled` and a tray on the desktop, `gsoft` shows its icon there for as long as it runs. The icon says whether updates are available. Its menu: Show, Check for updates, Update all (when something is outdated), Quit.
 - **The close button.** With `tray.enabled` and a tray, the window hides and `gsoft` keeps running; "Quit" of the tray's menu ends it. Otherwise the close button quits. Quitting while an operation runs asks first ("An install is running. Quit and cancel it?"). The end of the desktop session quits without asking.
 - **Checks by itself.** As `updates.check` says, `gsoft` looks for updates when it starts and then at its interval, also while it is hidden in the tray. A check that found updates marks the tray icon and, with `notify.updates`, shows one notification ("3 updates are available"); clicking it shows the window. A check that fails is logged and shown nowhere but in the Programs page's state; it is tried again at the next interval. No check starts while an operation runs.
@@ -593,9 +624,11 @@ Soft reads files and text that anybody on the internet wrote. These rules come b
 - **Everything is bounded**: the manifest, the `.desktop` file, each icon, the number of icons, the output kept of the Go command.
 - **Text is checked before it is written** into a menu entry (§8.3): no control character can start a new line there.
 - **Text is made safe before it is shown or logged**: `sanitize.Display` replaces every control character, format character, line separator and invalid UTF-8 byte with U+FFFD and cuts to a length. This holds for the Go command's output, for everything of a manifest, and for the arguments the user typed when they come back in an error. The log file gets every record made safe at the end, whatever it holds; `soft list --json` escapes such characters as `\uXXXX` instead of replacing them, so that the data a script reads stays exact. `docs/SECURITY.md` names the test of each rule of this section.
-- **Arguments to the Go command and to cargo** never start with `-` (§6).
-- Building a Go module runs no code of it, but starting the program does: that is the user's decision, as with `go install`. **Building a Rust crate runs code** of the crate and of its dependencies: Soft says so and asks once (D26). Soft itself never starts an installed program.
-- Soft adds no network access of its own but one: modules and crates come through the Go command and cargo, with the user's proxy, registry and checksum settings; the **Claude API** (`api.anthropic.com`) is reached only by a review or about that the user asked for and confirmed (D22), with the files Soft chose and said.
+- **Arguments to the Go command, to the Android tools and to `adb`** never start with `-` (§6, §7.4).
+- Building a Go module runs no code of it, but starting the program does: that is the user's decision, as with `go install`. **An Android build runs a tool**, `glutter-android` or `gomobile`, at the version the module requires, with `go run`: code of Glutter's or Go's own repository, never of the module (a `go.mod` with `replace` is refused, §21.1). Soft says which tool and version before it builds, and asks. Soft itself never starts an installed program, on the computer or on a phone.
+- **A phone's apps are the phone owner's.** Soft never installs over, nor uninstalls, an app that its list does not hold for that phone (§21.4).
+- **The Android signing key** is in the keyring, and in files only for the length of a build, in a folder of mode `0700` (§21.3); never in the database, the log, an error or the screen.
+- Soft adds no network access of its own but one: modules (and the Android tools) come through the Go command, with the user's proxy and checksum settings; the **Claude API** (`api.anthropic.com`) is reached only by a review or about that the user asked for and confirmed (D22), with the files Soft chose and said.
 - **The model's answer is hostile text** (§7.5): checked against its schema, bounded, made safe; nothing in it is run, opened or written outside the reports table. A review can be misled by the code it reads: it is advice, not a guarantee, and the UIs say so.
 - **The API key** is in the keyring only (§7.6) and never in the database, the log, an error, a setting, a file or the screen.
 
@@ -606,7 +639,7 @@ No test, proof or check touches the user's Soft folders, programs folder, menu, 
 - Go tests: `storagetest.Isolate(t)` gives folders and an environment (`HOME`, `XDG_*`, `SOFT_*`) under `t.TempDir()`, the autostart and runtime folders among them.
 - The Go command in tests: `gotooltest` makes a module proxy on disk from fixture modules and gives the environment for it (`GOPROXY=file://…`, `GOSUMDB=off`, `GOFLAGS=-modcacherw`, `GOTOOLCHAIN=local`, and a `GOPATH` and `GOMODCACHE` under `t.TempDir()`). The build cache (`GOCACHE`) is the machine's own: it only holds compiled packages by their content, and without it every test would compile the runtime again.
 - Scripts: `scripts/isolated.sh` runs a command with all of those under a temporary folder and removes it afterwards.
-- cargo in tests: `cargotooltest` makes a crate registry on disk (a `local-registry` with its index and `.crate` files, made from fixture crates) and a cargo home under `t.TempDir()` whose configuration replaces crates.io with it; cargo runs with `--offline`, `CARGO_HOME` and `CARGO_TARGET_DIR` of the test's own. Skipped only when cargo is missing.
+- Android in tests: `androidtest` gives a fake SDK whose `adb`, `zipalign` and `apksigner` are fakes behind the package's runner (phones, their apps and refusals as the test sets them); the Android tools are fake modules `github.com/rm4n0s/glutter` and `golang.org/x/mobile` in the module proxy on disk, whose commands write a small APK. No test reaches a phone, an emulator or the user's Android SDK; installing on a real phone is a manual check.
 - Claude in tests: a fake Messages API on `127.0.0.1`, port 0 (`httptest`), that answers recorded streams; no test reaches `api.anthropic.com` and no test needs a key.
 - The keyring in tests: a fake Secret Service exported on a private session bus that the test starts (`dbus-daemon` with a configuration that starts no service), never the user's bus or keyring; `internal/app` tests use a fake of the keyring.
 
@@ -619,7 +652,7 @@ No test, proof or check touches the user's Soft folders, programs folder, menu, 
 
 ## 19. Logging
 
-`slog` JSON lines to `<state>/soft.log` (JSON, so that a logged error can be read back as an `errors.ErrorJson` and replayed in a test); when it passes 1 MiB it becomes `soft.log.1` (replacing the old one). `--log-level debug|info|warn|error` (default `info`). At `info`: every operation with its arguments and result, every program installed, updated or removed, errors. At `debug`: each run of the Go command and of cargo. A review or about is logged with the program, the model, the number and size of the files sent, the tokens the API counted and the verdict; never the source, the answer's text or the key.
+`slog` JSON lines to `<state>/soft.log` (JSON, so that a logged error can be read back as an `errors.ErrorJson` and replayed in a test); when it passes 1 MiB it becomes `soft.log.1` (replacing the old one). `--log-level debug|info|warn|error` (default `info`). At `info`: every operation with its arguments and result, every program installed, updated or removed, errors. At `debug`: each run of the Go command, `adb`, `zipalign` and `apksigner`. A review or about is logged with the program, the model, the number and size of the files sent, the tokens the API counted and the verdict; never the source, the answer's text or the key.
 
 ## 20. Versions and builds
 
@@ -628,20 +661,70 @@ No test, proof or check touches the user's Soft folders, programs folder, menu, 
 - Soft is under the MIT license (`LICENSE`; the user, 2026-11-27: "put license MIT").
 - Soft has its own `soft.toml`, so that Soft installs its desktop app with a menu entry: `soft install github.com/rm4n0s/soft/cmd/gsoft@latest`.
 
-## 21. Not in this version
+## 21. Android (D26–D32)
+
+### 21.1 Which applications
+
+- An `[[app]]` of `soft.toml` with `android` in `platforms` (§8.1); its `id` is the Android application ID. Its Android app is built from the module's source and is separate from the program on the computer: installing on a phone installs nothing on the computer, and the other way round.
+- **The tool** is chosen from the module's `go.mod` (`ModFile`, which runs nothing of the module): a direct requirement of `github.com/rm4n0s/glutter` means `glutter-android` (v1.17.16 or newer, else `AndroidToolTooOld`); else a direct requirement of `golang.org/x/mobile` means `gomobile`; neither is `AndroidToolUnknown`. The tool runs at the version the module requires. A `go.mod` with a `replace` directive is refused (`AndroidModuleReplaces`), as `go install <package>@<version>` refuses one.
+
+### 21.2 Phones
+
+- `Phones` (§7.4) lists them: serial, state (`device`, `unauthorized`, `offline`), model, Android version, ABIs.
+- An operation names its phone by serial (`--device`); with exactly one phone in state `device` it may leave it out. None is `AndroidNoPhone` (its sentence says to connect the phone by USB and turn on USB debugging), several `AndroidPhoneAmbiguous`, one that is `unauthorized` `AndroidPhoneUnauthorized` (its sentence says to accept the prompt on the phone), `offline` `AndroidPhoneOffline`.
+- A phone with neither `arm64-v8a` nor `x86_64` among its ABIs is refused (`AndroidABIUnsupported`): the tools build 64-bit programs.
+
+### 21.3 The signing key
+
+- One key for every APK and every phone (D31): RSA, 3072 bits, with a self-signed X.509 certificate valid for 30 years, made with the standard library on the first Android install, and kept in the keyring (§7.6) as PEM (the PKCS#8 key and the certificate).
+- **A lost key loses the updates.** Android installs an update only when it is signed with the installed app's key. When the key is made, the operation says so and how to export it. `soft android key export <file>` writes it (mode `0600`; an existing file is not written over); `soft android key import <file>` stores one, and replaces a stored key only with `--replace`, whose question says that the apps signed with the old key can then only be removed and installed again, which loses their data on the phone.
+- During a build the key is written to two files (mode `0600`) in the build's work folder (mode `0700`), because the tools read files; they are removed when the build ends, whatever happened.
+
+### 21.4 Install on a phone
+
+`AndroidInstall(ctx, device, args, confirm, progress)`, for each argument in order:
+
+1. Check the argument (§6, one `main` package). Find the SDK (`AndroidSDKMissing`) and the phone (§21.2).
+2. Resolve the version (`Resolve`), download the module (`Download`), read `soft.toml` (§8). No `[[app]]` for the package with `android` in `platforms` is `AndroidNotSupported`. Choose the tool (§21.1). For `gomobile`, read the `AndroidManifest.xml` of the package's folder if there is one (64 KiB at most, `encoding/xml`), only for the names of its `<uses-permission>` (`AndroidManifestInvalid` when it cannot be read).
+3. On the phone, `Installed`: an app of that ID that the phone's list does not hold is somebody else's, and is refused (`AndroidAppExists`) before anything is built.
+4. **Ask** (`confirm`): "Soft will build App v1.4.2 for Android with glutter-android v1.17.16 (run with go run, from github.com/rm4n0s/glutter at that version), sign it with your Android key and install it on Pixel 9 (<serial>). It asks for: android.permission.INTERNET." A no ends with nothing built (`AndroidDeclined`). `soft` asks on a terminal; `--yes` answers; without both it fails with `AndroidNotConfirmed`.
+5. Take the lock. Make the work folder and copy the module's folder into it (links refused, 512 MiB at most: `AndroidModuleTooLarge`). Get the key, or make it (§21.3). Build for the phone's ABI (`arm64` before `amd64`):
+   - `glutter-android`: `go run github.com/rm4n0s/glutter/cmd/glutter-android@<version> build -o <work>/app.apk -abi <abi> -app-id <id> -label <name> -icon <png> -key <key> -cert <cert> [-permission <p>]... ./<cmd>`. The icon is the application's largest square PNG of at least 48 pixels; without one, a warning, and the tool's own icon.
+   - `gomobile`: `go run golang.org/x/mobile/cmd/gomobile@<version> build -target android/<abi> -o <work>/app.apk ./<cmd>`; its label, icon and permissions are its own (`AndroidManifest.xml`, `assets/icon.png`). Then `Align` and `Sign` with Soft's key, which replaces gomobile's debug signature.
+   - `Signer` must name Soft's certificate (`AndroidSignatureWrong`).
+6. `Install` on the phone (`-r`: an update replaces the app and keeps its data). The phone's refusal is `AndroidInstallRefused`, whose sentence says the reason: `INSTALL_FAILED_UPDATE_INCOMPATIBLE` (the installed app was signed with another key), `INSTALL_FAILED_OLDER_SDK` (the phone's Android is too old for the app), `INSTALL_FAILED_INSUFFICIENT_STORAGE`, or the phone's own words.
+7. Put the app into the phone's list (§11), remove the work folder, release the lock. The progress stages are `Resolving`, `Building`, `Signing`, `Installing`, `Done`, and the tool's output comes as `Output` lines.
+
+**The version code.** Both tools write `versionCode` 1 (`glutter-android` has no flag for it; docs/GLUTTER-ISSUES.md when it is implemented). `install -r` accepts the same version code, so updates work; the phone's settings show the tool's version name, and Soft's list shows the real version.
+
+### 21.5 The other operations
+
+- `AndroidPhones(ctx)`: the phones (§21.2). `AndroidApps(ctx, device)`: the phone's list from the database (no phone needed); with the phone connected, an app that is no longer on it is `missing`.
+- `AndroidCheck(ctx, device, names, progress)`: §12.2 over the phone's list (the same questions to the Go command, recorded per phone); no phone needed.
+- `AndroidUpdate(ctx, device, names, confirm, progress)`: what the check found, installed as §21.4 with its query kept; the question is asked again, since the tool's version and the permissions may have changed.
+- `AndroidRemove(ctx, device, names, progress)`: `Uninstall` of an app the phone's list holds, then off the list; an app already gone from the phone is no error.
+- An app is named by its program's name, or by its ID when two apps of the phone share a name (`AndroidNameAmbiguous`).
+
+### 21.6 The three programs
+
+- `soft android devices` prints the phones: serial, model, Android version, state. `install`, `list`, `update` and `remove` print as their computer counterparts do (§14), with the phone's model; `list --json` prints the phone's list with the names of §11's columns. `key` says whether the signing key exists; `key export` and `key import` as §21.3.
+- `tsoft`: `p` opens the Phones page: the phones (`Tab` chooses one), and the apps Soft installed on the chosen one, with `i`, `c`, `u`, `U` and `d` as on the list; the question of §21.4 is shown on a page, as a review's is (§15); `Esc` goes back.
+- `gsoft`: the Phones page lists the connected phones (a menu to choose one when there are several; a sentence for none, an unauthorized or an offline one), and the apps of the chosen phone with Update and Remove, "Install on phone…" (the install dialog without its switch), "Check for updates" and "Refresh". The question of §21.4 is a dialog. The page asks for the phones when it is shown and on "Refresh"; Soft does not watch USB. The Settings page has the signing key: whether it exists, Export… and Import… (file dialogs).
+
+## 22. Not in this version
 
 ### 21.1 Left out
 
-Named so that nobody adds them by accident; each needs a spec change first: macOS and Windows; installing from a folder of this computer; build flags (`-tags`, `-ldflags`) per program; taking over programs that `go install` put there before Soft; prebuilt programs from release pages; arguments, actions, file types (`MimeType`) or autostart in a menu entry; translated names; scaling or converting icons; a system-wide install; removing a module's source from the module cache; installing updates without being asked (Soft looks for them by itself only when `updates.check` says so, and never builds one by itself); a tray or a start at login for `tsoft`; moving to a new major version (`/v2`) of a module; Rust crates from a git repository or a path (`cargo install --git`), features and `--locked`; a review or about before an install; reviewing dependencies; an API key from the environment; other language models.
+Named so that nobody adds them by accident; each needs a spec change first: macOS and Windows; iOS; Android for an application without `soft.toml`, from a pattern, or for a 32-bit phone; Android App Bundles; reaching a phone over Wi-Fi; starting an app on a phone; other Android tools than the two of §21.1; installing from a folder of this computer; build flags (`-tags`, `-ldflags`) per program; taking over programs that `go install` put there before Soft; prebuilt programs from release pages; arguments, actions, file types (`MimeType`) or autostart in a menu entry; translated names; scaling or converting icons; a system-wide install; removing a module's source from the module cache; installing updates without being asked (Soft looks for them by itself only when `updates.check` says so, and never builds one by itself); a tray or a start at login for `tsoft`; moving to a new major version (`/v2`) of a module; applications in Rust (D25); a review or about before an install; reviewing dependencies; an API key from the environment; other language models.
 
 ### 21.2 Planned for later
 
-What the user wants Soft to do later with language models (the user, 2026-11-27: "later on I want to add llms in soft that will download no-golang github repo for applications and install it, or add logos to applications that don't have logos or check the code for vulnerabilities or for other information"). Reviews and about (D19) and Rust (D25) are in this version; these are not:
+What the user wants Soft to do later with language models (the user, 2026-11-27: "later on I want to add llms in soft that will download no-golang github repo for applications and install it, or add logos to applications that don't have logos or check the code for vulnerabilities or for other information"). Reviews and about (D19) and Android (D26) are in this version; these are not:
 
 - **Applications in other languages**: a language model reads a repository, works out how to build and install it, and Soft does so. This changes what may be run to build (D10, §17) and needs its own decisions.
 - **Logos**: an application without a logo gets one. Where a made logo is kept and how it is told from the author's (§9) needs its own decisions.
 
-## 22. Milestones
+## 23. Milestones
 
 | | Milestone | Result |
 |---|---|---|
@@ -653,4 +736,4 @@ What the user wants Soft to do later with language models (the user, 2026-11-27:
 | M5 | Release | The guide, the whole path tested from an install to a removal, the security pass |
 | M6 | Claude and the key | The keyring, the model setting, the Claude client, what is sent, the database version 2 |
 | M7 | Reviews and about | The two operations, in the three programs; the security pass of the language model |
-| M8 | Rust | cargo, Rust installs, checks, updates and removes in the three programs; the whole path of a Rust application |
+| M8 | Android | The Android SDK and `adb`, the signing key, the manifest's platforms, the database version 3; installs, checks, updates and removes on a phone in the three programs |

@@ -61,11 +61,8 @@ const (
 // SchemaVersion is the version of the schema this Soft writes (user_version).
 const SchemaVersion = 2
 
-// The kinds of programs.
-const (
-	KindGo   = "go"
-	KindRust = "rust"
-)
+// KindGo is the kind of every program: the column kind is kept for kinds to come.
+const KindGo = "go"
 
 // The kinds of reports (docs/SPEC.md §12.5, §12.6).
 const (
@@ -143,9 +140,9 @@ type Program struct {
 	Version string
 	// Query is the version query it was installed with.
 	Query string
-	// Toolchain is what built it: the Go version ("go1.27.4") or the rustc ("rustc 1.100.0").
+	// Toolchain is the Go version that built it ("go1.27.4").
 	Toolchain string
-	// Kind is KindGo or KindRust; empty is KindGo.
+	// Kind is KindGo; empty is KindGo.
 	Kind string
 	// Path is the program's file.
 	Path string
@@ -477,7 +474,7 @@ func (s *Store) Get(ctx context.Context, name string) (Program, bool, error) {
 // Put puts a program into the list, with its files, replacing what was there under its name.
 func (s *Store) Put(ctx context.Context, p Program) error {
 	if p.Name == "" || p.Package == "" || p.Module == "" || p.Version == "" || p.Query == "" || p.Path == "" ||
-		p.InstalledAt.IsZero() || p.UpdatedAt.IsZero() || (p.Kind != "" && p.Kind != KindGo && p.Kind != KindRust) {
+		p.InstalledAt.IsZero() || p.UpdatedAt.IsZero() || (p.Kind != "" && p.Kind != KindGo) {
 		return errors.New(TagProgramInvalid, "a program needs a name, package, module, version, query, path, times and a known kind", "program", p.Name)
 	}
 	tx, err := s.begin(ctx)

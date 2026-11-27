@@ -10,6 +10,8 @@ import (
 
 	m "github.com/rm4n0s/glutter/material"
 	"github.com/rm4n0s/soft/internal/app"
+	"github.com/rm4n0s/soft/internal/core/settings"
+	"github.com/rm4n0s/soft/internal/core/storage"
 )
 
 // Application is what the desktop UI uses of the application; tests give a fake
@@ -21,6 +23,10 @@ type Application interface {
 	Check(ctx context.Context, names []string, progress app.Progress) ([]app.CheckResult, error)
 	Update(ctx context.Context, names []string, progress app.Progress) ([]app.UpdateResult, error)
 	Remove(ctx context.Context, names []string, progress app.Progress) ([]string, error)
+	Settings(ctx context.Context) (settings.Snapshot, error)
+	Set(ctx context.Context, key string, value any) error
+	Dirs() storage.Dirs
+	ProgramsDir(ctx context.Context) (string, error)
 }
 
 // Options are what the desktop UI is made with.
@@ -29,6 +35,8 @@ type Options struct {
 	Now func() time.Time
 	// Logger gets what the UI logs; nil logs nothing.
 	Logger *slog.Logger
+	// Version is the version the Settings page shows; "" is app.Version().
+	Version string
 }
 
 // Soft is the root widget of the desktop app: the theme, the window's pages, and the state of the
@@ -46,6 +54,9 @@ func NewSoft(application Application, opts Options) *Soft {
 	}
 	if opts.Logger == nil {
 		opts.Logger = slog.New(slog.DiscardHandler)
+	}
+	if opts.Version == "" {
+		opts.Version = app.Version()
 	}
 	return &Soft{StatefulWidget: m.NewStatefulWidgetBase(), app: application, opts: opts}
 }
@@ -92,14 +103,34 @@ type softState struct {
 	lastOutput []string
 	lastErr    error
 
-	// binding is the binding of the app, to post work to the UI thread.
-	binding *m.WidgetsBinding
+	// settings are the settings as last read; settingsFailure is why they could not be read.
+	settings        settings.Snapshot
+	settingsLoaded  bool
+	settingsFailure string
+	// trayAvailable says that the desktop shows tray icons, as far as the app knows.
+	trayAvailable bool
+	// programsDir is the programs folder, or why it is not known; "" until it was asked for.
+	programsDir string
+
+	// binding is the binding of the app, to post work to the UI thread; lifecycle tells when
+	// the window gets the focus again.
+	binding   *m.WidgetsBinding
+	lifecycle *m.AppLifecycleListener
 }
 
-// InitState reads the list.
+// InitState reads the list and the settings; the settings are read again whenever the window
+// gets the focus, since another program may have changed them.
 func (s *softState) InitState() {
+	s.trayAvailable = true
 	s.binding = m.WidgetsBindingOf(s.Context())
+	s.lifecycle = m.NewAppLifecycleListener(s.binding, m.AppLifecycleListenerOpts{OnResume: s.loadSettings})
 	s.load()
+	s.loadSettings()
+}
+
+// Dispose stops listening to the window.
+func (s *softState) Dispose() {
+	s.lifecycle.Dispose()
 }
 
 // load reads the list and the icons on a goroutine and shows them.
@@ -143,7 +174,7 @@ func (s *softState) Build(bc m.BuildContext) m.Widget {
 		Title:                      "Soft",
 		Theme:                      theme(m.BrightnessLight),
 		DarkTheme:                  theme(m.BrightnessDark),
-		ThemeMode:                  m.ThemeModeSystem,
+		ThemeMode:                  s.themeMode(),
 		DebugShowCheckedModeBanner: m.Some(false),
 		Home:                       m.NewBuilder(s.buildHome),
 	})
@@ -154,7 +185,7 @@ func (s *softState) buildHome(bc m.BuildContext) m.Widget {
 	var body m.Widget
 	switch s.page {
 	case pageSettings:
-		body = m.NewCenter(m.NewText("Settings"))
+		body = s.buildSettings(bc)
 	default:
 		body = s.buildPrograms(bc)
 	}
@@ -166,8 +197,14 @@ func (s *softState) buildHome(bc m.BuildContext) m.Widget {
 				m.NewNavigationRailDestination(m.NewIcon(m.Icons.SettingsOutlined()), m.NewText("Settings"),
 					m.NavigationRailDestinationOpts{SelectedIcon: m.NewIcon(m.Icons.Settings())}),
 			}, m.Some(int(s.page)), m.NavigationRailOpts{
-				LabelType:             m.NavigationRailLabelTypeAll,
-				OnDestinationSelected: func(i int) { s.SetState(func() { s.page = page(i) }) },
+				LabelType: m.NavigationRailLabelTypeAll,
+				OnDestinationSelected: func(i int) {
+					s.SetState(func() { s.page = page(i) })
+					if page(i) == pageSettings {
+						s.loadSettings()
+						s.loadProgramsDir()
+					}
+				},
 			}),
 			m.NewVerticalDivider(m.VerticalDividerOpts{Width: m.Some(1.0)}),
 			m.NewExpanded(body),

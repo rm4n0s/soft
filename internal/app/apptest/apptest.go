@@ -13,6 +13,7 @@ import (
 	"github.com/rm4n0s/soft/internal/app"
 	"github.com/rm4n0s/soft/internal/core/pkgarg"
 	"github.com/rm4n0s/soft/internal/core/settings"
+	"github.com/rm4n0s/soft/internal/core/storage"
 	"github.com/rm4n0s/soft/internal/core/store"
 )
 
@@ -116,6 +117,19 @@ func (f *Fake) ProgramIcon(ctx context.Context, p app.Program) (app.Icon, bool, 
 	defer f.mu.Unlock()
 	icon, ok := f.icons[p.Name]
 	return icon, ok, nil
+}
+
+// Dirs returns fixed folders under /home/user.
+func (f *Fake) Dirs() storage.Dirs {
+	return storage.Dirs{
+		State: "/home/user/.local/state/soft", Data: "/home/user/.local/share", Bin: "/home/user/go/bin",
+		Autostart: "/home/user/.config/autostart", Runtime: "/run/user/1000/soft",
+	}
+}
+
+// ProgramsDir returns the programs folder of Dirs.
+func (f *Fake) ProgramsDir(ctx context.Context) (string, error) {
+	return f.Dirs().Bin, nil
 }
 
 // Settings returns the settings set so far, the others at their defaults.

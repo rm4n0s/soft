@@ -269,3 +269,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: [4.2-install.png](implemented-proof-images/4.2-install.png) (a real install from a proxy on disk, typed into the install dialog, finished: the viewer in the list with its logo, and the result in the snack bar)
 - **Manual checks**: none
 - **Glutter issues**: none
+
+## Step 4.3: The settings page
+- **Date**: 2026-11-27
+- **Branch**: feat/step-4.3-gui-settings
+- **Summary**: the Settings page: the settings in the groups Startup and tray (switches), Updates (the choices of `updates.check` as a segmented button, with when the apps last looked, and the notification switch) and Appearance (the theme), each with its explanation; then the programs, data and state folders and the version, selectable. A change goes through `App.Set` on a goroutine; a failure is said in a snack bar and the switch shows what is saved. `ui.theme` takes effect at once. The settings are read again when the page opens and when the window gets the focus (`AppLifecycleListener.OnResume`). The tray's switch cannot be turned on when the desktop shows no tray icons, and says so (step 4.4 finds that out). `App.ProgramsDir` (asked for only when the page opens: it may run `go env`). `Options.Version`.
+- **Decisions**: the tests give the app a fixed version, so that the goldens do not change at every milestone.
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests as a release build, error tags).
+- **Tests**: PNG goldens of the page, light, dark, and with the dark theme chosen; each switch and choice over the fake application; the theme taking effect at once; a setting that cannot be changed, by its route, and the switch keeping the saved value; the tray's switch without a tray; the settings read again with the focus; settings that cannot be read; the folders and the version; `App.ProgramsDir`.
+- **Proof**: [4.3-settings.png](implemented-proof-images/4.3-settings.png), [4.3-settings-dark.png](implemented-proof-images/4.3-settings-dark.png) (the goldens)
+- **Manual checks**: none
+- **Glutter issues**: none

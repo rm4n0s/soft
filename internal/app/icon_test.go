@@ -73,3 +73,12 @@ func TestProgramIconThatCannotBeRead(t *testing.T) {
 	}
 	errtest.Route(t, err, "App.ProgramIcon->ReadFile."+storage.TagFileTooLarge)
 }
+
+func TestProgramsDir(t *testing.T) {
+	f := newFixture(t)
+	a := f.open(t, nil)
+	dir, err := a.ProgramsDir(context.Background())
+	if err != nil || dir != a.Dirs().Bin || dir == "" {
+		t.Errorf("ProgramsDir() = %q, %v; Dirs().Bin = %q", dir, err, a.Dirs().Bin)
+	}
+}

@@ -53,7 +53,7 @@ func fakeWithIcons(t *testing.T) *apptest.Fake {
 // pump shows the app over fake and waits until it has read the list.
 func pump(t *testing.T, tester *gluttertest.Tester, fake *apptest.Fake) *softState {
 	t.Helper()
-	tester.PumpWidget(NewSoft(fake, Options{Now: func() time.Time { return apptest.Now }}))
+	tester.PumpWidget(NewSoft(fake, Options{Now: func() time.Time { return apptest.Now }, Version: testVersion}))
 	var s *softState
 	testutil.Settle(t, tester, func() bool {
 		s = state(tester)

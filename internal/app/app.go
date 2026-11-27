@@ -181,6 +181,12 @@ func (a *App) goTool() (GoTool, error) {
 	return a.tool, nil
 }
 
+// ProgramsDir returns the folder programs are installed into: the flag or variable that names
+// it, else what the Go command says (docs/SPEC.md §5).
+func (a *App) ProgramsDir(ctx context.Context) (string, error) {
+	return a.binDir(ctx)
+}
+
 // binDir returns the programs folder, asking the Go command the first time when no flag or
 // variable gave it.
 func (a *App) binDir(ctx context.Context) (string, error) {

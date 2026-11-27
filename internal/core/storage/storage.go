@@ -179,6 +179,9 @@ func (d Dirs) IconThemeDir() string { return filepath.Join(d.Data, "icons", "hic
 // OwnIconsDir is the folder of the icons that the icon theme has no folder for.
 func (d Dirs) OwnIconsDir() string { return filepath.Join(d.Data, "soft", "icons") }
 
+// InstanceSocket is the socket of the one gsoft of these folders (docs/SPEC.md §16.3).
+func (d Dirs) InstanceSocket() string { return filepath.Join(d.Runtime, "gsoft.sock") }
+
 // Ensure creates the state folder and the work folder in it when they do not exist, with mode
 // 0700. The other folders are made when something is written into them.
 func (d Dirs) Ensure(ctx context.Context) error {

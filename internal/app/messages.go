@@ -36,6 +36,16 @@ var messages = map[string]string{
 	"LogLevelInvalid":         "The log level must be debug, info, warn or error, not {level}.",
 	"TuiRunFailed":            "The terminal UI cannot run in this terminal: {cause}.",
 
+	// One gsoft at a time.
+	"InstanceRunning":        "Another gsoft runs; it shows its window.",
+	"InstanceDirFailed":      "The folder {dir} of gsoft's socket cannot be made: {cause}.",
+	"InstanceListenFailed":   "gsoft cannot listen on its socket {socket}: {cause}.",
+	"InstanceChmodFailed":    "gsoft cannot keep its socket {socket} to you alone: {cause}.",
+	"InstanceLeftoverFailed": "The socket {socket} of a gsoft that ended cannot be removed: {cause}.",
+	"InstanceAskCancelled":   "gsoft did not ask the other gsoft at {socket}: it was cancelled.",
+	"InstanceDeadlineFailed": "gsoft cannot talk to the other gsoft at {socket}: {cause}.",
+	"InstanceCloseFailed":    "gsoft cannot close its socket {socket}: {cause}.",
+
 	// Install, check, update and remove.
 	"InstallNoArguments":   "Name at least one package to install, such as github.com/someone/app/cmd/app@latest.",
 	"InstallBinDirFailed":  "The programs folder {dir} cannot be made: {cause}.",

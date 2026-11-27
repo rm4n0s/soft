@@ -14,8 +14,14 @@ const maxOutput = 2000
 
 // operation is an install, a check, an update or a remove that the window started.
 type operation struct {
+	// noun names the kind of operation in a sentence: "An install".
+	noun string
 	// title says what runs: "Installing viewer@latest".
 	title string
+	// silent operations say nothing at their end but in the log (a check gsoft started by
+	// itself); after is called at the end of one, on the UI thread, when it is not nil.
+	silent bool
+	after  func(err error)
 	// stage is the last stage reported.
 	stage app.Stage
 	// output is what the Go command printed.
@@ -38,13 +44,14 @@ type work func(ctx context.Context, progress app.Progress) ([]string, error)
 
 // start runs w as the only operation, on a goroutine that State.GoErr starts (it hands the work
 // over through errors.Async). Its progress comes back through SetState; at its end the results
-// are shown in a snack bar, or the failure in a dialog, and the list is read again.
-func (s *softState) start(bc m.BuildContext, title string, w work) {
+// are shown in a snack bar, or the failure in a dialog, and the list is read again. It returns
+// the operation, or nil when another one runs.
+func (s *softState) start(bc m.BuildContext, noun, title string, w work) *operation {
 	if s.op != nil {
-		return
+		return nil
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	op := &operation{title: title, ctx: ctx, cancel: cancel}
+	op := &operation{noun: noun, title: title, ctx: ctx, cancel: cancel}
 	s.SetState(func() { s.op, s.outputOpen = op, false })
 	var lines []string
 	s.GoErr(func(ctx context.Context) error {
@@ -67,6 +74,7 @@ func (s *softState) start(bc m.BuildContext, title string, w work) {
 	}, func(err error) {
 		s.finish(bc, op, lines, err)
 	})
+	return op
 }
 
 // finish ends the operation op.
@@ -79,6 +87,16 @@ func (s *softState) finish(bc m.BuildContext, op *operation, lines []string, err
 		s.lastErr = err
 	})
 	switch {
+	case s.quitAfterOp:
+		s.exit() // the user quit while it ran
+		return
+	case op.silent:
+		if err != nil && !cancelled {
+			s.Widget().opts.Logger.Warn("a check that the settings started failed", "err", err)
+		}
+		if op.after != nil {
+			op.after(err)
+		}
 	case cancelled:
 		s.Widget().opts.Logger.Info("an operation was cancelled", "operation", op.title)
 		s.snack(bc, strings.Join(append(lines, "Cancelled: "+strings.ToLower(op.title[:1])+op.title[1:]+"."), "\n"))
@@ -122,7 +140,7 @@ func resultLines[R any](results []R, words func(R) string, warnings func(R) []st
 // install installs the packages of args.
 func (s *softState) install(bc m.BuildContext, args []string, noDesktop bool) {
 	a := s.Widget().app
-	s.start(bc, "Installing "+strings.Join(args, " "), func(ctx context.Context, progress app.Progress) ([]string, error) {
+	s.start(bc, "An install", "Installing "+strings.Join(args, " "), func(ctx context.Context, progress app.Progress) ([]string, error) {
 		results, err := a.Install(ctx, args, app.InstallOptions{NoDesktop: noDesktop}, progress)
 		return resultLines(results, app.InstallWords, func(r app.InstallResult) []string { return r.Warnings }), err
 	})
@@ -131,7 +149,7 @@ func (s *softState) install(bc m.BuildContext, args []string, noDesktop bool) {
 // check looks for updates of every program.
 func (s *softState) check(bc m.BuildContext) {
 	a := s.Widget().app
-	s.start(bc, "Looking for updates", func(ctx context.Context, progress app.Progress) ([]string, error) {
+	s.start(bc, "A check", "Looking for updates", func(ctx context.Context, progress app.Progress) ([]string, error) {
 		results, err := a.Check(ctx, nil, progress)
 		if results == nil && err != nil {
 			return nil, err
@@ -147,7 +165,7 @@ func (s *softState) update(bc m.BuildContext, names []string) {
 	if len(names) > 0 {
 		title = "Updating " + strings.Join(names, " ")
 	}
-	s.start(bc, title, func(ctx context.Context, progress app.Progress) ([]string, error) {
+	s.start(bc, "An update", title, func(ctx context.Context, progress app.Progress) ([]string, error) {
 		results, err := a.Update(ctx, names, progress)
 		return resultLines(results, app.UpdateWords, func(r app.UpdateResult) []string { return r.Warnings }), err
 	})
@@ -156,7 +174,7 @@ func (s *softState) update(bc m.BuildContext, names []string) {
 // remove removes the program name.
 func (s *softState) remove(bc m.BuildContext, name string) {
 	a := s.Widget().app
-	s.start(bc, "Removing "+name, func(ctx context.Context, progress app.Progress) ([]string, error) {
+	s.start(bc, "A removal", "Removing "+name, func(ctx context.Context, progress app.Progress) ([]string, error) {
 		removed, err := a.Remove(ctx, []string{name}, progress)
 		var lines []string
 		for _, n := range removed {

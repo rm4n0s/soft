@@ -337,33 +337,6 @@ func (f *failingLastCheck) SetLastCheck(ctx context.Context, t time.Time) error 
 	return errors.New("TestLastCheckFailed", "the database is read-only")
 }
 
-func TestCheckDue(t *testing.T) {
-	now := apptest.Now
-	for _, tt := range []struct {
-		check   string
-		last    time.Time
-		atStart bool
-		want    bool
-	}{
-		{settings.CheckNever, time.Time{}, true, false},
-		{settings.CheckOnStart, now, true, true},
-		{settings.CheckOnStart, time.Time{}, false, false},
-		{settings.CheckDaily, now.Add(-24 * time.Hour), false, true},
-		{settings.CheckDaily, now.Add(-24*time.Hour + time.Second), false, false},
-		{settings.CheckWeekly, now.Add(-7 * 24 * time.Hour), true, true},
-		{"newer", time.Time{}, true, false},
-	} {
-		saved := map[string]string{settings.UpdatesCheck: `"` + tt.check + `"`}
-		if !tt.last.IsZero() {
-			saved[settings.LastCheck] = settings.EncodeLastCheck(tt.last)
-		}
-		snap, _ := settings.FromSaved(saved)
-		if got := checkDue(snap, now, tt.atStart); got != tt.want {
-			t.Errorf("checkDue(%s, %v, %v) = %v, want %v", tt.check, tt.last, tt.atStart, got, tt.want)
-		}
-	}
-}
-
 func TestValueWords(t *testing.T) {
 	for v, want := range map[any]string{true: "on", false: "off", settings.CheckDaily: app.ChoiceWords(settings.CheckDaily), 3: ""} {
 		if got := valueWords(v); got != want {

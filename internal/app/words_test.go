@@ -117,3 +117,38 @@ func TestWhenWords(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckDue(t *testing.T) {
+	now := time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)
+	for _, tt := range []struct {
+		check   string
+		last    time.Time
+		atStart bool
+		want    bool
+	}{
+		{settings.CheckNever, time.Time{}, true, false},
+		{settings.CheckOnStart, now, true, true},
+		{settings.CheckOnStart, time.Time{}, false, false},
+		{settings.CheckDaily, now.Add(-24 * time.Hour), false, true},
+		{settings.CheckDaily, now.Add(-24*time.Hour + time.Second), false, false},
+		{settings.CheckWeekly, now.Add(-7 * 24 * time.Hour), true, true},
+		{"newer", time.Time{}, true, false},
+	} {
+		saved := map[string]string{settings.UpdatesCheck: `"` + tt.check + `"`}
+		if !tt.last.IsZero() {
+			saved[settings.LastCheck] = settings.EncodeLastCheck(tt.last)
+		}
+		snap, _ := settings.FromSaved(saved)
+		if got := CheckDue(snap, now, tt.atStart); got != tt.want {
+			t.Errorf("CheckDue(%s, %v, %v) = %v, want %v", tt.check, tt.last, tt.atStart, got, tt.want)
+		}
+	}
+}
+
+func TestUpdatesAvailableWords(t *testing.T) {
+	for n, want := range map[int]string{1: "1 update is available", 3: "3 updates are available"} {
+		if got := UpdatesAvailableWords(n); got != want {
+			t.Errorf("UpdatesAvailableWords(%d) = %q", n, got)
+		}
+	}
+}

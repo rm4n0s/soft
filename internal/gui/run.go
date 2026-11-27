@@ -25,16 +25,34 @@ type RunOptions struct {
 	Logger *slog.Logger
 	// Now is the clock; nil is time.Now.
 	Now func() time.Time
+	// Background starts the window hidden when gsoft keeps an icon in the tray (--background).
+	Background bool
+	// Shows receives a value when another gsoft asks this one to show its window.
+	Shows <-chan struct{}
 }
+
+// tickEvery is how often the app looks whether a check that updates.check asks for is due.
+const tickEvery = time.Minute
 
 // Run runs the desktop app over an application until its window is closed or ctx ends (which is
 // no error: a signal asked the program to end). The failures of the environment (no display, no
 // renderer) are Glutter's errors, returned as they are.
 func Run(ctx context.Context, application Application, opts RunOptions) error {
-	return m.RunAppContext(ctx, NewSoft(application, Options{Now: opts.Now, Logger: opts.Logger}), m.RunAppOpts{
-		AppID:  AppID,
-		Window: m.WindowConfig{Title: "Soft", Size: windowSize, MinSize: windowMinSize},
-		Logger: opts.Logger,
+	logger := opts.Logger
+	if logger == nil {
+		logger = slog.New(slog.DiscardHandler)
+	}
+	ticker := time.NewTicker(tickEvery)
+	defer ticker.Stop()
+	watch := &trayWatch{}
+	soft := NewSoft(application, Options{
+		Now: opts.Now, Logger: logger, Background: opts.Background, Shows: opts.Shows, Ticks: ticker.C, watch: watch,
+	})
+	return m.RunAppContext(ctx, soft, m.RunAppOpts{
+		AppID:         AppID,
+		Window:        m.WindowConfig{Title: "Soft", Size: windowSize, MinSize: windowMinSize},
+		Logger:        logger,
+		ErrorReporter: watch.report(logger),
 		// Soft has no use for gamepads: their service would read the input devices.
 		Gamepads: "off",
 	})

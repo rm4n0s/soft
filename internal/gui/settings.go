@@ -8,16 +8,19 @@ import (
 	"github.com/rm4n0s/soft/internal/core/settings"
 )
 
-// loadSettings reads the settings on a goroutine and shows them.
-func (s *softState) loadSettings() {
+// loadSettings reads the settings on a goroutine and shows them; then, when they could be read,
+// it calls then on the UI thread, which may be nil.
+func (s *softState) loadSettings(then func()) {
 	w := s.Widget()
 	var snap settings.Snapshot
+	s.settingsReads++
 	s.GoErr(func(ctx context.Context) error {
 		var err error
 		snap, err = w.app.Settings(ctx)
 		return err
 	}, func(err error) {
 		s.SetState(func() {
+			s.settingsReads--
 			if err != nil {
 				w.opts.Logger.Error("the settings cannot be read", "err", err)
 				s.settingsFailure = app.Message(err)
@@ -25,7 +28,70 @@ func (s *softState) loadSettings() {
 			}
 			s.settings, s.settingsLoaded, s.settingsFailure = snap, true, ""
 		})
+		if err == nil {
+			if !s.settings.Bool(settings.TrayEnabled) && s.hidden {
+				s.showWindow() // no tray any more: the window comes back
+			}
+			if then != nil {
+				then()
+			}
+		}
 	})
+}
+
+// settingsAtStart acts on the settings once they were read at the start: --background hides the
+// window when gsoft keeps an icon in the tray, and updates.check may ask for a check.
+func (s *softState) settingsAtStart() {
+	if s.started {
+		return
+	}
+	s.started = true
+	w := s.Widget()
+	if w.opts.Background && s.trayShown() {
+		s.hideWindow()
+	}
+	if s.op == nil && app.CheckDue(s.settings, w.opts.Now(), true) {
+		s.autoCheck()
+	}
+}
+
+// tick reads the settings again (another program may have changed them) and starts a check when
+// updates.check says one is due and nothing runs.
+func (s *softState) tick() {
+	s.loadSettings(func() {
+		if s.op == nil && app.CheckDue(s.settings, s.Widget().opts.Now(), false) {
+			s.autoCheck()
+		}
+	})
+}
+
+// autoCheck is a check that gsoft starts by itself: it records its time, says nothing on the
+// screen but its progress, logs a failure, and shows a notification when it found updates.
+func (s *softState) autoCheck() {
+	w := s.Widget()
+	now := w.opts.Now()
+	found := 0
+	op := s.start(s.home, "A check", "Looking for updates", func(ctx context.Context, progress app.Progress) ([]string, error) {
+		if err := w.app.SetLastCheck(ctx, now); err != nil {
+			return nil, err
+		}
+		results, err := w.app.Check(ctx, nil, progress)
+		for _, r := range results {
+			if r.State == app.Outdated {
+				found++
+			}
+		}
+		return nil, err
+	})
+	if op == nil {
+		return
+	}
+	op.silent = true
+	op.after = func(err error) {
+		if err == nil && found > 0 && s.settings.Bool(settings.NotifyUpdates) {
+			s.notify(s.home, found)
+		}
+	}
 }
 
 // loadProgramsDir finds the programs folder on a goroutine, once: it may ask the Go command.
@@ -63,7 +129,7 @@ func (s *softState) set(bc m.BuildContext, key string, value any) {
 			w.opts.Logger.Error("a setting cannot be changed", "key", key, "err", err)
 			s.snack(bc, app.Message(err))
 		}
-		s.loadSettings()
+		s.loadSettings(nil)
 	})
 }
 

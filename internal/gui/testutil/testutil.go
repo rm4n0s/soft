@@ -13,10 +13,20 @@ import (
 
 // New returns a tester of a view of width×height logical pixels. Its text is drawn with the
 // fonts bundled with Glutter (Roboto and Material Icons), never with the system's, so that a
-// golden is the same on every machine.
+// golden is the same on every machine. It has a fake desktop, so that no tray icon and no
+// notification of a test reaches the user's desktop.
 func New(t *testing.T, width, height float64) *gluttertest.Tester {
 	t.Helper()
-	return gluttertest.New(t, gluttertest.Opts{Size: ui.Size{Width: width, Height: height}})
+	tester, _ := NewWithDesktop(t, width, height)
+	return tester
+}
+
+// NewWithDesktop is New that also returns the fake desktop: its tray and its notifications.
+func NewWithDesktop(t *testing.T, width, height float64) (*gluttertest.Tester, *gluttertest.FakeDesktop) {
+	t.Helper()
+	t.Setenv("DBUS_SESSION_BUS_ADDRESS", "") // nothing of a test talks to the user's session
+	tester := gluttertest.New(t, gluttertest.Opts{Size: ui.Size{Width: width, Height: height}})
+	return tester, tester.FakeDesktop()
 }
 
 // Dark makes the platform ask for a dark theme.

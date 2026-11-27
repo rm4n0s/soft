@@ -234,3 +234,12 @@ func WhenWords(t, now time.Time) string {
 	}
 	return text
 }
+
+// UpdatesAvailableWords is what the desktop app's notification says after a check it started
+// by itself: "1 update is available", "3 updates are available".
+func UpdatesAvailableWords(n int) string {
+	if n == 1 {
+		return "1 update is available"
+	}
+	return fmt.Sprintf("%d updates are available", n)
+}

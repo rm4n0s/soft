@@ -9,6 +9,7 @@ import (
 	"time"
 
 	m "github.com/rm4n0s/glutter/material"
+	"github.com/rm4n0s/glutter/ui"
 	"github.com/rm4n0s/soft/internal/app"
 	"github.com/rm4n0s/soft/internal/core/settings"
 	"github.com/rm4n0s/soft/internal/core/storage"
@@ -25,6 +26,7 @@ type Application interface {
 	Remove(ctx context.Context, names []string, progress app.Progress) ([]string, error)
 	Settings(ctx context.Context) (settings.Snapshot, error)
 	Set(ctx context.Context, key string, value any) error
+	SetLastCheck(ctx context.Context, t time.Time) error
 	Dirs() storage.Dirs
 	ProgramsDir(ctx context.Context) (string, error)
 }
@@ -37,6 +39,16 @@ type Options struct {
 	Logger *slog.Logger
 	// Version is the version the Settings page shows; "" is app.Version().
 	Version string
+	// Background starts the window hidden when gsoft keeps an icon in the tray (--background).
+	Background bool
+	// Shows receives a value when another gsoft asks this one to show its window.
+	Shows <-chan struct{}
+	// Ticks receives a value every minute or so: the app then looks whether a check that
+	// updates.check asks for is due. Nil sends none.
+	Ticks <-chan time.Time
+
+	// watch hears from the error reporter that the desktop shows no tray icons (Run sets it).
+	watch *trayWatch
 }
 
 // Soft is the root widget of the desktop app: the theme, the window's pages, and the state of the
@@ -107,25 +119,83 @@ type softState struct {
 	settings        settings.Snapshot
 	settingsLoaded  bool
 	settingsFailure string
+	// settingsReads counts the reads of the settings that run.
+	settingsReads int
 	// trayAvailable says that the desktop shows tray icons, as far as the app knows.
 	trayAvailable bool
 	// programsDir is the programs folder, or why it is not known; "" until it was asked for.
 	programsDir string
 
 	// binding is the binding of the app, to post work to the UI thread; lifecycle tells when
-	// the window gets the focus again.
+	// the window gets the focus again and when it is closed.
 	binding   *m.WidgetsBinding
 	lifecycle *m.AppLifecycleListener
+	// home is a context below the app's navigator, for the dialogs that the tray and the close
+	// button open.
+	home m.BuildContext
+
+	// started says that the settings were read once since the start.
+	started bool
+	// hidden says that the window is hidden in the tray.
+	hidden bool
+	// quitting says that gsoft is ending; askingQuit that the question to quit is open;
+	// quitAfterOp that gsoft ends when the running operation has ended.
+	quitting, askingQuit, quitAfterOp bool
+	// trayIcon and trayMarked are the tray's icons, made once.
+	trayIcon, trayMarked ui.WindowIcon
+	trayIconsMade        bool
 }
 
 // InitState reads the list and the settings; the settings are read again whenever the window
 // gets the focus, since another program may have changed them.
 func (s *softState) InitState() {
+	w := s.Widget()
 	s.trayAvailable = true
 	s.binding = m.WidgetsBindingOf(s.Context())
-	s.lifecycle = m.NewAppLifecycleListener(s.binding, m.AppLifecycleListenerOpts{OnResume: s.loadSettings})
+	s.lifecycle = m.NewAppLifecycleListener(s.binding, m.AppLifecycleListenerOpts{
+		OnResume:        func() { s.loadSettings(nil) },
+		OnExitRequested: s.onExitRequested,
+	})
+	var err error
+	if s.trayIcon, s.trayMarked, err = trayIcons(); err != nil {
+		w.opts.Logger.Error("the tray icon cannot be made", "err", err)
+	} else {
+		s.trayIconsMade = true
+	}
+	if w.opts.watch != nil {
+		w.opts.watch.listen(func() { s.post(s.trayUnavailable) })
+	}
+	s.listen(w.opts.Shows, s.showWindow)
+	s.listen(w.opts.Ticks, s.tick)
 	s.load()
-	s.loadSettings()
+	s.loadSettings(s.settingsAtStart)
+}
+
+// listen calls f on the UI thread for each value of ch, until the state is disposed.
+func (s *softState) listen(ch any, f func()) {
+	switch ch := ch.(type) {
+	case <-chan struct{}:
+		listenTo(s, ch, f)
+	case <-chan time.Time:
+		listenTo(s, ch, f)
+	}
+}
+
+// listenTo is listen for a channel of one type.
+func listenTo[T any](s *softState, ch <-chan T, f func()) {
+	if ch == nil {
+		return
+	}
+	s.Go(func(ctx context.Context) {
+		for {
+			select {
+			case <-ch:
+				s.post(f)
+			case <-ctx.Done():
+				return
+			}
+		}
+	})
 }
 
 // Dispose stops listening to the window.
@@ -180,8 +250,9 @@ func (s *softState) Build(bc m.BuildContext) m.Widget {
 	})
 }
 
-// buildHome builds the window: the navigation rail and the page.
+// buildHome builds the window: the navigation rail and the page, and the tray icon.
 func (s *softState) buildHome(bc m.BuildContext) m.Widget {
+	s.home = bc
 	var body m.Widget
 	switch s.page {
 	case pageSettings:
@@ -201,13 +272,14 @@ func (s *softState) buildHome(bc m.BuildContext) m.Widget {
 				OnDestinationSelected: func(i int) {
 					s.SetState(func() { s.page = page(i) })
 					if page(i) == pageSettings {
-						s.loadSettings()
+						s.loadSettings(nil)
 						s.loadProgramsDir()
 					}
 				},
 			}),
 			m.NewVerticalDivider(m.VerticalDividerOpts{Width: m.Some(1.0)}),
 			m.NewExpanded(body),
+			s.buildTray(bc),
 		}),
 	})
 }

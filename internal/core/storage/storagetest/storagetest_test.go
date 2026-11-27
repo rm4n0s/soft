@@ -23,7 +23,7 @@ func TestIsolate(t *testing.T) {
 				t.Errorf("the process has %s = %s, want %s", name, got, value)
 			}
 		}
-		for _, dir := range []string{iso.Dirs.State, iso.Dirs.Data, iso.Dirs.Bin, iso.Home} {
+		for _, dir := range []string{iso.Dirs.State, iso.Dirs.Data, iso.Dirs.Bin, iso.Dirs.Autostart, iso.Dirs.Runtime, iso.Home} {
 			if !strings.HasPrefix(dir, iso.Root+string(os.PathSeparator)) {
 				t.Errorf("the folder %s is not under %s", dir, iso.Root)
 			}

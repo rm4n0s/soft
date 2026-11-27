@@ -36,6 +36,22 @@ func platformDirs(state, data string, env Env) (string, string) {
 	return state, data
 }
 
+// otherDirs decides the folders that have no flag (docs/SPEC.md §5.1): the autostart folder,
+// $XDG_CONFIG_HOME/autostart else ~/.config/autostart (empty when HOME is not known either), and
+// the runtime folder, $XDG_RUNTIME_DIR/soft else <state>/run.
+func otherDirs(state string, env Env) (autostart, runtime string) {
+	if dir := env["XDG_CONFIG_HOME"]; filepath.IsAbs(dir) {
+		autostart = filepath.Join(dir, "autostart")
+	} else if home := env["HOME"]; filepath.IsAbs(home) {
+		autostart = filepath.Join(home, ".config", "autostart")
+	}
+	runtime = filepath.Join(state, "run")
+	if dir := env["XDG_RUNTIME_DIR"]; filepath.IsAbs(dir) {
+		runtime = filepath.Join(dir, "soft")
+	}
+	return autostart, runtime
+}
+
 // syncDir makes the entries of a folder durable.
 func syncDir(dir string) error {
 	f, err := os.Open(dir)

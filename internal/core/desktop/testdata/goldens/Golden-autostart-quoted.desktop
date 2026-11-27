@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Soft
+Comment=Install and update Go applications
+Exec="/home/some one/bin/gsoft" --background
+Terminal=false
+X-GNOME-Autostart-enabled=true
+X-Soft-Autostart=gsoft

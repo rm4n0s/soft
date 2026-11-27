@@ -107,6 +107,10 @@ type Dirs struct {
 	// Bin is the programs folder. It is empty when neither a flag nor SOFT_BIN_DIR gave it:
 	// the Go command then says where it is (docs/SPEC.md §5.1).
 	Bin string
+	// Autostart is the folder of the entries the desktop starts at login.
+	Autostart string
+	// Runtime holds the socket of a running gsoft.
+	Runtime string
 }
 
 // Options are the folders given on the command line; an empty one is not given.
@@ -141,7 +145,9 @@ func Resolve(opts Options, env Env) (Dirs, error) {
 	if state == "" || data == "" {
 		return Dirs{}, errors.New(TagHomeUnknown, "HOME is not set, so Soft does not know where to keep its files; use --state-dir and --data-dir")
 	}
-	return Dirs{State: filepath.Clean(state), Data: filepath.Clean(data), Bin: cleanOrEmpty(bin)}, nil
+	state = filepath.Clean(state)
+	autostart, runtime := otherDirs(state, env)
+	return Dirs{State: state, Data: filepath.Clean(data), Bin: cleanOrEmpty(bin), Autostart: autostart, Runtime: runtime}, nil
 }
 
 // cleanOrEmpty cleans a path, keeping an empty one empty.

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Soft
+Comment=Install and update Go applications
+Exec=/home/someone/go/bin/gsoft --background
+Icon=io.github.rm4n0s.soft
+Terminal=false
+X-GNOME-Autostart-enabled=true
+X-Soft-Autostart=gsoft

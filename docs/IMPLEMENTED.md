@@ -148,3 +148,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: none
 - **Manual checks**: none
 - **Glutter issues**: none
+
+## Step 1.9: The settings and the autostart entry
+- **Date**: 2026-11-27
+- **Branch**: feat/step-1.9-settings-autostart
+- **Summary**: `internal/core/settings`: `Schema` (the five settings of SPEC §13.1 with their kinds, defaults, choices and whether only the desktop app uses them), `Lookup`, `Encode` (checks a value and gives its JSON text), `Parse` (a value typed on the command line), `Format`, and `Snapshot` made by `FromSaved` from the texts the store keeps, with `updates.lastCheck`. `desktop.Autostart` writes, checks (`UpToDate`) and removes `soft-gsoft.desktop`; `storage.Dirs` has the autostart and runtime folders.
+- **Decisions**: a saved value that does not fit is reported as a `Problem` for the caller to log, and the setting follows its default. `Autostart.Write` refuses a path of `gsoft` that is not a file (`AutostartProgramMissing`) wherever the caller found the path. Without HOME or `XDG_CONFIG_HOME` the autostart folder is unknown (`AutostartDirUnknown`).
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests, error tags: none untested but the listed ones).
+- **Tests**: every default, kind and choice; values encoded and read back with the time of the last check; wrong saved values following their defaults; each refusal of `Encode` and `Parse` by route; the autostart entry as golden files (checked with `desktop-file-validate`), written, written again with another path, up to date or not, removed and removed again; somebody else's entry in the way and not removed; refusals of the folder and the path; a folder that cannot be made, looked into or written; the new folders in the resolution table and under `Isolate`.
+- **Proof**: none
+- **Manual checks**: none
+- **Glutter issues**: none

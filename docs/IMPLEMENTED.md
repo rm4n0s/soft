@@ -159,3 +159,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: none
 - **Manual checks**: none
 - **Glutter issues**: none
+
+## Step 2.1: The application and install
+- **Date**: 2026-11-27
+- **Branch**: feat/step-2.1-app-install
+- **Summary**: `internal/app`: `Options`, `Open`, `Close`, `Dirs`, `Programs` (with `Missing`), the progress events (`Stage`, `Output`, `Progress`), and `Install`: every argument checked first, the lock, a staging folder in the programs folder for `go install`, the programs read back, a name of another package refused, the module downloaded, the manifest or the fallback read, the icons loaded and planned, the menu checked for every program before anything changes; then each program moved, its menu entry written (or the old one removed), and listed.
+- **Decisions**: the Go command and the programs folder are found when an operation first needs them, so `Open` and a list work without Go (SPEC §13 updated). One failure is returned as it is and several are joined (SPEC §13 updated). When the menu entry of a placed program cannot be written or removed, the program is listed with the menu files that are still in place, and the error is returned. The warnings of the module go with the first program of the argument. An install records the program as checked now (SPEC §12.2).
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests, error tags: none untested but the listed ones).
+- **Tests**: over a fake Go command and the fake desktop: a first install (results, stages, output, the program, no staging folder left, the menu entry, the list), the same version again, `--no-desktop` removing the entry it had, a missing program; a pattern with two programs and the fallback layout; several arguments with two failing (joined, each route); a bad argument before anything, no argument, the lock held, a name taken by another package, the programs folder unknown; seven failures of steps 3 to 6 that change nothing; failures while placing (the menu entry, the old entry, the move, the folders); `Open` (cancelled, no HOME, the log file, a broken database, the Go command not in PATH). With the real Go command, a proxy on disk and the real desktop: an application with a manifest and icons installed, run, and its entry and icons where SPEC §10 says, checked with `desktop-file-validate`.
+- **Proof**: none
+- **Manual checks**: none
+- **Glutter issues**: none

@@ -390,10 +390,10 @@ Soft never checks from `soft install`, `soft list`, `soft info` or `soft remove`
 
 ## 13. The application layer (`internal/app`)
 
-`app.Open(ctx, Options) (*App, error)` resolves the folders (asking the Go command for the programs folder when needed), makes the state folder and opens the log. `(*App).Close()` closes the log. Opening takes no lock.
+`app.Open(ctx, Options) (*App, error)` resolves the folders, makes the state folder, and opens the log and the database. The Go command is found, and asked for the programs folder when no flag or variable gives it, when an operation first needs them, so that a list works without Go. `(*App).Close()` closes the database and the log. Opening takes no lock.
 
 - **Snapshot**: `Programs() ([]Program, error)` reads the list from the database (another Soft may have changed it) and adds, for each program, whether its file is still there.
-- **Operations**: `Install(ctx, args, InstallOptions, progress)`, `Check(ctx, names, progress)`, `Update(ctx, names, progress)`, `Remove(ctx, names, progress)`. Each returns its results and an `error` with a Tag (several: joined).
+- **Operations**: `Install(ctx, args, InstallOptions, progress)`, `Check(ctx, names, progress)`, `Update(ctx, names, progress)`, `Remove(ctx, names, progress)`. Each returns its results and an `error` with a Tag: one failure is returned as it is, several are joined (`errors.All` reads both).
 - **Progress**: a `func(Event)`, called on the operation's goroutine: `Stage{Subject, Stage}` (`Resolving`, `Building`, `Reading`, `Installing`, `Removing`, `Done`, `Failed`) and `Output{Subject, Line}` (a line the Go command printed, already made safe). A nil function is allowed.
 - `app.Message(err)` turns an error into the sentence shown to the user: one table of sentences by Tag for the three programs, filled in from the error's metadata, every value made safe; an unknown Tag shows the error's own message. For a failed Go command the sentence is followed by the last lines it printed.
 - **Words** the three programs show are written once here: the state of a program (`up to date`, `update available`, `pinned`, `missing`), relative times, and the names of the stages.

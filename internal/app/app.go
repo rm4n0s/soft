@@ -1,0 +1,229 @@
+package app
+
+import (
+	"context"
+	"io"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"sync"
+	"time"
+
+	"github.com/rm4n0s/errors"
+	"github.com/rm4n0s/soft/internal/core/binfo"
+	"github.com/rm4n0s/soft/internal/core/desktop"
+	"github.com/rm4n0s/soft/internal/core/gotool"
+	"github.com/rm4n0s/soft/internal/core/logging"
+	"github.com/rm4n0s/soft/internal/core/storage"
+	"github.com/rm4n0s/soft/internal/core/store"
+)
+
+// The Tags of the errors of opening and of the folders.
+const (
+	TagOpenCancelled = "AppOpenCancelled"
+	TagBinDirUnknown = "AppBinDirUnknown"
+)
+
+// GoTool is what the application asks of the Go command (gotool.Tool); tests give a fake.
+type GoTool interface {
+	// Env runs go env.
+	Env(ctx context.Context) (gotool.GoEnv, error)
+	// Install runs go install with GOBIN set to binDir.
+	Install(ctx context.Context, arg, binDir string, out gotool.Output) error
+	// Resolve asks what a version query of a module means now.
+	Resolve(ctx context.Context, module, query string, out gotool.Output) (gotool.Version, error)
+	// Download returns the folder of a module version's source.
+	Download(ctx context.Context, module, version string, out gotool.Output) (string, error)
+}
+
+// Options are what Open needs.
+type Options struct {
+	// Program is the name of the program that opens the application: "soft", "tsoft" or
+	// "gsoft". The lock and the log say it.
+	Program string
+	// Env is the environment; the application reads no other.
+	Env storage.Env
+	// Dirs are the folders given by flags; empty ones follow the variables and the rules.
+	Dirs storage.Options
+	// GoPath is the --go flag; empty to follow SOFT_GO and PATH.
+	GoPath string
+	// Now gives the time; time.Now when nil.
+	Now func() time.Time
+	// Logger is the log; when nil, the log file of the state folder is opened at LogLevel.
+	Logger *slog.Logger
+	// LogLevel is the level of the log file.
+	LogLevel slog.Level
+	// Go is the Go command; when nil, it is found (Find) and run for real. For tests.
+	Go GoTool
+	// Desktop writes menu entries; desktop.New when nil. For tests.
+	Desktop desktop.Desktop
+	// ReadInfo reads a built program's build information; binfo.Read when nil. For tests.
+	ReadInfo func(ctx context.Context, path string) (binfo.Info, error)
+}
+
+// App is the application behind the three programs. Its methods are safe for concurrent use;
+// operations that change something take the lock of the state folder (docs/SPEC.md §5.4).
+type App struct {
+	program  string
+	env      storage.Env
+	goPath   string
+	now      func() time.Time
+	log      *slog.Logger
+	logFile  io.Closer
+	desktop  desktop.Desktop
+	readInfo func(ctx context.Context, path string) (binfo.Info, error)
+	store    *store.Store
+
+	mu   sync.Mutex
+	dirs storage.Dirs
+	tool GoTool
+}
+
+// Open resolves the folders, makes the state folder, opens the log and the database. The Go
+// command and the programs folder are found when an operation first needs them, so that a list
+// works without Go.
+func Open(ctx context.Context, opts Options) (*App, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, errors.NewErr(TagOpenCancelled, err)
+	}
+	dirs, err := storage.Resolve(opts.Dirs, opts.Env)
+	if err != nil {
+		return nil, err
+	}
+	if err := dirs.Ensure(ctx); err != nil {
+		return nil, err
+	}
+	a := &App{
+		program: opts.Program, env: opts.Env, goPath: opts.GoPath, now: opts.Now, log: opts.Logger,
+		desktop: opts.Desktop, readInfo: opts.ReadInfo, dirs: dirs, tool: opts.Go,
+	}
+	if a.now == nil {
+		a.now = time.Now
+	}
+	if a.desktop == nil {
+		a.desktop = desktop.New(dirs)
+	}
+	if a.readInfo == nil {
+		a.readInfo = binfo.Read
+	}
+	if a.log == nil {
+		logger, closer, err := logging.Open(ctx, dirs.LogFile(), opts.LogLevel)
+		if err != nil {
+			return nil, err
+		}
+		a.log, a.logFile = logger, closer
+	}
+	a.store, err = store.Open(ctx, dirs)
+	if err != nil {
+		a.closeLog()
+		return nil, err
+	}
+	a.log.Debug("opened", "program", a.program, "state", dirs.State, "data", dirs.Data)
+	return a, nil
+}
+
+// closeLog closes the log file, when the application opened one. Its error is lost: it is
+// called on the way out of a failure that matters more.
+func (a *App) closeLog() {
+	if a.logFile != nil {
+		_ = a.logFile.Close()
+	}
+}
+
+// Close closes the database and the log.
+func (a *App) Close() error {
+	storeErr := a.store.Close()
+	var logErr error
+	if a.logFile != nil {
+		logErr = a.logFile.Close()
+	}
+	if storeErr != nil {
+		return storeErr
+	}
+	return logErr
+}
+
+// Dirs returns the folders. The programs folder is empty until an operation found it.
+func (a *App) Dirs() storage.Dirs {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.dirs
+}
+
+// goTool returns the Go command, finding it the first time.
+func (a *App) goTool() (GoTool, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.tool != nil {
+		return a.tool, nil
+	}
+	path, err := gotool.Find(a.goPath, a.env)
+	if err != nil {
+		return nil, err
+	}
+	a.tool = gotool.Tool{Path: path, WorkDir: a.dirs.WorkDir(), Environ: a.env}
+	return a.tool, nil
+}
+
+// binDir returns the programs folder, asking the Go command the first time when no flag or
+// variable gave it.
+func (a *App) binDir(ctx context.Context) (string, error) {
+	a.mu.Lock()
+	dir := a.dirs.Bin
+	a.mu.Unlock()
+	if dir != "" {
+		return dir, nil
+	}
+	tool, err := a.goTool()
+	if err != nil {
+		return "", err
+	}
+	env, err := tool.Env(ctx)
+	if err != nil {
+		return "", err
+	}
+	dir = env.BinDir()
+	if !filepath.IsAbs(dir) {
+		return "", errors.New(TagBinDirUnknown, "the Go command does not say where go install puts programs; use --bin-dir", "dir", dir)
+	}
+	dir = filepath.Clean(dir)
+	a.mu.Lock()
+	a.dirs.Bin = dir
+	a.mu.Unlock()
+	return dir, nil
+}
+
+// Program is an installed program as the UIs show it.
+type Program struct {
+	store.Program
+	// Missing says that the program's file is gone.
+	Missing bool
+}
+
+// Programs reads the list of installed programs from the database: another Soft may have
+// changed it.
+func (a *App) Programs(ctx context.Context) ([]Program, error) {
+	list, err := a.store.Programs(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Program, 0, len(list))
+	for _, p := range list {
+		_, statErr := os.Stat(p.Path)
+		out = append(out, Program{Program: p, Missing: os.IsNotExist(statErr)})
+	}
+	return out, nil
+}
+
+// lock takes the lock of the state folder for an operation that changes something.
+func (a *App) lock(ctx context.Context) (*storage.Lock, error) {
+	return storage.Acquire(ctx, a.Dirs(), a.program)
+}
+
+// unlock releases the lock; its failure is logged, because the operation's own result matters
+// more and the lock is dropped by the operating system at the latest when the process ends.
+func (a *App) unlock(l *storage.Lock) {
+	if err := l.Release(); err != nil {
+		a.log.Warn("the lock could not be released", "err", err)
+	}
+}

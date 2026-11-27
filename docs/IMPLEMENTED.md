@@ -82,3 +82,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: none
 - **Manual checks**: none
 - **Glutter issues**: none
+
+## Step 1.3: The TOML parser
+- **Date**: 2026-11-27
+- **Branch**: feat/step-1.3-toml
+- **Summary**: `internal/core/toml`: `Parse` reads comments, bare and quoted keys, `[tables]` and `[[arrays of tables]]`, basic strings with their escapes, literal strings, integers, booleans and arrays (over lines, with a trailing comma), into a `Table` of `string`, `int64`, `bool`, `[]any`, `Table` and `[]Table`. Everything else of TOML is refused with its own Tag and the line.
+- **Decisions**: a leading byte order mark is skipped and Windows line endings are read; a control character anywhere in the file (also in a comment or a string) is refused before parsing, as TOML says; arrays nest at most 16 deep (`TomlArrayTooDeep`).
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests, error tags: none untested).
+- **Tests**: a manifest with two `[[app]]` and a table; each kind of value and every escape; empty documents; 58 refusals, each with its route and line (invalid UTF-8, control characters, keys, dotted keys and tables, duplicates and conflicts, unsupported strings, inline tables, floats, dates, special floats, bad integers, unterminated strings and arrays, missing commas, nesting).
+- **Proof**: none
+- **Manual checks**: none
+- **Glutter issues**: none

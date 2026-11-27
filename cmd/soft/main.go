@@ -3,73 +3,287 @@
 package main
 
 import (
+	"context"
+	"flag"
+
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"strings"
+	"syscall"
 
 	"github.com/rm4n0s/errors"
 	"github.com/rm4n0s/soft/internal/app"
+	"github.com/rm4n0s/soft/internal/core/settings"
+	"github.com/rm4n0s/soft/internal/core/storage"
 )
 
 const (
 	// program is the name of this program, as its messages say it.
 	program = "soft"
-	// tagSoftUsage is the error of a flag that the program does not have.
-	tagSoftUsage = "SoftUsage"
-	// tagSoftUnexpectedArgument is the error of an argument that is not a flag.
-	tagSoftUnexpectedArgument = "SoftUnexpectedArgument"
-	// tagSoftWriteFailed is the error of a text that could not be printed.
-	tagSoftWriteFailed = "SoftWriteFailed"
-	// tagSoftNotBuilt is the error of a program that can only print its version so far.
-	tagSoftNotBuilt = "SoftNotBuilt"
+	// tagCommandMissing is the error of a command line without a command.
+	tagCommandMissing = "SoftCommandMissing"
+	// tagCommandUnknown is the error of a command that soft does not have.
+	tagCommandUnknown = "SoftCommandUnknown"
+	// tagArgumentCount is the error of a command given too few or too many arguments.
+	tagArgumentCount = "SoftArgumentCount"
+	// tagPrintFailed is the error of a result that could not be printed.
+	tagPrintFailed = "SoftPrintFailed"
+	// tagWarnFailed is the error of a warning or a line of output that could not be printed.
+	tagWarnFailed = "SoftWarnFailed"
 )
 
+// application is what the commands use of the application; tests give a fake.
+type application interface {
+	Install(ctx context.Context, args []string, opts app.InstallOptions, progress app.Progress) ([]app.InstallResult, error)
+	Check(ctx context.Context, names []string, progress app.Progress) ([]app.CheckResult, error)
+	Update(ctx context.Context, names []string, progress app.Progress) ([]app.UpdateResult, error)
+	Remove(ctx context.Context, names []string, progress app.Progress) ([]string, error)
+	Programs(ctx context.Context) ([]app.Program, error)
+	Settings(ctx context.Context) (settings.Snapshot, error)
+	Set(ctx context.Context, key string, value any) error
+	Close() error
+}
+
+// opener opens the application with options.
+type opener func(ctx context.Context, opts app.Options) (application, error)
+
+// openApp opens the real application.
+func openApp(ctx context.Context, opts app.Options) (application, error) {
+	return app.Open(ctx, opts)
+}
+
 func main() {
-	os.Exit(realMain(os.Args[1:], os.Stdout, os.Stderr))
+	os.Exit(realMain(os.Args[1:], os.Environ(), os.Stdout, os.Stderr, openApp))
 }
 
 // realMain is main without os.Exit. It returns the exit status: 0 for success, 2 for a command
-// line that cannot be used, 1 for anything else.
-func realMain(args []string, stdout, stderr io.Writer) int {
-	err := run(args, stdout)
+// line that cannot be used (the usage is printed), 1 for anything else.
+func realMain(args, environ []string, stdout, stderr io.Writer, open opener) int {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	err := run(ctx, args, storage.EnvFromList(environ), stdout, stderr, open)
 	if err == nil {
 		return 0
 	}
-	if _, werr := fmt.Fprintln(stderr, program+":", err); werr != nil {
+	if appErr, ok := errors.FromError(err); ok && appErr.Tag == app.TagFlagsHelp {
+		if _, werr := io.WriteString(stdout, usage()); werr != nil {
+			return 1
+		}
+		return 0
+	}
+	if _, werr := fmt.Fprintln(stderr, program+": "+indent(app.Message(err))); werr != nil {
 		return 1 // there is nowhere to tell: standard error is closed
 	}
 	if isUsageError(err) {
+		if _, werr := io.WriteString(stderr, "\n"+usage()); werr != nil {
+			return 1
+		}
 		return 2
 	}
 	return 1
 }
 
-// isUsageError says whether an error is a mistake in the command line.
-func isUsageError(err error) bool {
-	appErr, ok := errors.FromError(err)
-	return ok && (appErr.Tag == tagSoftUsage || appErr.Tag == tagSoftUnexpectedArgument)
+// indent puts the lines after the first of a message under it.
+func indent(message string) string {
+	return strings.ReplaceAll(message, "\n", "\n"+strings.Repeat(" ", len(program)+2))
 }
 
-// run is the program with its arguments and its output given, so that tests can call it.
-func run(args []string, stdout io.Writer) error {
-	version := false
-	for _, arg := range args {
-		switch {
-		case arg == "--version":
-			version = true
-		case strings.HasPrefix(arg, "-"):
-			return errors.New(tagSoftUsage, "unknown flag "+arg+" (only --version so far)", "flag", arg)
-		default:
-			return errors.New(tagSoftUnexpectedArgument, "unexpected argument "+arg, "argument", arg)
+// isUsageError says whether err is a command line that cannot be used.
+func isUsageError(err error) bool {
+	if app.IsUsageError(err) {
+		return true
+	}
+	appErr, ok := errors.FromError(err)
+	return ok && (appErr.Tag == tagCommandMissing || appErr.Tag == tagCommandUnknown || appErr.Tag == tagArgumentCount)
+}
+
+// usage is the text of soft's help.
+func usage() string {
+	return `Usage: soft [flags] <command> [command flags] [arguments]
+
+Commands:
+  install [--no-desktop] <package>[@<version>]...   build and install packages, with menu entries
+  update [--check] [<name>...]                      install what is outdated; --check only looks
+  list [--json]                                     the installed programs
+  info <name>                                       everything Soft knows of one program
+  remove <name>...                                  take programs and their menu entries away
+  settings [<key> [<value>]]                        show or change the settings
+  version                                           print the version
+
+Flags, before or after the command:
+` + app.FlagsUsage() + `  -quiet
+    	print no output of the Go command
+
+` + app.FoldersUsage()
+}
+
+// cli is one run of the command line.
+type cli struct {
+	stdout, stderr io.Writer
+	quiet          bool
+	// err is the first failure to print, kept so that printing stops after it.
+	err error
+}
+
+// printf prints to standard output, keeping the first failure.
+func (c *cli) printf(format string, args ...any) {
+	if c.err != nil {
+		return
+	}
+	if _, err := fmt.Fprintf(c.stdout, format, args...); err != nil {
+		c.err = errors.NewErr(tagPrintFailed, err)
+	}
+}
+
+// warnf prints to standard error, keeping the first failure.
+func (c *cli) warnf(format string, args ...any) {
+	if c.err != nil {
+		return
+	}
+	if _, err := fmt.Fprintf(c.stderr, format, args...); err != nil {
+		c.err = errors.NewErr(tagWarnFailed, err)
+	}
+}
+
+// commandFlags are the flags of the commands; each command takes only its own.
+type commandFlags struct {
+	noDesktop, check, json bool
+}
+
+// parseArgs parses flags anywhere among the arguments: it returns what is not a flag, in order.
+// Everything after "--" is an argument.
+func parseArgs(fs *flag.FlagSet, args []string) ([]string, error) {
+	var rest []string
+	for i, a := range args {
+		if a == "--" {
+			rest = append(rest, args[i+1:]...)
+			args = args[:i]
+			break
 		}
 	}
-	if version {
-		if _, err := io.WriteString(stdout, program+" "+app.Version()+"\n"); err != nil {
-			return errors.NewErr(tagSoftWriteFailed, err)
+	var positional []string
+	for {
+		if err := app.Parse(fs, args); err != nil {
+			return nil, err
 		}
-		return nil
+		if fs.NArg() == 0 {
+			break
+		}
+		positional = append(positional, fs.Arg(0))
+		args = fs.Args()[1:]
 	}
-	// TODO(step 2.4): this program only prints its version so far.
-	return errors.New(tagSoftNotBuilt, program+" is not built yet: the commands come with step 2.4")
+	return append(positional, rest...), nil
+}
+
+// run is the program with its arguments, environment and streams given, so that tests can call
+// it.
+func run(ctx context.Context, args []string, env storage.Env, stdout, stderr io.Writer, open opener) error {
+	var flags app.Flags
+	c := &cli{stdout: stdout, stderr: stderr}
+	global := app.NewFlagSet(program)
+	flags.Register(global)
+	global.BoolVar(&c.quiet, "quiet", false, "")
+	if err := app.Parse(global, args); err != nil {
+		return err
+	}
+	if flags.Version && global.NArg() == 0 {
+		if err := flags.Finish(); err != nil {
+			return err
+		}
+		c.printf("soft %s\n", app.Version())
+		return c.err
+	}
+	if global.NArg() == 0 {
+		if err := flags.Finish(); err != nil {
+			return err
+		}
+		return errors.New(tagCommandMissing, "name a command, such as soft install or soft list")
+	}
+	command := global.Arg(0)
+	var cf commandFlags
+	fs := app.NewFlagSet(program + " " + command)
+	flags.Register(fs)
+	fs.BoolVar(&c.quiet, "quiet", c.quiet, "")
+	min, max := 0, 0
+	switch command {
+	case "install":
+		fs.BoolVar(&cf.noDesktop, "no-desktop", false, "")
+		min, max = 1, -1
+	case "update":
+		fs.BoolVar(&cf.check, "check", false, "")
+		max = -1
+	case "list":
+		fs.BoolVar(&cf.json, "json", false, "")
+	case "info":
+		min, max = 1, 1
+	case "remove":
+		min, max = 1, -1
+	case "settings":
+		max = 2
+	case "version", "help":
+	default:
+		return errors.New(tagCommandUnknown, "there is no command "+command, "command", command)
+	}
+	rest, err := parseArgs(fs, global.Args()[1:])
+	if err != nil {
+		return err
+	}
+	if err := flags.Finish(); err != nil {
+		return err
+	}
+	if command == "help" {
+		c.printf("%s", usage())
+		return c.err
+	}
+	if command == "version" || flags.Version {
+		c.printf("soft %s\n", app.Version())
+		return c.err
+	}
+	if len(rest) < min || (max >= 0 && len(rest) > max) {
+		return errors.New(tagArgumentCount, "soft "+command+" was given too few or too many arguments", "command", command, "count", len(rest))
+	}
+	a, err := open(ctx, flags.Options(program, env))
+	if err != nil {
+		return err
+	}
+	runErr := c.command(ctx, a, command, cf, rest)
+	closeErr := a.Close()
+	switch {
+	case runErr != nil:
+		return runErr
+	case c.err != nil:
+		return c.err
+	}
+	return closeErr
+}
+
+// command runs one command over the application.
+func (c *cli) command(ctx context.Context, a application, command string, cf commandFlags, args []string) error {
+	switch command {
+	case "install":
+		return c.install(ctx, a, cf, args)
+	case "update":
+		if cf.check {
+			return c.check(ctx, a, args)
+		}
+		return c.update(ctx, a, args)
+	case "list":
+		return c.list(ctx, a, cf.json)
+	case "info":
+		return c.info(ctx, a, args[0])
+	case "remove":
+		return c.remove(ctx, a, args)
+	case "settings":
+		return c.settings(ctx, a, args)
+	}
+	return nil
+}
+
+// progress prints the lines of the Go command to standard error, unless --quiet.
+func (c *cli) progress(e app.Event) {
+	if o, ok := e.(app.Output); ok && !c.quiet {
+		c.warnf("%s\n", o.Line)
+	}
 }

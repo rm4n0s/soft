@@ -8,6 +8,9 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/rm4n0s/errors"
 )
 
 func TestAdd(t *testing.T) {
@@ -61,5 +64,33 @@ func TestEnv(t *testing.T) {
 	}
 	if !strings.HasPrefix(env["GOMODCACHE"], env["GOPATH"]) || !strings.Contains(env["GOFLAGS"], "-modcacherw") {
 		t.Errorf("Env() = %v", env)
+	}
+}
+
+func TestWriteVersionRefuses(t *testing.T) {
+	err := WriteVersion(t.TempDir(), "m", "v1.0.0", map[string]string{"a": "b"}, time.Time{})
+	appErr, ok := errors.FromError(err)
+	if !ok || !appErr.HasRoute("WriteVersion.ProxyNoGoMod") {
+		t.Errorf("error = %v", err)
+	}
+}
+
+func TestWriteVersionCannotWrite(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root can write anywhere")
+	}
+	dir := t.TempDir()
+	vdir := filepath.Join(dir, "m", "@v")
+	if err := os.MkdirAll(vdir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(vdir, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(vdir, 0o755) })
+	err := WriteVersion(dir, "m", "v1.0.0", map[string]string{"go.mod": "module m"}, time.Time{})
+	appErr, ok := errors.FromError(err)
+	if !ok || !appErr.HasRoute("WriteVersion.ProxyWriteFailed") {
+		t.Errorf("error = %v", err)
 	}
 }

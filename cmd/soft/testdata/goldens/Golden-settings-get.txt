@@ -1,0 +1,5 @@
+$ soft settings updates.check
+--- exit status 0
+--- standard output
+daily
+--- standard error

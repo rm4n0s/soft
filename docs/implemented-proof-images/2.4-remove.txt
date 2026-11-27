@@ -1,0 +1,11 @@
+$ scripts/cli-proof.sh cmd/soft/testdata/proxy/v1 -- soft\ --quiet\ install\ example.com/viewer/cmd/viewer soft\ remove\ viewer soft\ list find\ \$SOFT_DATA_DIR\ -type\ f\ \|\ wc\ -l ls\ \"\$SOFT_BIN_DIR\"\ \|\ wc\ -l
+$ soft --quiet install example.com/viewer/cmd/viewer
+installed viewer v1.0.0 (menu entry: Viewer)
+$ soft remove viewer
+removed viewer
+$ soft list
+No programs are installed by Soft.
+$ find $SOFT_DATA_DIR -type f | wc -l
+0
+$ ls "$SOFT_BIN_DIR" | wc -l
+0

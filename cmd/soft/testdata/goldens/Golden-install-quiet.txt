@@ -1,0 +1,8 @@
+$ soft --quiet install github.com/someone/app/cmd/app
+--- exit status 0
+--- standard output
+installed app v1.4.2 (menu entry: App)
+tool v0.3.0 is already installed
+updated viewer v1.0.0 -> v1.1.0 (menu entry: Viewer)
+--- standard error
+warning: the icon app-100.png (100x100) is not of a size of the icon theme and is left out

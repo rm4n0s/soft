@@ -1,0 +1,9 @@
+$ soft update
+--- exit status 0
+--- standard output
+updated app v1.4.2 -> v1.5.0 (menu entry: App)
+broken was not updated
+installed gone v2.0.0 again
+pinned v1.0.0 is pinned
+tool v0.3.0 is up to date
+--- standard error

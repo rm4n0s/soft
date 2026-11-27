@@ -12,3 +12,6 @@ Every error Tag has a test that asserts its route (CLAUDE.md "Definition of done
 - `StoreCommitFailed`: the transaction holds the write lock from its start (`BEGIN IMMEDIATE`), so its commit fails only when the disk does
 - `StoreCloseFailed`: closing a SQLite connection that has no statement open does not fail
 - `AppExecutableUnknown`: `os.Executable` fails on Linux only when `/proc/self/exe` cannot be read, which a test of an ordinary process cannot cause
+- `ProxyZipFailed`: writing an entry of a zip into a `bytes.Buffer` does not fail
+- `ProxyZipCloseFailed`: closing a zip whose writer is a `bytes.Buffer` does not fail
+- `SoftJSONFailed`: `json.MarshalIndent` of the list holds only strings, booleans and slices of strings, which always encode

@@ -1,0 +1,35 @@
+$ soft --help
+--- exit status 0
+--- standard output
+Usage: soft [flags] <command> [command flags] [arguments]
+
+Commands:
+  install [--no-desktop] <package>[@<version>]...   build and install packages, with menu entries
+  update [--check] [<name>...]                      install what is outdated; --check only looks
+  list [--json]                                     the installed programs
+  info <name>                                       everything Soft knows of one program
+  remove <name>...                                  take programs and their menu entries away
+  settings [<key> [<value>]]                        show or change the settings
+  version                                           print the version
+
+Flags, before or after the command:
+  -bin-dir folder
+    	the folder programs are installed into
+  -data-dir folder
+    	the data folder that menu entries and icons go below
+  -go command
+    	the Go command to build with
+  -log-level string
+    	what the log has: debug, info, warn or error (default "info")
+  -state-dir folder
+    	the folder of Soft's database, log and lock
+  -version
+    	print the version and exit
+  -quiet
+    	print no output of the Go command
+
+The folders, when neither a flag nor SOFT_STATE_DIR, SOFT_DATA_DIR and SOFT_BIN_DIR name them:
+  state     $XDG_STATE_HOME/soft, else ~/.local/state/soft
+  data      $XDG_DATA_HOME, else ~/.local/share
+  programs  what go install uses: GOBIN, else the first folder of GOPATH with /bin
+--- standard error

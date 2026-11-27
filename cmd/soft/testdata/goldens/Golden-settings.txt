@@ -1,0 +1,10 @@
+$ soft settings
+--- exit status 0
+--- standard output
+KEY             VALUE   DEFAULT  MEANING
+tray.enabled    true    false    The desktop app stays in the tray while it runs; closing its window hides it.
+login.start     false   false    The desktop app starts when you log in, in the tray when that is on.
+updates.check   daily   never    When the apps look for updates by themselves. They never install one without you.
+notify.updates  true    true     The desktop app shows a notification when it found updates by itself.
+ui.theme        system  system   Light, dark, or as the system says.
+--- standard error

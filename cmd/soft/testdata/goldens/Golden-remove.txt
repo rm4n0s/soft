@@ -1,0 +1,6 @@
+$ soft remove app tool
+--- exit status 0
+--- standard output
+removed app
+removed tool
+--- standard error

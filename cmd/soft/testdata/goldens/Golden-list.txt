@@ -1,0 +1,8 @@
+$ soft list
+--- exit status 0
+--- standard output
+NAME       VERSION  QUERY   MENU       STATE
+app        v1.4.2   latest  App        update available (v1.5.0)
+tool       v0.3.0   v0.3.0             missing
+evil�[31m  v1.0.0   latest  Evil�name  up to date
+--- standard error

@@ -1,0 +1,5 @@
+$ soft list
+--- exit status 0
+--- standard output
+No programs are installed by Soft.
+--- standard error

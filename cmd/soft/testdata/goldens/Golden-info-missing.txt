@@ -1,0 +1,16 @@
+$ soft info tool
+--- exit status 0
+--- standard output
+name:       tool
+package:    example.com/tool
+module:     example.com/tool
+version:    v0.3.0
+query:      v0.3.0
+built with: go1.27.4
+path:       /home/someone/go/bin/tool
+installed:  2026-11-27T10:00:00Z
+updated:    2026-11-27T10:00:00Z
+file:       missing
+checked:    never
+menu entry: none (--no-desktop)
+--- standard error

@@ -1,0 +1,15 @@
+$ scripts/cli-proof.sh cmd/soft/testdata/proxy/v1 -- soft\ --quiet\ install\ example.com/viewer/cmd/viewer mkproxy\ cmd/soft/testdata/proxy/v2\ \"\$SOFT_PROXY_DIR\" soft\ update\ --check soft\ update viewer cd\ \$SOFT_DATA_DIR/icons/hicolor\ \&\&\ find\ .\ -type\ f\ \|\ sort
+$ soft --quiet install example.com/viewer/cmd/viewer
+installed viewer v1.0.0 (menu entry: Viewer)
+$ mkproxy cmd/soft/testdata/proxy/v2 "$SOFT_PROXY_DIR"
+example.com/viewer@v1.1.0
+$ soft update --check
+NAME    INSTALLED  FOUND   STATE
+viewer  v1.0.0     v1.1.0  update available
+$ soft update
+go: downloading example.com/viewer v1.1.0
+updated viewer v1.0.0 -> v1.1.0 (menu entry: Viewer)
+$ viewer
+viewer 1.1.0
+$ cd $SOFT_DATA_DIR/icons/hicolor && find . -type f | sort
+./scalable/apps/com.example.viewer.svg

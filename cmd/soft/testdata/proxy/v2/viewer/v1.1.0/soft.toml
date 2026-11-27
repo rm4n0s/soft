@@ -1,0 +1,9 @@
+# The desktop application of this module.
+[[app]]
+cmd        = "./cmd/viewer"
+name       = "Viewer"
+comment    = "Looks at pictures, faster"
+categories = ["Graphics", "Viewer"]
+keywords   = ["picture", "image"]
+id         = "com.example.viewer"
+icon       = "packaging/viewer.svg"

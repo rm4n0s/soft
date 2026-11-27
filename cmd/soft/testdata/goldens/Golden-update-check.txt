@@ -1,0 +1,11 @@
+$ soft update --check
+--- exit status 1
+--- standard output
+NAME    INSTALLED  FOUND   STATE
+app     v1.4.2     v1.5.0  update available
+broken  v1.0.0     ?       check failed
+pinned  v1.0.0     v1.0.0  pinned
+tool    v0.3.0     v0.3.0  up to date
+--- standard error
+soft: go install example.com/broken@latest failed.
+        go: example.com/broken: no such module

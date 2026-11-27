@@ -1,0 +1,5 @@
+$ soft settings updates.check hourly
+--- exit status 1
+--- standard output
+--- standard error
+soft: The setting updates.check takes never, onStart, daily, weekly, not hourly.

@@ -1,0 +1,5 @@
+$ soft settings nope
+--- exit status 1
+--- standard output
+--- standard error
+soft: there is no setting nope; run soft settings to see them

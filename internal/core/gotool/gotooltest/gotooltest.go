@@ -14,7 +14,17 @@ import (
 	"testing"
 	"time"
 
+	"github.com/rm4n0s/errors"
 	"github.com/rm4n0s/soft/internal/core/storage"
+)
+
+// The Tags of this package's errors.
+const (
+	TagNoGoMod     = "ProxyNoGoMod"
+	TagWriteFailed = "ProxyWriteFailed"
+	TagZipFailed   = "ProxyZipFailed"
+	TagDirFailed   = "ProxyDirFailed"
+	TagZipClose    = "ProxyZipCloseFailed"
 )
 
 // realGoCache is the machine's build cache, read once before any test changes HOME: it holds
@@ -85,35 +95,51 @@ func (p *Proxy) Env() storage.Env {
 // the one before.
 func (p *Proxy) Add(t testing.TB, module, version string, files map[string]string) {
 	t.Helper()
-	mod, ok := files["go.mod"]
-	if !ok {
-		t.Fatalf("gotooltest: %s@%s has no go.mod", module, version)
-	}
-	dir := filepath.Join(p.Dir, filepath.FromSlash(escapePath(module)), "@v")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		t.Fatalf("gotooltest: %v", err)
-	}
 	p.versions++
 	when := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC).Add(time.Duration(p.versions) * time.Hour)
-	info := `{"Version":"` + version + `","Time":"` + when.Format(time.RFC3339) + `"}`
-	write(t, filepath.Join(dir, version+".info"), []byte(info))
-	write(t, filepath.Join(dir, version+".mod"), []byte(mod))
-	write(t, filepath.Join(dir, version+".zip"), moduleZip(t, module, version, files))
+	if err := WriteVersion(p.Dir, module, version, files, when); err != nil {
+		t.Fatalf("gotooltest: %v", err)
+	}
+}
 
-	listPath := filepath.Join(dir, "list")
+// WriteVersion writes a version of a module into the proxy folder dir: its .info (with the time
+// when), .mod and .zip files, and its line in the list of versions. files maps a path in the
+// module, with slashes, to its content; it must hold "go.mod".
+func WriteVersion(dir, module, version string, files map[string]string, when time.Time) error {
+	mod, ok := files["go.mod"]
+	if !ok {
+		return errors.New(TagNoGoMod, "the module version has no go.mod", "module", module, "version", version)
+	}
+	vdir := filepath.Join(dir, filepath.FromSlash(escapePath(module)), "@v")
+	if err := os.MkdirAll(vdir, 0o755); err != nil {
+		return errors.NewErr(TagDirFailed, err).SetMetadata("dir", vdir)
+	}
+	zipData, err := moduleZip(module, version, files)
+	if err != nil {
+		return err
+	}
+	info := `{"Version":"` + version + `","Time":"` + when.UTC().Format(time.RFC3339) + `"}`
+	listPath := filepath.Join(vdir, "list")
 	var versions []string
 	if data, err := os.ReadFile(listPath); err == nil {
 		versions = strings.Fields(string(data))
 	}
 	versions = append(versions, version)
 	sort.Strings(versions)
-	write(t, listPath, []byte(strings.Join(versions, "\n")+"\n"))
+	for name, data := range map[string][]byte{
+		version + ".info": []byte(info), version + ".mod": []byte(mod), version + ".zip": zipData,
+		"list": []byte(strings.Join(versions, "\n") + "\n"),
+	} {
+		if err := os.WriteFile(filepath.Join(vdir, name), data, 0o644); err != nil {
+			return errors.NewErr(TagWriteFailed, err).SetMetadata("dir", vdir)
+		}
+	}
+	return nil
 }
 
 // moduleZip makes the zip file of a module version: every file under "<module>@<version>/",
 // and no entries for folders.
-func moduleZip(t testing.TB, module, version string, files map[string]string) []byte {
-	t.Helper()
+func moduleZip(module, version string, files map[string]string) ([]byte, error) {
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
 	names := make([]string, 0, len(files))
@@ -123,17 +149,17 @@ func moduleZip(t testing.TB, module, version string, files map[string]string) []
 	sort.Strings(names)
 	for _, name := range names {
 		w, err := zw.Create(module + "@" + version + "/" + name)
-		if err != nil {
-			t.Fatalf("gotooltest: %v", err)
+		if err == nil {
+			_, err = w.Write([]byte(files[name]))
 		}
-		if _, err := w.Write([]byte(files[name])); err != nil {
-			t.Fatalf("gotooltest: %v", err)
+		if err != nil {
+			return nil, errors.NewErr(TagZipFailed, err).SetMetadata("module", module, "file", name)
 		}
 	}
 	if err := zw.Close(); err != nil {
-		t.Fatalf("gotooltest: %v", err)
+		return nil, errors.NewErr(TagZipClose, err).SetMetadata("module", module)
 	}
-	return buf.Bytes()
+	return buf.Bytes(), nil
 }
 
 // escapePath escapes a module path as the module proxy protocol does: an upper-case letter
@@ -149,14 +175,6 @@ func escapePath(module string) string {
 		b.WriteRune(r)
 	}
 	return b.String()
-}
-
-// write writes a file or fails the test.
-func write(t testing.TB, path string, data []byte) {
-	t.Helper()
-	if err := os.WriteFile(path, data, 0o644); err != nil {
-		t.Fatalf("gotooltest: %v", err)
-	}
 }
 
 // MainModule returns the files of a module with one main package at "cmd/<name>" that prints

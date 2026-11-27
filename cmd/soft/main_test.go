@@ -2,79 +2,293 @@ package main
 
 import (
 	"bytes"
+	"context"
+	"flag"
+	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/rm4n0s/errors"
 	"github.com/rm4n0s/soft/internal/app"
+	"github.com/rm4n0s/soft/internal/core/errtest"
+	"github.com/rm4n0s/soft/internal/core/settings"
+	"github.com/rm4n0s/soft/internal/core/store"
 )
 
-// closedWriter is an output stream that cannot be written to.
-type closedWriter struct{}
+var updateGoldens = flag.Bool("update-goldens", false, "rewrite the golden files of this package")
 
-func (closedWriter) Write([]byte) (int, error) { return 0, io.ErrClosedPipe }
+var when = time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC)
 
-func TestRun(t *testing.T) {
+// fakeApp is an application with fixed content that records what it was asked.
+type fakeApp struct {
+	opts      app.Options
+	calls     []string
+	failWith  error
+	settings  map[string]any
+	closeErr  error
+	noProgram bool
+}
+
+func (f *fakeApp) record(call string, args ...any) {
+	f.calls = append(f.calls, strings.TrimSpace(call+" "+fmt.Sprint(args...)))
+}
+
+func (f *fakeApp) Install(_ context.Context, args []string, opts app.InstallOptions, progress app.Progress) ([]app.InstallResult, error) {
+	f.record("install", args, opts.NoDesktop)
+	progress(app.Stage{Subject: args[0], Stage: app.Building})
+	progress(app.Output{Subject: args[0], Line: "go: downloading github.com/someone/app v1.4.2"})
+	return []app.InstallResult{
+		{Name: "app", After: "v1.4.2", Menu: "App", Warnings: []string{"the icon app-100.png (100x100) is not of a size of the icon theme and is left out"}},
+		{Name: "tool", Before: "v0.3.0", After: "v0.3.0"},
+		{Name: "viewer", Before: "v1.0.0", After: "v1.1.0", Menu: "Viewer"},
+	}, f.failWith
+}
+
+func (f *fakeApp) Check(_ context.Context, names []string, _ app.Progress) ([]app.CheckResult, error) {
+	f.record("check", names)
+	return []app.CheckResult{
+		{Name: "app", Installed: "v1.4.2", Available: "v1.5.0", State: app.Outdated},
+		{Name: "broken", Installed: "v1.0.0", State: app.CheckFailed, Err: f.failWith},
+		{Name: "pinned", Installed: "v1.0.0", Available: "v1.0.0", State: app.Pinned},
+		{Name: "tool", Installed: "v0.3.0", Available: "v0.3.0", State: app.UpToDate},
+	}, f.failWith
+}
+
+func (f *fakeApp) Update(_ context.Context, names []string, _ app.Progress) ([]app.UpdateResult, error) {
+	f.record("update", names)
+	return []app.UpdateResult{
+		{Name: "app", Before: "v1.4.2", After: "v1.5.0", State: app.Outdated, Updated: true, Menu: "App"},
+		{Name: "broken", Before: "v1.0.0", After: "v1.0.0", State: app.CheckFailed, Err: f.failWith},
+		{Name: "gone", Before: "v2.0.0", After: "v2.0.0", State: app.Missing, Updated: true},
+		{Name: "pinned", Before: "v1.0.0", After: "v1.0.0", State: app.Pinned},
+		{Name: "tool", Before: "v0.3.0", After: "v0.3.0", State: app.UpToDate},
+	}, f.failWith
+}
+
+func (f *fakeApp) Remove(_ context.Context, names []string, _ app.Progress) ([]string, error) {
+	f.record("remove", names)
+	return names, f.failWith
+}
+
+func (f *fakeApp) Programs(context.Context) ([]app.Program, error) {
+	f.record("programs")
+	if f.noProgram {
+		return nil, f.failWith
+	}
+	return []app.Program{
+		{Program: store.Program{
+			Name: "app", Package: "github.com/someone/app/cmd/app", Module: "github.com/someone/app", Version: "v1.4.2", Query: "latest",
+			GoVersion: "go1.27.4", Path: "/home/someone/go/bin/app", InstalledAt: when, UpdatedAt: when.Add(time.Hour),
+			Desktop:          &store.Desktop{ID: "io.github.someone.app", Name: "App", Comment: "What it does", Icon: "/d/icons/hicolor/256x256/apps/io.github.someone.app.png"},
+			Files:            []string{"/d/applications/io.github.someone.app.desktop", "/d/icons/hicolor/256x256/apps/io.github.someone.app.png"},
+			AvailableVersion: "v1.5.0", CheckedAt: when.Add(2 * time.Hour),
+		}},
+		{Program: store.Program{
+			Name: "tool", Package: "example.com/tool", Module: "example.com/tool", Version: "v0.3.0", Query: "v0.3.0",
+			GoVersion: "go1.27.4", Path: "/home/someone/go/bin/tool", InstalledAt: when, UpdatedAt: when, NoDesktop: true,
+		}, Missing: true},
+		{Program: store.Program{
+			Name: "evil\x1b[31m", Package: "example.com/evil", Module: "example.com/evil", Version: "v1.0.0", Query: "latest",
+			GoVersion: "go1.27.4", Path: "/home/someone/go/bin/evil", InstalledAt: when, UpdatedAt: when, CheckedAt: when,
+			Desktop: &store.Desktop{ID: "evil", Name: "Evil\u202Ename"},
+		}},
+	}, f.failWith
+}
+
+func (f *fakeApp) Settings(context.Context) (settings.Snapshot, error) {
+	f.record("settings")
+	saved := map[string]string{}
+	for k, v := range f.settings {
+		text, err := settings.Encode(k, v)
+		if err != nil {
+			return settings.Snapshot{}, err
+		}
+		saved[k] = text
+	}
+	snap, _ := settings.FromSaved(saved)
+	return snap, f.failWith
+}
+
+func (f *fakeApp) Set(_ context.Context, key string, value any) error {
+	f.record("set", key, value)
+	return f.failWith
+}
+
+func (f *fakeApp) Close() error {
+	f.record("close")
+	return f.closeErr
+}
+
+// runOver runs soft over a fake application and returns what it printed and its status.
+func runOver(t *testing.T, f *fakeApp, args ...string) (string, string, int) {
+	t.Helper()
+	var stdout, stderr bytes.Buffer
+	status := realMain(args, []string{"HOME=/home/someone", "PATH=/usr/bin"}, &stdout, &stderr,
+		func(_ context.Context, opts app.Options) (application, error) {
+			f.opts = opts
+			return f, nil
+		})
+	return stdout.String(), stderr.String(), status
+}
+
+// golden compares data with the golden file of name, or rewrites it with -update-goldens.
+func golden(t *testing.T, name string, data string) {
+	t.Helper()
+	path := filepath.Join("testdata", "goldens", name)
+	if *updateGoldens {
+		if err := os.WriteFile(path, []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	want, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("%v (run with -update-goldens to make it)", err)
+	}
+	if data != string(want) {
+		t.Errorf("%s differs:\n%s\nwant:\n%s", name, data, want)
+	}
+}
+
+func TestCommandsGolden(t *testing.T) {
+	failure := errors.New("GoInstallFailed", "x", "arg", "example.com/broken@latest", "output", "go: example.com/broken: no such module")
 	tests := []struct {
-		name      string
-		args      []string
-		stdout    io.Writer
-		wantOut   string
-		wantRoute string
-		wantMeta  map[string]any
-		wantExit  int
+		name string
+		app  *fakeApp
+		args []string
 	}{
-		{name: "the version", args: []string{"--version"}, wantOut: program + " " + app.Version() + "\n"},
-		{name: "an unknown flag", args: []string{"--nope"}, wantRoute: "run.SoftUsage", wantMeta: map[string]any{"flag": "--nope"}, wantExit: 2},
-		{name: "an unexpected argument", args: []string{"--version", "what"}, wantRoute: "run.SoftUnexpectedArgument", wantMeta: map[string]any{"argument": "what"}, wantExit: 2},
-		{name: "a closed output stream", args: []string{"--version"}, stdout: closedWriter{}, wantRoute: "run.SoftWriteFailed", wantExit: 1},
-		{name: "no flag", wantRoute: "run.SoftNotBuilt", wantExit: 1},
+		{"install", &fakeApp{}, []string{"install", "github.com/someone/app/cmd/app", "example.com/tool@v0.3.0"}},
+		{"install-quiet", &fakeApp{}, []string{"--quiet", "install", "github.com/someone/app/cmd/app"}},
+		{"install-failed", &fakeApp{failWith: failure}, []string{"install", "example.com/broken"}},
+		{"update-check", &fakeApp{failWith: failure}, []string{"update", "--check"}},
+		{"update", &fakeApp{}, []string{"update"}},
+		{"list", &fakeApp{}, []string{"list"}},
+		{"list-empty", &fakeApp{noProgram: true}, []string{"list"}},
+		{"list-json", &fakeApp{}, []string{"list", "--json"}},
+		{"info", &fakeApp{}, []string{"info", "app"}},
+		{"info-missing", &fakeApp{}, []string{"info", "tool"}},
+		{"info-unknown", &fakeApp{}, []string{"info", "nobody"}},
+		{"remove", &fakeApp{}, []string{"remove", "app", "tool"}},
+		{"settings", &fakeApp{settings: map[string]any{settings.TrayEnabled: true, settings.UpdatesCheck: settings.CheckDaily}}, []string{"settings"}},
+		{"settings-get", &fakeApp{settings: map[string]any{settings.UpdatesCheck: settings.CheckDaily}}, []string{"settings", "updates.check"}},
+		{"settings-set", &fakeApp{}, []string{"settings", "tray.enabled", "true"}},
+		{"settings-bad-value", &fakeApp{}, []string{"settings", "updates.check", "hourly"}},
+		{"settings-unknown", &fakeApp{}, []string{"settings", "nope"}},
+		{"no-command", &fakeApp{}, nil},
+		{"unknown-command", &fakeApp{}, []string{"frobnicate"}},
+		{"too-many-arguments", &fakeApp{}, []string{"info", "a", "b"}},
+		{"bad-flag", &fakeApp{}, []string{"list", "--nope"}},
+		{"help", &fakeApp{}, []string{"--help"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var out bytes.Buffer
-			stdout := tt.stdout
-			if stdout == nil {
-				stdout = &out
-			}
-			err := run(tt.args, stdout)
-			if tt.wantRoute == "" {
-				if err != nil {
-					t.Fatalf("run(%q) failed: %v", tt.args, err)
-				}
-				if out.String() != tt.wantOut {
-					t.Errorf("output = %q, want %q", out.String(), tt.wantOut)
-				}
-			} else {
-				appErr, ok := errors.FromError(err)
-				if !ok {
-					t.Fatalf("expected *errors.Error, got %T: %v", err, err)
-				}
-				if !appErr.HasRoute(tt.wantRoute) {
-					t.Errorf("route = %q, want %q", appErr.Route(), tt.wantRoute)
-				}
-				for key, want := range tt.wantMeta {
-					if appErr.Metadata[key] != want {
-						t.Errorf("metadata %q = %v, want %v", key, appErr.Metadata[key], want)
-					}
-				}
-			}
-
-			var stderr bytes.Buffer
-			if got := realMain(tt.args, stdout, &stderr); got != tt.wantExit {
-				t.Errorf("exit status = %d, want %d", got, tt.wantExit)
-			}
-			if (tt.wantExit != 0) != strings.HasPrefix(stderr.String(), program+": ") {
-				t.Errorf("standard error = %q for exit status %d", stderr.String(), tt.wantExit)
-			}
+			stdout, stderr, status := runOver(t, tt.app, tt.args...)
+			out := fmt.Sprintf("$ soft %s\n--- exit status %d\n--- standard output\n%s--- standard error\n%s", strings.Join(tt.args, " "), status, stdout, stderr)
+			golden(t, "Golden-"+tt.name+".txt", out)
 		})
 	}
 }
 
-func TestRealMainWithoutStandardError(t *testing.T) {
-	// A usage mistake that cannot be told is still a failure, with status 1.
-	if got := realMain([]string{"--nope"}, io.Discard, closedWriter{}); got != 1 {
-		t.Errorf("exit status = %d, want 1", got)
+func TestFlagsAnywhere(t *testing.T) {
+	f := &fakeApp{}
+	_, stderr, status := runOver(t, f, "--state-dir", "/s", "install", "example.com/a", "--no-desktop", "--bin-dir=/b", "--", "--weird")
+	if status != 0 {
+		t.Fatalf("status %d: %s", status, stderr)
+	}
+	if f.calls[0] != "install [example.com/a --weird] true" {
+		t.Errorf("calls = %q", f.calls)
+	}
+	if f.opts.Dirs.StateDir != "/s" || f.opts.Dirs.BinDir != "/b" || f.opts.Program != "soft" || f.opts.Env["HOME"] != "/home/someone" {
+		t.Errorf("options = %+v", f.opts)
+	}
+	if f.calls[len(f.calls)-1] != "close" {
+		t.Errorf("the application was not closed: %q", f.calls)
+	}
+}
+
+func TestVersion(t *testing.T) {
+	for _, args := range [][]string{{"--version"}, {"version"}, {"list", "--version"}} {
+		f := &fakeApp{}
+		stdout, _, status := runOver(t, f, args...)
+		if status != 0 || stdout != "soft "+app.Version()+"\n" || len(f.calls) != 0 {
+			t.Errorf("%q: %q, %d, %q", args, stdout, status, f.calls)
+		}
+	}
+	for _, args := range [][]string{{"help"}, {"-h"}} {
+		stdout, _, status := runOver(t, &fakeApp{}, args...)
+		if status != 0 || !strings.HasPrefix(stdout, "Usage: soft") {
+			t.Errorf("%q: %q, %d", args, stdout, status)
+		}
+	}
+}
+
+type closedWriter struct{}
+
+func (closedWriter) Write([]byte) (int, error) { return 0, io.ErrClosedPipe }
+
+func TestRunErrors(t *testing.T) {
+	ctx := context.Background()
+	env := map[string]string{"HOME": "/h"}
+	fake := func(f *fakeApp) opener {
+		return func(context.Context, app.Options) (application, error) { return f, nil }
+	}
+	t.Run("a result that cannot be printed", func(t *testing.T) {
+		err := run(ctx, []string{"list"}, env, closedWriter{}, io.Discard, fake(&fakeApp{}))
+		errtest.Route(t, err, "cli.printf.SoftPrintFailed")
+	})
+	t.Run("a warning that cannot be printed", func(t *testing.T) {
+		err := run(ctx, []string{"install", "x"}, env, io.Discard, closedWriter{}, fake(&fakeApp{}))
+		errtest.Route(t, err, "cli.warnf.SoftWarnFailed")
+	})
+	t.Run("the version cannot be printed", func(t *testing.T) {
+		err := run(ctx, []string{"version"}, env, closedWriter{}, io.Discard, fake(&fakeApp{}))
+		errtest.Route(t, err, "cli.printf.SoftPrintFailed")
+	})
+	t.Run("the application cannot be opened", func(t *testing.T) {
+		err := run(ctx, []string{"list"}, env, io.Discard, io.Discard, func(context.Context, app.Options) (application, error) {
+			return nil, errors.New("Opening", "no")
+		})
+		errtest.Route(t, err, "run->", "Opening")
+	})
+	t.Run("the application cannot be closed", func(t *testing.T) {
+		err := run(ctx, []string{"list"}, env, io.Discard, io.Discard, fake(&fakeApp{closeErr: errors.New("Closing", "no")}))
+		if appErr, ok := errors.FromError(err); !ok || appErr.Tag != "Closing" {
+			t.Errorf("error = %v", err)
+		}
+	})
+	t.Run("routes of the usage mistakes", func(t *testing.T) {
+		for args, route := range map[string]string{
+			"":                      "run.SoftCommandMissing",
+			"frobnicate":            "run.SoftCommandUnknown",
+			"remove":                "run.SoftArgumentCount",
+			"info nobody":           "cli.info.SoftInfoNotInstalled",
+			"settings bad":          "cli.settings.SoftSettingUnknown",
+			"--log-level=loud list": "Flags.Finish->ParseLevel.LogLevelInvalid",
+			"--log-level=loud":      "Flags.Finish->ParseLevel.LogLevelInvalid",
+		} {
+			err := run(ctx, strings.Fields(args), env, io.Discard, io.Discard, fake(&fakeApp{}))
+			errtest.Route(t, err, route)
+		}
+	})
+	t.Run("nothing can be told", func(t *testing.T) {
+		if got := realMain([]string{"frobnicate"}, nil, io.Discard, closedWriter{}, fake(&fakeApp{})); got != 1 {
+			t.Errorf("status = %d", got)
+		}
+		if got := realMain([]string{"--help"}, nil, closedWriter{}, io.Discard, fake(&fakeApp{})); got != 1 {
+			t.Errorf("status = %d", got)
+		}
+	})
+}
+
+func TestJSONFailure(t *testing.T) {
+	// A program whose files hold text that is not UTF-8 is still written: JSON replaces it.
+	f := &fakeApp{}
+	stdout, _, status := runOver(t, f, "list", "--json")
+	if status != 0 || !strings.Contains(stdout, `"desktop_id": "io.github.someone.app"`) || !strings.Contains(stdout, `"desktop_id": null`) {
+		t.Errorf("%d %s", status, stdout)
 	}
 }

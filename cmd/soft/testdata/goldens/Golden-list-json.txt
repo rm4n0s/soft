@@ -1,0 +1,72 @@
+$ soft list --json
+--- exit status 0
+--- standard output
+[
+  {
+    "name": "app",
+    "package": "github.com/someone/app/cmd/app",
+    "module": "github.com/someone/app",
+    "version": "v1.4.2",
+    "query": "latest",
+    "go_version": "go1.27.4",
+    "path": "/home/someone/go/bin/app",
+    "installed_at": "2026-11-27T10:00:00Z",
+    "updated_at": "2026-11-27T11:00:00Z",
+    "no_desktop": false,
+    "desktop_id": "io.github.someone.app",
+    "desktop_name": "App",
+    "desktop_comment": "What it does",
+    "desktop_terminal": false,
+    "desktop_icon": "/d/icons/hicolor/256x256/apps/io.github.someone.app.png",
+    "available_version": "v1.5.0",
+    "checked_at": "2026-11-27T12:00:00Z",
+    "files": [
+      "/d/applications/io.github.someone.app.desktop",
+      "/d/icons/hicolor/256x256/apps/io.github.someone.app.png"
+    ],
+    "missing": false
+  },
+  {
+    "name": "tool",
+    "package": "example.com/tool",
+    "module": "example.com/tool",
+    "version": "v0.3.0",
+    "query": "v0.3.0",
+    "go_version": "go1.27.4",
+    "path": "/home/someone/go/bin/tool",
+    "installed_at": "2026-11-27T10:00:00Z",
+    "updated_at": "2026-11-27T10:00:00Z",
+    "no_desktop": true,
+    "desktop_id": null,
+    "desktop_name": null,
+    "desktop_comment": null,
+    "desktop_terminal": null,
+    "desktop_icon": null,
+    "available_version": null,
+    "checked_at": null,
+    "files": [],
+    "missing": true
+  },
+  {
+    "name": "evil\u001b[31m",
+    "package": "example.com/evil",
+    "module": "example.com/evil",
+    "version": "v1.0.0",
+    "query": "latest",
+    "go_version": "go1.27.4",
+    "path": "/home/someone/go/bin/evil",
+    "installed_at": "2026-11-27T10:00:00Z",
+    "updated_at": "2026-11-27T10:00:00Z",
+    "no_desktop": false,
+    "desktop_id": "evil",
+    "desktop_name": "Evil‮name",
+    "desktop_comment": "",
+    "desktop_terminal": false,
+    "desktop_icon": "",
+    "available_version": null,
+    "checked_at": "2026-11-27T10:00:00Z",
+    "files": [],
+    "missing": false
+  }
+]
+--- standard error

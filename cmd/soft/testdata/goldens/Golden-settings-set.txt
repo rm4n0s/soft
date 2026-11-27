@@ -1,0 +1,5 @@
+$ soft settings tray.enabled true
+--- exit status 0
+--- standard output
+tray.enabled = true
+--- standard error

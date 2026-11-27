@@ -102,3 +102,33 @@ func TestIsolatedScript(t *testing.T) {
 		}
 	})
 }
+
+func TestIsolatedScriptWithAProxy(t *testing.T) {
+	if testing.Short() {
+		t.Skip("builds mkproxy")
+	}
+	fixture := filepath.Join(moduleRoot(t), "cmd", "soft", "testdata", "proxy", "v1")
+	out, stderr, status := runScript(t, nil, "isolated.sh", "--proxy", fixture, "--",
+		"sh", "-c", `env; echo "LIST=$(cat "$SOFT_PROXY_DIR/example.com/viewer/@v/list")"; command -v mkproxy`)
+	if status != 0 {
+		t.Fatalf("status %d: %s", status, stderr)
+	}
+	vars := envOf(out)
+	root := vars["SOFT_ISOLATED_ROOT"]
+	if vars["GOPROXY"] != "file://"+root+"/proxy" || vars["GOSUMDB"] != "off" || vars["GOTOOLCHAIN"] != "local" ||
+		!strings.HasPrefix(vars["GOMODCACHE"], root+"/") || !strings.HasPrefix(vars["GOPATH"], root+"/") {
+		t.Errorf("the Go setup is not the run's own: %v", vars)
+	}
+	if vars["LIST"] != "v1.0.0" {
+		t.Errorf("the proxy lists %q", vars["LIST"])
+	}
+	if !strings.Contains(out, root+"/tools/mkproxy") {
+		t.Errorf("mkproxy is not in PATH:\n%s", out)
+	}
+	if !strings.HasPrefix(vars["PATH"], root+"/bin:"+root+"/tools:") {
+		t.Errorf("PATH = %s", vars["PATH"])
+	}
+	if _, _, status := runScript(t, nil, "isolated.sh", "--proxy", filepath.Join(fixture, "missing"), "--", "true"); status != 64 {
+		t.Errorf("a fixture that does not exist: status %d", status)
+	}
+}

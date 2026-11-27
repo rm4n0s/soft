@@ -1,0 +1,23 @@
+$ scripts/cli-proof.sh cmd/soft/testdata/proxy/v1 -- soft\ install\ example.com/viewer/cmd/viewer viewer cat\ \$SOFT_DATA_DIR/applications/com.example.viewer.desktop cd\ \$SOFT_DATA_DIR/icons/hicolor\ \&\&\ find\ .\ -type\ f\ \|\ sort
+$ soft install example.com/viewer/cmd/viewer
+go: downloading example.com/viewer v1.0.0
+installed viewer v1.0.0 (menu entry: Viewer)
+$ viewer
+viewer 1.0.0
+$ cat $SOFT_DATA_DIR/applications/com.example.viewer.desktop
+[Desktop Entry]
+Type=Application
+Name=Viewer
+Comment=Looks at pictures
+Exec=<tmp>/bin/viewer
+TryExec=<tmp>/bin/viewer
+Icon=com.example.viewer
+Categories=Graphics;Viewer;
+Keywords=picture;image;
+Terminal=false
+X-Soft-Program=viewer
+X-Soft-Package=example.com/viewer/cmd/viewer
+$ cd $SOFT_DATA_DIR/icons/hicolor && find . -type f | sort
+./256x256/apps/com.example.viewer.png
+./48x48/apps/com.example.viewer.png
+./scalable/apps/com.example.viewer.svg

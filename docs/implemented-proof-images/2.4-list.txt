@@ -1,0 +1,59 @@
+$ scripts/cli-proof.sh cmd/soft/testdata/proxy/v1 -- soft\ --quiet\ install\ example.com/viewer/cmd/viewer soft\ list soft\ info\ viewer soft\ list\ --json soft\ settings
+$ soft --quiet install example.com/viewer/cmd/viewer
+installed viewer v1.0.0 (menu entry: Viewer)
+$ soft list
+NAME    VERSION  QUERY   MENU    STATE
+viewer  v1.0.0   latest  Viewer  up to date
+$ soft info viewer
+name:       viewer
+package:    example.com/viewer/cmd/viewer
+module:     example.com/viewer
+version:    v1.0.0
+query:      latest
+built with: go1.27.3
+path:       <tmp>/bin/viewer
+installed:  2026-11-27T16:52:56Z
+updated:    2026-11-27T16:52:56Z
+checked:    2026-11-27T16:52:56Z
+menu entry: Viewer (com.example.viewer)
+comment:    Looks at pictures
+files:      <tmp>/data/applications/com.example.viewer.desktop
+            <tmp>/data/icons/hicolor/256x256/apps/com.example.viewer.png
+            <tmp>/data/icons/hicolor/48x48/apps/com.example.viewer.png
+            <tmp>/data/icons/hicolor/scalable/apps/com.example.viewer.svg
+$ soft list --json
+[
+  {
+    "name": "viewer",
+    "package": "example.com/viewer/cmd/viewer",
+    "module": "example.com/viewer",
+    "version": "v1.0.0",
+    "query": "latest",
+    "go_version": "go1.27.3",
+    "path": "<tmp>/bin/viewer",
+    "installed_at": "2026-11-27T16:52:56Z",
+    "updated_at": "2026-11-27T16:52:56Z",
+    "no_desktop": false,
+    "desktop_id": "com.example.viewer",
+    "desktop_name": "Viewer",
+    "desktop_comment": "Looks at pictures",
+    "desktop_terminal": false,
+    "desktop_icon": "<tmp>/data/icons/hicolor/256x256/apps/com.example.viewer.png",
+    "available_version": null,
+    "checked_at": "2026-11-27T16:52:56Z",
+    "files": [
+      "<tmp>/data/applications/com.example.viewer.desktop",
+      "<tmp>/data/icons/hicolor/256x256/apps/com.example.viewer.png",
+      "<tmp>/data/icons/hicolor/48x48/apps/com.example.viewer.png",
+      "<tmp>/data/icons/hicolor/scalable/apps/com.example.viewer.svg"
+    ],
+    "missing": false
+  }
+]
+$ soft settings
+KEY             VALUE   DEFAULT  MEANING
+tray.enabled    false   false    The desktop app stays in the tray while it runs; closing its window hides it.
+login.start     false   false    The desktop app starts when you log in, in the tray when that is on.
+updates.check   never   never    When the apps look for updates by themselves. They never install one without you.
+notify.updates  true    true     The desktop app shows a notification when it found updates by itself.
+ui.theme        system  system   Light, dark, or as the system says.

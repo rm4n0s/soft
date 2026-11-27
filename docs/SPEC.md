@@ -1,0 +1,422 @@
+# Soft: Specification
+
+Soft downloads, installs and updates applications written in Go. It does what `go install` does and one thing more: an application with a window is put into the desktop's menu, with its name and its logo. This file is the source of truth for what Soft does. `docs/IMPLEMENTATION.md` breaks it into steps.
+
+## 1. Purpose
+
+- A person who wants a Go application runs `soft install github.com/someone/app/cmd/app@latest`. Soft builds it with the Go command, as `go install` would, and puts the program where `go install` puts it.
+- When the module says that the program is a desktop application (§8), Soft also writes its **menu entry** and its **icons**, so that it shows up in the desktop's menu and launcher with the correct logo (§10).
+- Soft remembers what it installed (§11). `soft update` looks for newer versions and installs them; `soft remove` takes a program, its menu entry and its icons away again.
+- Three programs do the same things over the same files: `soft` (command line), `tsoft` (terminal UI) and `gsoft` (desktop application).
+- Soft needs no root. Everything it writes is in the user's own folders.
+
+## 2. Decisions
+
+| # | Decision | Source |
+|---|---|---|
+| D1 | The development process and the error handling are those of `CLAUDE.md` | the user, 2026-11-27 |
+| D2 | Go, cgo-free | follows D1 |
+| D3 | A program is built from source by the user's Go command, exactly like `go install`; Soft downloads nothing by itself | the user, 2026-11-27 ("Build with Go") |
+| D4 | A module describes its desktop applications in a manifest, `soft.toml`, at its root. Without one, Soft looks for the conventional `packaging/` layout (§8.4) | the user, 2026-11-27 ("Manifest + fallback") |
+| D5 | Linux first. What depends on the system is in `_linux.go` files, so that macOS and Windows can come in later milestones | the user, 2026-11-27 ("Linux first") |
+| D6 | A command line, a terminal UI and a desktop UI; the desktop UI is built on Glutter | the user, 2026-11-27 ("CLI, TUI and GUI (using glutter)") |
+| D7 | The three programs are named `soft`, `tsoft` and `gsoft` | proposed here; the user named none |
+| D8 | The TUI is built on Bubble Tea v2 and Lip Gloss v2 (`charm.land/...`), and on nothing else of Charm | proposed here; the user named no library |
+| D9 | `soft.toml` is read by a parser written in Soft, for the part of TOML a manifest needs (§8.2); no dependency for it | proposed here; follows "prefer the standard library" |
+| D10 | Soft never takes a command line from a module: the menu entry always starts the program Soft installed, and nothing else | §17 |
+| D11 | Soft manages only the programs it installed itself; it keeps their list in a file | proposed here |
+| D12 | Programs go where `go install` puts them (`GOBIN`, else `GOPATH/bin`) | follows "like go install" |
+
+## 3. Platforms and requirements
+
+- **Linux**, x86-64 and arm64, with a desktop that follows the freedesktop.org specifications (Desktop Entry, Icon Theme, Base Directory): GNOME, KDE Plasma, Xfce, Cinnamon, and the launchers of Sway and Hyprland.
+- The **Go command** (`go`) in `PATH`, 1.21 or newer. Soft is built with Go 1.27.
+- `gsoft` needs what Glutter needs (Wayland or X11; Vulkan or OpenGL ES 3.0, else its software renderer). `tsoft` needs a terminal. `soft` needs neither.
+- No cgo anywhere.
+- Other systems: not in this version (§21). Until then Soft is built for Linux only.
+
+## 4. Architecture
+
+```
+cmd/soft ──────────────────┐
+cmd/tsoft ► internal/tui ──┼──► internal/app ──► internal/core/...
+cmd/gsoft ► internal/gui ──┘
+```
+
+### 4.1 Packages
+
+| Package | What it is |
+|---|---|
+| `cmd/soft` | `main` of the command line: flags, commands, output (§14) |
+| `cmd/tsoft` | `main` of the TUI: flags, then `tui.Run` |
+| `cmd/gsoft` | `main` of the desktop app: flags, then `gui.Run` |
+| `internal/app` | The application: opens the folders, runs the operations of §12, gives snapshots and progress (§13). Also `version.go`, the flags the three programs share, and the sentences and words the UIs show |
+| `internal/app/apptest` | Test support for the UIs: a fake application with fixed content (for golden files) and a real one in a temporary folder |
+| `internal/core/storage` | Folders, atomic writes, the lock (§5). `storage/storagetest` isolates tests |
+| `internal/core/sanitize` | `Display`: makes hostile text safe to store, log and draw (§17) |
+| `internal/core/logging` | `slog` to a size-limited file (§19) |
+| `internal/core/pkgarg` | The argument `<package>[@<version>]`: parsing and validation (§6) |
+| `internal/core/gotool` | The Go command: environment, `go install`, `go list -m`, `go mod download` (§7). `gotool/gotooltest` makes module proxies on disk for tests |
+| `internal/core/binfo` | What a built program says about itself: package, module, version (§7.3) |
+| `internal/core/toml` | The parser of §8.2 |
+| `internal/core/manifest` | What a module says about its applications: `soft.toml` (§8.1–8.3) and the fallback layout (§8.4), both giving the same `App` |
+| `internal/core/icons` | Icon files: reading, checking, classifying (§9) |
+| `internal/core/desktop` | The menu entry and the icons in the user's folders: writing and removing (§10) |
+| `internal/core/installed` | The list of installed programs and its file (§11) |
+| `internal/tui/...` | The terminal UI (§15) |
+| `internal/gui/...` | The desktop UI (§16); `internal/gui/testutil` has the test fonts |
+| `internal/archtest` | Tests of the rules of §4.2; `internal/archtest/cmd/errortags` lists error Tags and finds untested ones |
+
+### 4.2 Boundaries (checked by `internal/archtest`)
+
+1. `internal/core/...` imports nothing of `internal/app`, `internal/gui`, `internal/tui`, Glutter, Bubble Tea or Lip Gloss.
+2. `internal/app` imports the core and no UI library.
+3. `internal/gui` and `internal/tui` never import each other. Glutter appears only under `internal/gui` and `cmd/gsoft`; Bubble Tea and Lip Gloss only under `internal/tui` and `cmd/tsoft`. `cmd/soft` imports no UI library, `internal/gui` or `internal/tui`.
+4. No file imports the standard library `errors`, and no non-test file calls `fmt.Errorf`.
+5. No file contains `import "C"`.
+6. Only `internal/core/gotool` starts the Go command: `os/exec` is imported by no other non-test file under `internal` or `cmd`.
+7. The first argument of `errors.New`, `errors.NewErr` and `errors.NewErrf` is a string literal or a constant whose name starts with `Tag`/`tag`, and every Tag is asserted by a test (a route in `HasRoute`, a comparison with `.Tag`, or `errors.Is` with `&errors.Error{Tag: ...}`); `docs/ERROR-TAGS-UNTESTED.md` lists the exceptions with a reason each. A Tag is created at one place only: every failure case has its own. No error is created outside a function.
+8. The module's direct dependencies are those CLAUDE.md allows.
+9. No Go file contains an invisible character (a control or format character other than the newline and the tab) or invalid UTF-8: such a character is written as an escape (`"‮"`), so that what a reviewer sees is what the compiler gets.
+
+### 4.3 Threads
+
+An operation of `internal/app` (install, check, update, remove) runs on the goroutine that called it and reports its progress by calling a function it was given, on that goroutine. `soft` calls operations on its main goroutine. A UI runs an operation away from its UI thread and hands it over through `errors.Async`, called on the UI thread (the `tea.Cmd` that the TUI's `Update` returns; the desktop's runner), so that the route of an error starts where the operation was started; progress goes back to the UI thread as a message (`Program.Send` in the TUI, the binding's `Post` in the desktop app).
+
+`Check` asks about several modules at once, at most four at a time: each question is handed to its goroutine through `errors.Async`, and each program's result holds its own error. `Update` and `Install` build one program after the other (a build already uses every core). An operation over several programs goes on after one of them failed and returns the failures combined with `errors.Join`; the caller reads them with `errors.All`.
+
+## 5. Folders and files
+
+### 5.1 Folders
+
+Each folder is decided in this order: the flag, the `SOFT_` variable, the rule. Flags and `SOFT_` variables must be absolute paths (the programs make a flag absolute before they pass it on). Relative XDG variables are ignored, as the XDG specification says.
+
+| Folder | Flag | Variable | Rule |
+|---|---|---|---|
+| State | `--state-dir` | `SOFT_STATE_DIR` | `$XDG_STATE_HOME/soft`, else `~/.local/state/soft` |
+| Data | `--data-dir` | `SOFT_DATA_DIR` | `$XDG_DATA_HOME`, else `~/.local/share` |
+| Programs | `--bin-dir` | `SOFT_BIN_DIR` | what the Go command says: `go env GOBIN`, else the first folder of `go env GOPATH` with `/bin` |
+
+The Go command itself is `--go <path>`, else `SOFT_GO`, else `go` found in `PATH`.
+
+The folders are resolved from an environment that the caller passes in (a map), never from the process's own environment inside a package, so that tests give their own.
+
+### 5.2 Files
+
+| File | What |
+|---|---|
+| `<state>/installed.json` | The installed programs (§11) |
+| `<state>/soft.log`, `soft.log.1` | The log (§19) |
+| `<state>/lock` | The lock (§5.4) |
+| `<state>/work/` | An empty folder in which the Go command is run, so that no `go.mod` or `go.work` of another folder has a say |
+| `<programs>/<name>` | An installed program |
+| `<programs>/.soft-staging-<random>/` | Where a build is put before it is moved in (§12.1); removed afterwards |
+| `<data>/applications/<id>.desktop` | A menu entry (§10) |
+| `<data>/icons/hicolor/<N>x<N>/apps/<id>.png`, `<data>/icons/hicolor/scalable/apps/<id>.svg` | Icons (§9) |
+| `<data>/soft/icons/<id>.png` | An icon of a size that the icon theme has no folder for (§9) |
+
+The state folder is made with mode `0700` and its files with `0600`. The folders under data and the programs folder are made with `0755`, menu entries and icons with `0644` (other programs of the desktop read them), programs keep the mode the Go command gave them.
+
+### 5.3 Writing
+
+Every file Soft writes is written atomically: to a temporary file in the same folder, synced, renamed over the target, and the folder synced. A program is moved from the staging folder with one rename. A failure leaves the old file as it was and no temporary file behind.
+
+### 5.4 The lock
+
+An operation that changes something (install, update, remove) holds an exclusive `flock` on `<state>/lock` from before it reads `installed.json` until after it wrote it. A second operation does not wait: it fails with `Locked`, and its message names the program and PID that hold the lock (written into the lock file). Operations that only read (list, info, check) take no lock; they read `installed.json`, which is always whole (§5.3). A UI holds the lock only while an operation runs, so the three programs can be open at once.
+
+## 6. Arguments and versions
+
+An argument of install is `<package>[@<version>]`.
+
+- `<package>` is what `go install` takes with a version: the import path of a `main` package, or a pattern ending in `/...`. It is refused (`ArgumentEmpty`, `ArgumentInvalid`, `ArgumentLocalPath`) when it is empty, starts with `-`, contains a space, a control character, a backslash or a second `@`, or is a path of this computer (`.`, `./x`, `../x`, `/x`): installing from a folder is not in this version.
+- `<version>` is a version query of the Go command: `latest` (the default when there is no `@`), a version (`v1.4.2`), a prefix (`v1`, `v1.4`), a branch, a tag or a commit. It is refused (`ArgumentVersionInvalid`) when it is empty after an `@`, starts with `-`, or contains a space or a control character. What else it may be is the Go command's business; its answer is shown.
+- A version query that is a complete semantic version (`vMAJOR.MINOR.PATCH`, with or without `-pre` and `+build`) **pins** the program: `update` leaves it alone and says so. Installing it again with another query changes that.
+- Soft remembers the query of each program (`latest`, `v1`, `main`, …) and asks the same question again on every update.
+- A program's **name** is the name of its file, which the Go command chooses: the last element of the package path (the one before a `/vN` major-version suffix).
+
+## 7. The Go command (`internal/core/gotool`)
+
+### 7.1 How it is run
+
+- Only `gotool` starts it (§4.2 rule 6), always with a `ctx`. When the `ctx` ends, the whole process group is killed (the Go command starts compilers and a linker).
+- Working folder: `<state>/work`. Environment: the caller's, plus what an operation sets (`GOBIN` for an install). Soft changes no other Go setting: proxies, private modules, checksums, the toolchain and the build flags of `GOFLAGS` are the user's.
+- Arguments that come from the user or from a file are never the first thing after a `-`: they were checked by §6, and a `--` is not needed because none starts with `-`.
+- What the Go command prints is passed on line by line to the operation's progress function (each line cut at 4096 bytes) and its last 16 KiB are kept; when the command fails they are the error's metadata `output`. Everything shown passes `sanitize.Display` first (§17).
+
+### 7.2 What is asked
+
+| Function | Command | Result |
+|---|---|---|
+| `Env` | `go env -json GOBIN GOPATH GOMODCACHE GOVERSION` | the values |
+| `Install(arg, binDir)` | `go install <package>@<version>` with `GOBIN=<binDir>` | programs in `binDir` |
+| `Resolve(module, query)` | `go list -m -json <module>@<query>` | the version the query means now, and its time |
+| `Download(module, version)` | `go mod download -json <module>@<version>` | the folder of the module's source in the module cache |
+
+Each has its own Tag when the command cannot be started, fails, or answers something Soft cannot read.
+
+### 7.3 What a built program says (`internal/core/binfo`)
+
+`binfo.Read(path)` reads the build information the Go linker wrote into the program (`debug/buildinfo`): the package path of its `main`, the module path, the module version and the Go version. A file without it, or without a module version, is refused. This is how Soft learns which module and which exact version an install produced.
+
+## 8. What a module says about its applications
+
+### 8.1 The manifest
+
+`soft.toml` at the root of the module, 64 KiB at most:
+
+```toml
+[[app]]
+cmd        = "./cmd/app"                     # the package of the program, from the module's root ("." is the root)
+name       = "App"                           # the name in the menu
+comment    = "What it does, in one line"     # optional
+categories = ["Network"]                     # optional: categories of the menu specification
+keywords   = ["ssh", "server"]               # optional: more words the launcher's search finds
+terminal   = false                           # optional: true for a program that needs a terminal
+id         = "io.github.someone.app"         # optional: the name of the menu entry and of the icons; the program's name when left out
+wm-class   = "io.github.someone.app"         # optional: the application id or window class of its windows
+icon       = "packaging/logo.svg"            # optional: one icon file
+icons      = "packaging/icons/app-*.png"     # optional: more icon files, one string or a list
+```
+
+- One `[[app]]` for each desktop application of the module. A program of the module without an `[[app]]` is installed without a menu entry.
+- `cmd` and `name` are required. Two `[[app]]` with the same `cmd`, or with the same `id`, are an error.
+- A key or a table that Soft does not know is left out with a warning, so that a manifest written for a newer Soft still works.
+- `icon` and `icons` name files of the module, with `/` between folders; in `icons`, a `*` stands for any characters inside one name. A pattern that matches nothing is a warning; a plain path that does not exist is an error.
+
+### 8.2 The part of TOML that Soft reads
+
+Comments; bare keys (`A-Z a-z 0-9 _ -`) and quoted keys; `key = value`; tables `[name]` and arrays of tables `[[name]]`; basic strings (`"..."` with the escapes `\b \t \n \f \r \" \\ \uXXXX \UXXXXXXXX`) and literal strings (`'...'`); integers; `true` and `false`; arrays, also over several lines and with a trailing comma. Anything else of TOML (dotted keys, inline tables, multi-line strings, floats, dates) is refused with an error that says the line and what is not supported, never read wrongly. A key given twice is an error.
+
+### 8.3 What a value may be
+
+Everything in a module is hostile (§17). An `[[app]]` is refused, with a Tag for each rule, unless:
+
+- `cmd` is `.` or `./` and a path of plain names (no `..`, no empty name, no backslash).
+- `name` is 1 to 80 characters, `comment` at most 200, each keyword 1 to 40 (16 keywords at most), `wm-class` at most 100: valid UTF-8 without any control character, format character or line separator.
+- each category is 1 to 40 characters of `A-Z a-z 0-9 -` (8 at most).
+- `id` is 1 to 100 characters of `A-Z a-z 0-9 . _ -`, starts with a letter or a digit and does not end in `.desktop`.
+- every icon path is a path of plain names inside the module (no `..`, not absolute, no backslash), 32 files at most.
+
+### 8.4 Without a manifest: the `packaging/` layout
+
+When the module has no `soft.toml`, Soft looks, for each program `<name>` it built, for `packaging/<name>.desktop` (64 KiB at most). Without that file the program gets no menu entry.
+
+- From its `[Desktop Entry]` group Soft takes `Name`, `Comment`, `Categories`, `Keywords`, `Terminal` and `StartupWMClass`, checked like §8.3. `Type` must be `Application`. Every other key is left out, `Exec`, `TryExec`, `Path`, `Icon` and the actions among them (D10); translated keys (`Name[el]`) are left out too in this version.
+- The `id` is the program's name.
+- Icons: every `packaging/icons/<name>-*.png` and `packaging/icons/<name>.png`, and the first that exists of `packaging/icons/<name>.svg`, `packaging/<name>.svg` and `packaging/logo.svg`.
+
+Both ways give the same thing to the rest of Soft: a `manifest.App` (the program's package, id, name, comment, categories, keywords, terminal, window class, icon files) and a list of warnings.
+
+## 9. Icons (`internal/core/icons`)
+
+- An icon file is a regular file (not a link, not a folder) of 4 MiB at most, a **PNG** (it must decode as one; at most 4096 pixels wide and high) or an **SVG** (it must start, after an optional XML declaration, comments and a doctype, with an `<svg` element). The kind is decided by the content, not by the name. Anything else is an error.
+- At most one SVG for an application; a second is an error.
+- A square PNG whose side is a size of the hicolor theme (16, 22, 24, 32, 36, 48, 64, 72, 96, 128, 192, 256, 512) goes to `<data>/icons/hicolor/<N>x<N>/apps/<id>.png`. Two PNGs of the same size are an error.
+- The SVG goes to `<data>/icons/hicolor/scalable/apps/<id>.svg`.
+- When neither gave a file (only PNGs of other sizes), the largest PNG goes to `<data>/soft/icons/<id>.png` and the menu entry names it by its full path. Otherwise the PNGs of other sizes are left out with a warning.
+- The menu entry's `Icon` is the `id` when a file went into the theme, the full path in the case above, and is left out when the application has no icon (a warning).
+- Soft does not scale or convert images.
+
+## 10. The menu entry (`internal/core/desktop`)
+
+`<data>/applications/<id>.desktop`:
+
+```
+[Desktop Entry]
+Type=Application
+Name=App
+Comment=What it does, in one line
+Exec=/home/someone/go/bin/app
+TryExec=/home/someone/go/bin/app
+Icon=io.github.someone.app
+Categories=Network;
+Keywords=ssh;server;
+Terminal=false
+StartupWMClass=io.github.someone.app
+X-Soft-Program=app
+X-Soft-Package=github.com/someone/app/cmd/app
+```
+
+- `Exec` and `TryExec` are the full path of the installed program and nothing else (D10). In `Exec` the path is quoted as the Desktop Entry specification says when it has a character that needs it, and a `%` is written `%%`. `TryExec` hides the entry when the program is gone.
+- Optional lines are left out when they have no value. In a value, `\` is written `\\`; in a list, `;` is written `\;`.
+- `X-Soft-Program` marks the entry as Soft's and names its program.
+- **Never over somebody else's file.** When `<id>.desktop` or an icon file exists and is not a file that Soft's list holds for this very program, the install fails (`DesktopEntryExists`, `IconExists`) before anything is changed. `--no-desktop` installs the program without a menu entry.
+- After icons changed, the modification time of `<data>/icons/hicolor` is set to now, which is how toolkits learn that the theme changed. Soft starts no other program for this.
+- Removing: the files Soft's list holds for the program are removed, the menu entry only when it still has this program's `X-Soft-Program` line. A file that is gone already is no error. Folders are left.
+- On another system than Linux, `desktop` says that it cannot (`DesktopUnsupported`); not in this version.
+
+## 11. Installed programs (`internal/core/installed`)
+
+`<state>/installed.json`, written atomically, the programs in the order of their names:
+
+```json
+{
+  "version": 1,
+  "programs": [
+    {
+      "name": "app",
+      "package": "github.com/someone/app/cmd/app",
+      "module": "github.com/someone/app",
+      "version": "v1.4.2",
+      "query": "latest",
+      "goVersion": "go1.27.4",
+      "path": "/home/someone/go/bin/app",
+      "installedAt": "2026-11-27T10:00:00Z",
+      "updatedAt": "2026-11-27T10:00:00Z",
+      "noDesktop": false,
+      "desktop": {
+        "id": "io.github.someone.app",
+        "name": "App",
+        "comment": "What it does, in one line",
+        "terminal": false,
+        "icon": "/home/someone/.local/share/icons/hicolor/256x256/apps/io.github.someone.app.png",
+        "files": ["/home/someone/.local/share/applications/io.github.someone.app.desktop", "..."]
+      }
+    }
+  ]
+}
+```
+
+- The key of a program is its `name`: the programs folder holds one file of that name.
+- `desktop` is absent for a program without a menu entry. `desktop.icon` is the best file for a UI to draw (the largest PNG, else the SVG). `desktop.files` is everything Soft wrote for the menu.
+- `noDesktop` remembers `--no-desktop`, so that an update does not bring the menu entry back.
+- A file with another `version`, or one that does not parse, is refused (`InstalledVersionUnsupported`, `InstalledParseFailed`): Soft never guesses and never overwrites it. No file means no programs. The file is 4 MiB at most.
+
+## 12. Operations
+
+### 12.1 Install
+
+`Install(args, options)`, for each argument in order:
+
+1. Check the argument (§6). A bad argument fails before the lock is taken and before any other argument is worked on.
+2. Take the lock, read the list.
+3. Make the staging folder in the programs folder and run `go install <argument>` with `GOBIN` set to it.
+4. Read every program in the staging folder (§7.3). None there is an error (`InstallNothingBuilt`).
+5. A program whose name the list holds for **another package** is refused (`ProgramNameTaken`): remove that one first. A file of that name that Soft's list does not hold is replaced, as `go install` would.
+6. Unless `--no-desktop`: find the module's folder (`Download`), read the manifest or the fallback (§8), read and check the icons (§9), and check that no file of somebody else is in the way (§10). All of it for every program of the argument, before anything is changed.
+7. For each program: move it into the programs folder; write its icons and its menu entry; remove the files of its previous menu entry that are not part of the new one; put it into the list and write the list.
+8. Remove the staging folder, release the lock.
+
+A failure in steps 1 to 6 changes nothing (the staging folder is removed). A failure in step 7 leaves the programs that were finished installed and listed, and says which one failed.
+
+The result of each program: its name, the version before (if any) and after, whether it has a menu entry, and the warnings.
+
+### 12.2 Check
+
+`Check(names)` (all programs when no name is given) changes nothing and takes no lock. For each program: a pinned one is `pinned`; otherwise `Resolve(module, query)` gives the version the query means now: the same as installed is `upToDate`, another one is `outdated` (with that version), a failure is `failed` (with the error). Also `missing`, when the program's file is gone: an update installs it again. A name that is not in the list is an error (`ProgramNotInstalled`).
+
+### 12.3 Update
+
+`Update(names)` (all when none): for each program that `Check` calls `outdated` or `missing`, install `<package>@<the version found>` as in §12.1, keeping its query, `noDesktop` and `installedAt`. A program whose check or build failed does not stop the others; the failures come back joined. A pinned or up-to-date program is reported as such and not built.
+
+### 12.4 Remove
+
+`Remove(names)`: takes the lock; each name must be in the list (`ProgramNotInstalled`, before anything is changed). For each program: remove its menu files (§10), remove the program's file, take it off the list, write the list.
+
+## 13. The application layer (`internal/app`)
+
+`app.Open(ctx, Options) (*App, error)` resolves the folders (asking the Go command for the programs folder when needed), makes the state folder and opens the log. `(*App).Close()` closes the log. Opening takes no lock.
+
+- **Snapshot**: `Programs() ([]Program, error)` reads the list from its file (another Soft may have changed it) and adds, for each program, whether its file is still there.
+- **Operations**: `Install(ctx, args, InstallOptions, progress)`, `Check(ctx, names, progress)`, `Update(ctx, names, progress)`, `Remove(ctx, names, progress)`. Each returns its results and an `error` with a Tag (several: joined).
+- **Progress**: a `func(Event)`, called on the operation's goroutine: `Stage{Subject, Stage}` (`Resolving`, `Building`, `Reading`, `Installing`, `Removing`, `Done`, `Failed`) and `Output{Subject, Line}` (a line the Go command printed, already made safe). A nil function is allowed.
+- `app.Message(err)` turns an error into the sentence shown to the user: one table of sentences by Tag for the three programs, filled in from the error's metadata, every value made safe; an unknown Tag shows the error's own message. For a failed Go command the sentence is followed by the last lines it printed.
+- **Words** the three programs show are written once here: the state of a program (`up to date`, `update available`, `pinned`, `missing`), relative times, and the names of the stages.
+- **Flags** the three programs share (`app.Flags`): `--state-dir`, `--data-dir`, `--bin-dir`, `--go`, `--log-level`, `--version`, `--help`.
+- `Options` also takes the environment (a map), the clock (`Now`), the logger, and, for tests, the `gotool` and `desktop` to use.
+
+## 14. The command line (`soft`)
+
+```
+soft install [--no-desktop] <package>[@<version>]...
+soft update [--check] [<name>...]
+soft list [--json]
+soft info <name>
+soft remove <name>...
+soft version
+```
+
+- `install` prints the Go command's output as it comes (not with `--quiet`), then one line for each program: `installed app v1.4.2 (menu entry: App)`, `updated app v1.4.1 -> v1.4.2`, `app v1.4.2 is already installed`. Warnings follow on `warning:` lines.
+- `update` builds what is outdated and prints a line for each program; `update --check` only prints the table of names, installed versions, newest versions and states.
+- `list` prints a table: name, version, query, menu name. `--json` prints the programs as JSON, the fields of §11.
+- `info` prints everything the list holds about one program, its files among it.
+- `remove` prints `removed app` for each.
+- Global flags: those of §13, and `--quiet`.
+- Results go to standard output, errors and warnings to standard error. Exit status: 0, 1 when something failed, 2 for a usage mistake (the usage is printed).
+- An error is printed as `soft: <sentence>` (`app.Message`).
+
+## 15. The TUI (`tsoft`)
+
+One page with the list of installed programs (name, version, state, menu name) in the alternate screen, with the mouse off.
+
+- A header: "Soft", the number of programs and of available updates. A footer: the keys.
+- `i` install (asks `<package>[@<version>]` in a field), `c` check for updates, `u` update the selected program, `U` update all, `d` remove the selected program (asks), `Enter` details of the selected program (its files, package, query, times), `Esc` back, `?` every key, `q` or `Ctrl+C` quits (asks while an operation runs; quitting cancels it).
+- While an operation runs, the lower part shows its stage and the last lines the Go command printed; one operation at a time, a second key says so. A failure stays on screen as a sentence until a key is pressed; `l` shows the whole output of the last operation.
+- The list moves with the arrows, `j`/`k`, `PgUp`/`PgDn`, `Home`/`End`.
+- Works from 60×16 cells; smaller shows "Terminal too small". Honors `NO_COLOR`. Columns are cut with `…`, never wrapped.
+- While the TUI runs, nothing is written to the terminal but the TUI; logs go to the file.
+
+## 16. The desktop app (`gsoft`)
+
+Material 3, light and dark with the system, one window (900×600 at first, at least 640×420) titled "Soft".
+
+- The list of installed programs: each row has the program's icon (the file of §11 `desktop.icon`; a placeholder for a program without one), its menu name and program name, its version, its state, and the buttons Update (when outdated or missing) and Remove (asks).
+- A bar above the list: "Install…" (a dialog with one field, `<package>[@<version>]`, and a switch "Without a menu entry"), "Check for updates", "Update all" (enabled when something is outdated).
+- Selecting a row shows the program's details beside or below the list: package, module, query, times, files.
+- While an operation runs: a progress line with the stage, the last lines of the Go command's output in a panel that can be opened, and a Cancel button. One operation at a time; the buttons that start another are disabled.
+- A failure is shown as the sentence of `app.Message` in a dialog, with the output behind "Details".
+- An empty list says how to install the first program.
+
+## 17. Hostile input
+
+Soft reads files and text that anybody on the internet wrote. These rules come before convenience:
+
+- **A module never chooses what is run.** The menu entry starts the installed program, by its full path, with no arguments (D10). Nothing from a manifest or a `.desktop` file reaches `Exec`, `TryExec`, `Path` or an action.
+- **A module never chooses where a file goes.** Every file Soft writes has a name made from the checked `id` or the program's name, in a folder Soft chose. Every file Soft reads from a module is inside the module's folder: paths with `..`, absolute paths and links are refused.
+- **Everything is bounded**: the manifest, the `.desktop` file, each icon, the number of icons, the output kept of the Go command.
+- **Text is checked before it is written** into a menu entry (§8.3): no control character can start a new line there.
+- **Text is made safe before it is shown or logged**: `sanitize.Display` replaces every control character, format character, line separator and invalid UTF-8 byte with U+FFFD and cuts to a length. This holds for the Go command's output, for everything of a manifest, and for the arguments the user typed when they come back in an error.
+- **Arguments to the Go command** never start with `-` (§6).
+- Building a module runs no code of it, but starting the program does: that is the user's decision, as with `go install`. Soft itself never starts an installed program.
+- Soft adds no network access of its own: everything goes through the Go command, with the user's proxy and checksum settings.
+
+## 18. Testing
+
+### 18.1 Isolation
+No test, proof or check touches the user's Soft folders, programs folder, menu or icons, or the network.
+- Go tests: `storagetest.Isolate(t)` gives folders and an environment (`HOME`, `XDG_*`, `SOFT_*`) under `t.TempDir()`.
+- The Go command in tests: `gotooltest` makes a module proxy on disk from fixture modules and gives the environment for it (`GOPROXY=file://…`, `GOSUMDB=off`, `GOFLAGS=-modcacherw`, `GOTOOLCHAIN=local`, and a `GOPATH` and `GOMODCACHE` under `t.TempDir()`). The build cache (`GOCACHE`) is the machine's own: it only holds compiled packages by their content, and without it every test would compile the runtime again.
+- Scripts: `scripts/isolated.sh` runs a command with all of those under a temporary folder and removes it afterwards.
+
+### 18.2 Levels
+- **Unit**: every package, table-driven, with a route test for every error Tag. `gotool` and `desktop` have fakes, so `internal/app` is tested without building anything.
+- **Go command**: `gotool` and one scenario of `internal/app` against the real `go` and a proxy on disk, with tiny fixture modules; skipped only when `go` is missing.
+- **Files for the desktop**: golden files of menu entries; `desktop-file-validate` on them when it is installed.
+- **UI**: model tests with text goldens for the TUI; `gluttertest` widget and golden tests for the desktop app.
+- **Display**: `soft_display` tests and proofs in a headless compositor.
+
+## 19. Logging
+
+`slog` JSON lines to `<state>/soft.log` (JSON, so that a logged error can be read back as an `errors.ErrorJson` and replayed in a test); when it passes 1 MiB it becomes `soft.log.1` (replacing the old one). `--log-level debug|info|warn|error` (default `info`). At `info`: every operation with its arguments and result, every program installed, updated or removed, errors. At `debug`: each run of the Go command.
+
+## 20. Versions and builds
+
+- `internal/app/version.go` has `devVersion` (the version being developed, `0.1.0-dev` at first); a release is tagged `vMAJOR.MINOR.PATCH`, and the version printed is the module's version when built from a tag (`runtime/debug.ReadBuildInfo`), else `devVersion`. `--version` prints it.
+- `go build ./cmd/...` builds the three programs.
+- Soft has its own `soft.toml`, so that Soft installs its desktop app with a menu entry: `soft install github.com/rm4n0s/soft/cmd/gsoft@latest`.
+
+## 21. Not in this version
+
+Named so that nobody adds them by accident; each needs a spec change first: macOS and Windows; installing from a folder of this computer; build flags (`-tags`, `-ldflags`) per program; taking over programs that `go install` put there before Soft; prebuilt programs from release pages; arguments, actions, file types (`MimeType`) or autostart in a menu entry; translated names; scaling or converting icons; a system-wide install; removing a module's source from the module cache; updating on a schedule; moving to a new major version (`/v2`) of a module.
+
+## 22. Milestones
+
+| | Milestone | Result |
+|---|---|---|
+| M0 | Foundations | The module, the checks, the scripts, the architecture tests, storage and isolation, safe text, the log |
+| M1 | Core | The Go command, arguments, build information, the manifest and the fallback, icons, the menu entry, the list of installed programs |
+| M2 | Application and command line | `internal/app` with the four operations; `soft`, complete |
+| M3 | TUI | `tsoft`, complete |
+| M4 | Desktop | `gsoft`, complete, with Soft's own logo and manifest |
+| M5 | Release | The guide, the whole path tested from an install to a removal, the security pass |

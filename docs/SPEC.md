@@ -515,6 +515,7 @@ No test, proof or check touches the user's Soft folders, programs folder, menu, 
 
 - `internal/app/version.go` has `devVersion` (the version being developed, `0.1.0-dev` at first); a release is tagged `vMAJOR.MINOR.PATCH`, and the version printed is the module's version when built from a tag (`runtime/debug.ReadBuildInfo`), else `devVersion`. `--version` prints it.
 - `go build ./cmd/...` builds the three programs.
+- Soft is under the MIT license (`LICENSE`; the user, 2026-11-27: "put license MIT").
 - Soft has its own `soft.toml`, so that Soft installs its desktop app with a menu entry: `soft install github.com/rm4n0s/soft/cmd/gsoft@latest`.
 
 ## 21. Not in this version

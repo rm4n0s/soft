@@ -268,3 +268,66 @@ This file breaks the milestones in `docs/SPEC.md` §22 into small steps. Each st
 ### Step 5.2: The security pass and the guide
 - **Tasks**: `docs/SECURITY.md`: each rule of SPEC §17 with the test that proves its refusal (a test checks that every named test exists); read every place that takes text or a path from a module once more; the README and the guide brought up to date with the three programs.
 - **Finish**: the last step of M5: set `devVersion` to `0.7.0-dev`, publish `v0.6.0`.
+
+## M6: Claude and the key
+
+### Step 6.1: The keyring
+- **Read**: SPEC §7.6, §13 "Key", §14 `soft key`, §18.1; the Secret Service API (its D-Bus interfaces, in godbus's terms) and godbus's `Conn`, `Object`, `Signal`, `Export`.
+- **Tasks**: `go get github.com/godbus/dbus/v5@v5.1.0`; `internal/core/keyring`: `Keyring` over a session bus (its address from the environment given, never the process's), `Status`, `Get`, `Set`, `Remove`, with the default collection, the attributes of §7.6, the `plain` session and prompts; `keyring/keyringtest`: a fake Secret Service exported on a private bus the test starts (`dbus-daemon` with a configuration that starts no service), with a locked collection and a prompt that can be dismissed. `app`: `KeyStatus`, `SetKey`, `RemoveKey` (the keyring an option, a fake in tests); `soft key [set | remove]` (reading the key without echo on a terminal, through `golang.org/x/sys/unix`). CLAUDE.md and archtest: the new dependency, only under `internal/core/keyring` (rule 11).
+- **Tests**: against the fake service: store, read, replace and remove the key; status without reading the secret; a locked collection unlocked by the prompt, a dismissed prompt, no service on the bus, no key, a key with a space; each failure by its route. The key never appears in an error, in the log or in what `soft` prints. `soft key` goldens over the fake application.
+- **Proof** (G): `6.1-key.txt` (the goldens of `soft key`, `soft key set` and `soft key remove`).
+
+### Step 6.2: The model setting and the Claude client
+- **Read**: SPEC §7.5, §13.1; the Go SDK's README and the parts it names (streaming, structured outputs, server tools, refusals and fallbacks, errors), in the module cache.
+- **Tasks**: `go get github.com/anthropics/anthropic-sdk-go/v2`; the setting `llm.model` (with `none`); `internal/core/claude`: `Client` (key, model, base URL, timeout), `Ask(ctx, Request) (Answer, error)` streaming one request with adaptive thinking, effort `high`, `max_tokens` 64000, the fallback where the model has it, a JSON schema for the answer and, when asked, the web search tool; `pause_turn` continued; the answer checked against the schema and bounded; `ClaudeRefused`, `ClaudeAnswerCut`, `ClaudeAnswerInvalid` and the SDK's errors by kind (key refused, rate limit, overloaded, network) with their own Tags. No `ANTHROPIC_*` variable reaches the SDK. CLAUDE.md and archtest: the SDK only under `internal/core/claude` (rule 11).
+- **Tests**: against a fake Messages API on `127.0.0.1`, port 0: the request as sent (model, thinking, effort, schema, tools, fallback, no key in the URL, the key in its header), a streamed answer read and checked, a `pause_turn` continued, a refusal with its category, an answer cut, an answer that breaks the schema, a key refused, a cancelled `ctx`, an `ANTHROPIC_BASE_URL` in the environment that changes nothing; each by its route. The setting's choices and its default.
+
+### Step 6.3: What is sent, and the database version 2
+- **Read**: SPEC §7.5 "What is sent", §11.
+- **Tasks**: `internal/core/source`: `Choose(ctx, dir, Limits) (Selection, error)`: the files in the order of §7.5, what is left out and why, the size and the estimate of tokens, links and files outside the folder refused. `internal/core/store`: version 2 (the migration from 1 in one transaction: `toolchain`, `kind`, `reports`), `PutReport`, `Reports(program)`; `store.Program` gets `Kind` and `Toolchain`; the rest of Soft follows the rename.
+- **Tests**: the order and the limits of a selection (a file over 256 KiB, binary, invalid UTF-8, the folders left out, the total limit and the count limit, a link, a folder that is a link), a module that is all left out; a database of version 1 brought to 2 with its programs and settings kept, a database of version 3 refused, a report replaced and removed with its program; each failure by its route.
+- **Finish**: the last step of M6: set `devVersion` to `0.8.0-dev`, publish `v0.7.0`.
+
+## M7: Reviews and about
+
+### Step 7.1: The operations and the command line
+- **Read**: SPEC §12.5, §12.6, §13, §14.
+- **Tasks**: `app.Review`, `app.About`, `app.Reports`: the order of §12.5 (model and key first, the source, the question, the request, the report kept), progress stages `Sending` and `Waiting`, the prompts and the schemas of §7.5, the words and sentences of the reports and the new Tags. `soft review`, `soft about` (`--yes`, `--last`), `soft info` with the last review.
+- **Tests**: over fakes of the keyring, of Claude and of the Go command: a review kept and shown, about with its developer and sources, no model chosen, no key, a no to the question (nothing sent), a refusal, an answer with hostile text (made safe when shown), a program not installed, a report of an older version; the goldens of both commands, `--last` and `--yes`, and `soft` without a terminal and without `--yes`.
+- **Proof** (G): `7.1-review.txt`, `7.1-about.txt` (the goldens of the commands).
+
+### Step 7.2: The TUI
+- **Read**: SPEC §15.
+- **Tasks**: `r` and `a` with their question, the report page, the last review on the details page, the model in the settings and the key field (`•` for each character).
+- **Tests**: text goldens of the question, of a review and of about, of the details with a report and of the key field; the keys over the fake application; a no sends nothing; the key never drawn.
+- **Proof** (G): `7.2-review.txt`, `7.2-key.txt` (goldens).
+
+### Step 7.3: The desktop app
+- **Read**: SPEC §16.1, §16.2.
+- **Tasks**: "Review the code…" and "About…" in the details, the question dialog, the report in the details, the Language model group of Settings (the model, the key field that hides what is typed, Save, Remove, whether a key is stored).
+- **Tests**: PNG goldens of the dialog, of a review and of about in the details, of the Language model group (light and dark); the buttons over the fake application; Cancel; the key never in a widget's text after Save.
+- **Proof** (G): `7.3-review.png`, `7.3-settings.png` (goldens).
+
+### Step 7.4: The security pass of the language model, and the guide
+- **Tasks**: `docs/SECURITY.md`: the rules of SPEC §17 about the Claude API, the model's answer and the key, with the tests that prove their refusal; read every place that takes the model's answer or the key once more; the README and the guide: choosing a model, storing the key, a review and about, what is sent, what a review cannot promise.
+- **Finish**: the last step of M7: set `devVersion` to `0.9.0-dev`, publish `v0.8.0`.
+
+## M8: Rust
+
+### Step 8.1: cargo
+- **Read**: SPEC §7.4, §18.1; `cargo install`, `cargo generate-lockfile` and the `local-registry` source of cargo's documentation (as installed: `cargo help install`).
+- **Tasks**: `internal/core/cargotool`: `Tool`, `Find`, `Version`, `Install` (reading `.crates2.json`), `Resolve` (the query project in `<state>/work/cargo-query/`), `SourceDir`; output by lines and its tail; the process group killed when the `ctx` ends. `cargotool/cargotooltest`: `Require(t)`, `NewRegistry(t)` with `Add(crate, version, files)` (writes the `.crate` and its index line in Go) and `Env()` (a cargo home whose configuration replaces crates.io with the registry, `--offline`, a target folder of the test's own).
+- **cargo tests**: install a tiny fixture crate from the registry and run nothing of it; `.crates2.json` read; resolve `latest` and `^1` before and after a second version is added; the source folder found; a crate that does not exist, a crate that does not build, an unreadable `.crates2.json`, cargo too old and a cancelled `ctx`, each by its route.
+
+### Step 8.2: Rust in the operations and the command line
+- **Read**: SPEC §5, §6, §8.1, §12.1–12.4, §13.1, §14.
+- **Tasks**: `pkgarg`: `crates.io/<crate>[@<version>]`; the Rust programs folder (`--cargo-bin-dir`, `SOFT_CARGO_BIN_DIR`, the rule) and `--cargo`; the manifest's `bin`; install, check, update and remove of Rust programs; `rust.confirmed` and the question (`InstallOptions.Confirm`, `soft install --yes`); `scripts/isolated.sh --crates <fixture folder>` (a registry on disk and a cargo home for it) and the fixture crate of the command line under `cmd/soft/testdata/crates`.
+- **Tests**: the arguments (good and refused); the folder rule; `bin` and its refusals; over fakes of cargo: install with the question (yes, no, already confirmed, no way to ask), a name taken by a Go program, check and update of a Rust program, remove; with the real cargo and a registry on disk, one scenario of `internal/app`; `soft` goldens.
+- **Proof** (T): `8.2-rust.txt`: the real `soft` installing a fixture Rust application with a logo from a registry on disk, listing it, checking and updating it to a second version, and removing it.
+
+### Step 8.3: Rust in the UIs, and the whole path
+- **Read**: SPEC §15, §16.1, §17.
+- **Tasks**: the question of D26 in the TUI and in the desktop app; a test of a Rust application's whole life with the real `soft` and the real cargo, like step 5.1; `docs/SECURITY.md` (D26, the arguments given to cargo), the README and the guide (Rust).
+- **Tests**: the question in both UIs (yes, no) over the fake application, with goldens; the whole life.
+- **Proof** (T): `8.3-life.txt`.
+- **Finish**: the last step of M8: set `devVersion` to `0.10.0-dev`, publish `v0.9.0`.

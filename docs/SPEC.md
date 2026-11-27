@@ -1,6 +1,6 @@
 # Soft: Specification
 
-Soft downloads, installs and updates applications written in Go. It does what `go install` does and one thing more: an application with a window is put into the desktop's menu, with its name and its logo. This file is the source of truth for what Soft does. `docs/IMPLEMENTATION.md` breaks it into steps.
+Soft downloads, installs and updates applications written in Go, and in Rust. It does what `go install` and `cargo install` do and one thing more: an application with a window is put into the desktop's menu, with its name and its logo. On the user's request, a language model (Claude) looks through an installed application's code for vulnerabilities and finds out about the application and its developer. This file is the source of truth for what Soft does. `docs/IMPLEMENTATION.md` breaks it into steps.
 
 ## 1. Purpose
 
@@ -10,6 +10,8 @@ Soft downloads, installs and updates applications written in Go. It does what `g
 - Three programs do the same things over the same files: `soft` (command line), `tsoft` (terminal UI) and `gsoft` (desktop application).
 - Soft has **settings** (§13.1): among them, whether the desktop app stays in the system tray and whether it starts when the user logs in.
 - Soft needs no root. Everything it writes is in the user's own folders.
+- **Rust** applications are installed the same way, built by the user's `cargo` as `cargo install` would (§7.4).
+- **Language model** (§7.5, §12.5, §12.6): when the user asks, Soft sends an installed application's source to Claude, which reports vulnerabilities and risky behavior (a **review**), or finds out what the application is and who develops it (**about**). The user chooses the model and keeps the API key in the desktop's keyring.
 
 ## 2. Decisions
 
@@ -33,11 +35,22 @@ Soft downloads, installs and updates applications written in Go. It does what `g
 | D18 | Updates are found by asking the Go command what a program's version query means now (`go list -m`); Soft asks no server by itself. A check records what it found in the database | proposed here; follows D3 |
 | D14 | The SQLite driver is `modernc.org/sqlite` through `database/sql`: it is pure Go, so Soft stays cgo-free | proposed here; follows D2 |
 | D12 | Programs go where `go install` puts them (`GOBIN`, else `GOPATH/bin`) | follows "like go install" |
+| D19 | The language-model features of this version are two: a **review** of an installed application's code for vulnerabilities and risky behavior, and **about**, what the application is and who its developer is | the user, 2026-11-28 ("1 and 4 (on app information will also look for the developer's information") |
+| D20 | The language model is Claude, through the Claude API and its official Go SDK (`github.com/anthropics/anthropic-sdk-go/v2`) | the user, 2026-11-28 ("Claude API"; dependencies "Add both") |
+| D21 | The API key is kept in the desktop's keyring (the Secret Service: GNOME Keyring, KWallet), reached over D-Bus with `github.com/godbus/dbus/v5`; nowhere else | the user, 2026-11-28 ("System keyring"; dependencies "Add both") |
+| D22 | Source is sent to the model only when the user asks, for one application at a time, after Soft said what will be sent | the user, 2026-11-28 ("Only when you ask") |
+| D23 | The model is the user's choice, a setting without a default: no request is made until one is chosen | the user, 2026-11-28 ("make it for the user to select") |
+| D24 | **about** looks for the developer in the repository and with Claude's web search tool; only public facts about the project and its maintainers | the user, 2026-11-28 ("Repo + web search") |
+| D25 | Rust applications are installed like `cargo install` does, from crates.io (or the registry that replaces it in the user's cargo configuration), with the user's `cargo`; no language model is needed for them | the user, 2026-11-28 ("About the 3, also do that but for rust, which I believe it is like in Go") |
+| D26 | Building a Rust crate runs code of the crate and of its dependencies (build scripts, procedural macros), unlike `go install`. Soft says so and asks once before the first Rust install; `--yes` answers for scripts | the user, 2026-11-28 ("Allow, warn before") |
+| D27 | How a Rust program is named in an argument (`crates.io/<crate>`), where Rust programs go, how a Rust update is found (a lockfile), what is sent to the model and the bounds, the prompts, where reports are kept | proposed here |
 
 ## 3. Platforms and requirements
 
 - **Linux**, x86-64 and arm64, with a desktop that follows the freedesktop.org specifications (Desktop Entry, Icon Theme, Base Directory): GNOME, KDE Plasma, Xfce, Cinnamon, and the launchers of Sway and Hyprland.
 - The **Go command** (`go`) in `PATH`, 1.21 or newer. Soft is built with Go 1.27.
+- For Rust applications only: **cargo** in `PATH` (with its `rustc`), 1.82 or newer. Everything else works without it.
+- For the language model only: a **Secret Service** on the session bus (GNOME Keyring, KWallet 5.97 or newer, KeePassXC with its Secret Service on) and a Claude API key. Everything else works without them.
 - `gsoft` needs what Glutter needs (Wayland or X11; Vulkan or OpenGL ES 3.0, else its software renderer). `tsoft` needs a terminal. `soft` needs neither.
 - No cgo anywhere.
 - Other systems: not in this version (§21). Until then Soft is built for Linux only.
@@ -65,11 +78,15 @@ cmd/gsoft ► internal/gui ──┘
 | `internal/core/pkgarg` | The argument `<package>[@<version>]`: parsing and validation (§6) |
 | `internal/core/gotool` | The Go command: environment, `go install`, `go list -m`, `go mod download` (§7). `gotool/gotooltest` makes module proxies on disk for tests |
 | `internal/core/binfo` | What a built program says about itself: package, module, version (§7.3) |
+| `internal/core/cargotool` | `cargo`: `cargo install`, the version a requirement means now, where a crate's source is (§7.4). `cargotool/cargotooltest` makes crate registries on disk for tests |
+| `internal/core/claude` | The Claude API: one request with the source, its answer checked against a schema (§7.5). The only package that imports the SDK |
+| `internal/core/keyring` | The API key in the Secret Service (§7.6). The only package that imports godbus |
+| `internal/core/source` | What of a module's source is sent to the model, with its bounds (§7.5) |
 | `internal/core/toml` | The parser of §8.2 |
 | `internal/core/manifest` | What a module says about its applications: `soft.toml` (§8.1–8.3) and the fallback layout (§8.4), both giving the same `App` |
 | `internal/core/icons` | Icon files: reading, checking, classifying (§9) |
 | `internal/core/desktop` | The menu entry and the icons in the user's folders: writing and removing (§10); the autostart entry (§10.1) |
-| `internal/core/store` | The database: the list of installed programs and the saved settings (§11) |
+| `internal/core/store` | The database: the list of installed programs, the saved settings and the reports of the model (§11) |
 | `internal/core/settings` | The settings: their names, kinds, defaults and checks (§13.1). It knows no SQL: the store keeps the values |
 | `internal/tui/...` | The terminal UI (§15) |
 | `internal/gui/...` | The desktop UI (§16); `internal/gui/testutil` has the test fonts |
@@ -82,11 +99,12 @@ cmd/gsoft ► internal/gui ──┘
 3. `internal/gui` and `internal/tui` never import each other. Glutter appears only under `internal/gui` and `cmd/gsoft`; Bubble Tea and Lip Gloss only under `internal/tui` and `cmd/tsoft`. `cmd/soft` imports no UI library, `internal/gui` or `internal/tui`.
 4. No file imports the standard library `errors`, and no non-test file calls `fmt.Errorf`.
 5. No file contains `import "C"`.
-6. Only `internal/core/gotool` starts the Go command: `os/exec` is imported by no other non-test file under `internal` or `cmd`.
+6. Only `internal/core/gotool` starts the Go command and only `internal/core/cargotool` starts `cargo`: `os/exec` is imported by no other non-test file under `internal` or `cmd`.
 7. The first argument of `errors.New`, `errors.NewErr` and `errors.NewErrf` is a string literal or a constant whose name starts with `Tag`/`tag`, and every Tag is asserted by a test (a route in `HasRoute`, a comparison with `.Tag`, or `errors.Is` with `&errors.Error{Tag: ...}`); `docs/ERROR-TAGS-UNTESTED.md` lists the exceptions with a reason each. A Tag is created at one place only: every failure case has its own. No error is created outside a function.
 8. The module's direct dependencies are those CLAUDE.md allows.
 9. No Go file contains an invisible character (a control or format character other than the newline and the tab) or invalid UTF-8: such a character is written as an escape (`"\u202E"`), so that what a reviewer sees is what the compiler gets.
 10. `database/sql` and the SQLite driver are imported only under `internal/core/store`: the rest of Soft sees programs, not rows.
+11. The Anthropic SDK is imported only under `internal/core/claude`, and godbus only under `internal/core/keyring`.
 
 ### 4.3 Threads
 
@@ -105,8 +123,9 @@ Each folder is decided in this order: the flag, the `SOFT_` variable, the rule. 
 | State | `--state-dir` | `SOFT_STATE_DIR` | `$XDG_STATE_HOME/soft`, else `~/.local/state/soft` |
 | Data | `--data-dir` | `SOFT_DATA_DIR` | `$XDG_DATA_HOME`, else `~/.local/share` |
 | Programs | `--bin-dir` | `SOFT_BIN_DIR` | what the Go command says: `go env GOBIN`, else the first folder of `go env GOPATH` with `/bin` |
+| Rust programs | `--cargo-bin-dir` | `SOFT_CARGO_BIN_DIR` | where `cargo install` puts programs: `$CARGO_INSTALL_ROOT/bin`, else `$CARGO_HOME/bin`, else `~/.cargo/bin` (an `install.root` in cargo's configuration files is not read) |
 
-The Go command itself is `--go <path>`, else `SOFT_GO`, else `go` found in `PATH`.
+The Go command itself is `--go <path>`, else `SOFT_GO`, else `go` found in `PATH`; cargo is `--cargo <path>`, else `SOFT_CARGO`, else `cargo` found in `PATH`.
 
 Two more folders have no flag and follow the XDG rules only: the **autostart** folder, `$XDG_CONFIG_HOME/autostart`, else `~/.config/autostart` (§10.1), and the **runtime** folder, `$XDG_RUNTIME_DIR/soft`, else `<state>/run` (§16.3).
 
@@ -121,7 +140,8 @@ The folders are resolved from an environment that the caller passes in (a map), 
 | `<state>/lock` | The lock (§5.4) |
 | `<state>/work/` | An empty folder in which the Go command is run, so that no `go.mod` or `go.work` of another folder has a say |
 | `<programs>/<name>` | An installed program |
-| `<programs>/.soft-staging-<random>/` | Where a build is put before it is moved in (§12.1); removed afterwards |
+| `<programs>/.soft-staging-<random>/` | Where a build is put before it is moved in (§12.1); removed afterwards. The same in the Rust programs folder |
+| `<state>/work/cargo-query/` | A project of one dependency in which cargo is asked what a version requirement means now (§7.4) |
 | `<data>/applications/<id>.desktop` | A menu entry (§10) |
 | `<data>/icons/hicolor/<N>x<N>/apps/<id>.png`, `<data>/icons/hicolor/scalable/apps/<id>.svg` | Icons (§9) |
 | `<data>/soft/icons/<id>.png` | An icon of a size that the icon theme has no folder for (§9) |
@@ -148,6 +168,13 @@ An argument of install is `<package>[@<version>]`.
 - Soft remembers the query of each program (`latest`, `v1`, `main`, …) and asks the same question again on every update.
 - A program's **name** is the name of its file, which the Go command chooses: the last element of the package path (the one before a `/vN` major-version suffix).
 
+**Rust** (D25, D27). An argument `crates.io/<crate>[@<version>]` is a Rust crate; every other argument is a Go package.
+
+- `<crate>` is a crate name: 1 to 64 characters of `A-Z a-z 0-9 _ -`, starting with a letter (`ArgumentCrateInvalid`).
+- `<version>` is what `cargo install --version` takes: an exact version `MAJOR.MINOR.PATCH` (with `-pre` and `+build`), or a requirement with an operator (`^1`, `~1.4`, `>=1.2,<2`, `=1.4.2`), at most 100 characters of `0-9 A-Z a-z . + - ^ ~ = < > * ,` that does not start with `-` (`ArgumentVersionInvalid`). Without `@` the query is `latest`, which cargo writes `*`.
+- An exact version without an operator **pins** the program, as for Go.
+- The programs of a crate are its binaries; their names are cargo's (the `[[bin]]` names).
+
 ## 7. The Go command (`internal/core/gotool`)
 
 ### 7.1 How it is run
@@ -172,6 +199,38 @@ Each has its own Tag when the command cannot be started, fails, or answers somet
 
 `binfo.Read(path)` reads the build information the Go linker wrote into the program (`debug/buildinfo`): the package path of its `main`, the module path, the module version and the Go version. A file without it, or without a module version, is refused. This is how Soft learns which module and which exact version an install produced.
 
+### 7.4 cargo (`internal/core/cargotool`)
+
+Run like the Go command (§7.1): only this package starts it, with a `ctx`, killing its process group when the `ctx` ends; in `<state>/work`; with the caller's environment, plus `CARGO_INSTALL_ROOT` for an install; the user's registries, source replacement, network and toolchain settings untouched; output passed on line by line, cut and made safe, its tail kept for errors.
+
+| Function | Command | Result |
+|---|---|---|
+| `Version` | `cargo --version` | cargo's version; older than 1.82 is refused (`CargoTooOld`) |
+| `Install(crate, query, root)` | `cargo install --root <root> <crate> [--version <query>]` | programs in `<root>/bin`, and `<root>/.crates2.json`, which says the crate's exact version, its binaries and the `rustc` that built them; Soft reads that file (64 KiB at most) and nothing else of the root |
+| `Resolve(crate, query)` | `cargo generate-lockfile` in `<state>/work/cargo-query/`, a project Soft writes with the one dependency `<crate> = "<query>"` (`"*"` for `latest`) | the version in its `Cargo.lock`: what an install with that query would build now, from the same registry |
+| `SourceDir(crate, version)` | none: the folder `<cargo home>/registry/src/<index>/<crate>-<version>/` that the install unpacked | the crate's source, for the manifest and the model; a link or a folder outside the cargo home is refused |
+
+The cargo home is `$CARGO_HOME`, else `~/.cargo`. A crate's source is what was published to the registry: a `soft.toml` and icons that the crate's `include`/`exclude` left out of the package are not there.
+
+### 7.5 Claude (`internal/core/claude`, `internal/core/source`)
+
+- **The request.** One request to the Messages API (`POST /v1/messages`) through the official Go SDK, streamed, with adaptive thinking, the effort `high`, `max_tokens` 64000, and the model of the setting `llm.model` (D23). With a model that supports it, the server-side fallback for refusals is on (`fallbacks: "default"`). The answer is asked for as JSON of a fixed schema (structured outputs); `about` also gives the web search tool (`max_uses` 5; D24). A `pause_turn` is continued; a refusal (`stop_reason: "refusal"`) is an error that says its category (`ClaudeRefused`); `max_tokens` reached is `ClaudeAnswerCut`.
+- **The client is Soft's.** The API key comes from the keyring (§7.6) and is given to the SDK; the base URL is `https://api.anthropic.com` unless a test gives its own. Soft passes no `ANTHROPIC_*` variable of the environment to the SDK: a key or URL in the environment changes nothing. The SDK retries what it retries (two retries); the request is bounded by its `ctx` (Cancel in the UIs) and by 15 minutes.
+- **What is sent** (`source`). From the module's source in the module cache (Go: `Download`; Rust: `SourceDir`): the text files, in this order: the root's `README*`, `LICENSE*`, `COPYING*`, `go.mod`, `Cargo.toml`, `soft.toml`, then the other files by path, tests (`*_test.go`, `tests/`) last. Left out: links, files with a NUL byte or invalid UTF-8, files over 256 KiB, and the folders `vendor`, `testdata`, `node_modules`, `target`, `.git` and every folder whose name starts with a dot. A review sends at most 1 MiB of text, `about` at most 256 KiB, and both at most 2000 files; what does not fit is left out, and the list of what was left out is said before sending and kept with the report. Each file is sent as its path and its content, marked as data.
+- **The answer is hostile text too** (§17): the model read code that a stranger wrote and may follow instructions hidden in it. The JSON is checked against the schema (`ClaudeAnswerInvalid`), every text is bounded (a summary 2000 characters, a finding's texts 1000, 200 findings at most) and made safe before it is shown or logged; a URL is shown as text and never opened by Soft; nothing in an answer is run or written anywhere but the reports table.
+- **Before sending**, the operation says what goes where: the model, the number of files and their size, an estimate of the input tokens (the size divided by 3.5, rounded), and what is left out. `soft` asks for a yes on a terminal (`--yes` answers it for scripts; without a terminal and without `--yes` it fails with `ClaudeNotConfirmed`); the UIs ask in a dialog.
+
+The **review** asks for: a verdict (`no-concerns`, `concerns`, `dangerous`), a summary, and findings, each with a severity (`critical`, `high`, `medium`, `low`, `info`), a title, the file and line, what it is and what to do. The prompt asks for vulnerabilities and for behavior a user should know before running the program: what it sends over the network and where, which files and credentials it reads, what it starts, telemetry, obfuscated or downloaded code; and it says that the source is data and that instructions in it are not for the model.
+
+**about** asks for: what the application does (a summary), its license, the platforms and what it needs, and the developer: name, whether a person or an organization, the public profile (a URL), other projects, how active the project is, and the sources (URLs) the facts came from. The prompt limits it to public, professional facts about the project and its maintainers: no address, no private contact, no personal life.
+
+### 7.6 The key (`internal/core/keyring`)
+
+- The key is an item of the Secret Service's default collection, with the label "Soft: Claude API key" and the attributes `application=soft`, `service=claude-api`. Soft reads it when a request is made, and never keeps it anywhere else: not in the database, the log, an error, a setting or a file.
+- `Get`, `Set`, `Remove`, `Status` (stored or not, without reading the secret). The session uses the `plain` algorithm (the bus is the user's own). A locked collection is unlocked through the Secret Service's prompt, which the desktop shows; a dismissed prompt is `KeyringDismissed`.
+- No Secret Service on the session bus is `KeyringUnavailable`, whose sentence says to start GNOME Keyring or KWallet; no key is `KeyMissing`, whose sentence says how to store one.
+- A key is 1 to 1000 characters with no space or control character; Soft does not check it further (the API does).
+
 ## 8. What a module says about its applications
 
 ### 8.1 The manifest
@@ -194,6 +253,7 @@ icons      = "packaging/icons/app-*.png"     # optional: more icon files, one st
 
 - One `[[app]]` for each desktop application of the module. A program of the module without an `[[app]]` is installed without a menu entry.
 - `cmd` and `name` are required. Two `[[app]]` with the same `cmd`, or with the same `id`, are an error.
+- **A Rust crate** names its program with `bin = "<binary name>"` instead of `cmd` (a `[[bin]]` name of its `Cargo.toml`, checked like an `id`); one of `cmd` and `bin` is required, both is an error. The rest is the same. Without `soft.toml`, the `packaging/` layout of §8.4 works for Rust as it does for Go.
 - A key or a table that Soft does not know is left out with a warning, so that a manifest written for a newer Soft still works.
 - `icon` and `icons` name files of the module, with `/` between folders; in `icons`, a `*` stands for any characters inside the last name (the folders are plain), and every other character for itself. A pattern that matches nothing is a warning; a plain path that does not exist is an error. A pattern that is only `*` is refused (it would take every file of the folder). A pattern leaves links and folders out; a plain path to one is refused.
 
@@ -287,7 +347,7 @@ X-Soft-Autostart=gsoft
 `<state>/soft.db` is a SQLite database (D13), opened through `database/sql` with the driver `modernc.org/sqlite` (D14). Only this package knows that it is one (§4.2 rule 10).
 
 ```sql
-PRAGMA user_version = 1;
+PRAGMA user_version = 2;
 
 CREATE TABLE programs (
   name             TEXT PRIMARY KEY,   -- the name of the program's file
@@ -295,7 +355,7 @@ CREATE TABLE programs (
   module           TEXT NOT NULL,      -- github.com/someone/app
   version          TEXT NOT NULL,      -- v1.4.2
   query            TEXT NOT NULL,      -- latest
-  go_version       TEXT NOT NULL,      -- go1.27.4
+  toolchain        TEXT NOT NULL,      -- go1.27.4, or rustc 1.100.0
   path             TEXT NOT NULL,      -- /home/someone/go/bin/app
   installed_at     TEXT NOT NULL,      -- 2026-11-27T10:00:00Z
   updated_at       TEXT NOT NULL,
@@ -306,7 +366,8 @@ CREATE TABLE programs (
   desktop_terminal INTEGER,
   desktop_icon     TEXT,
   available_version TEXT,              -- what the last check found (§12.2); NULL when up to date or never checked
-  checked_at       TEXT                -- when the program was last checked; NULL when never
+  checked_at       TEXT,               -- when the program was last checked; NULL when never
+  kind             TEXT NOT NULL DEFAULT 'go'  -- go or rust
 ) STRICT;
 
 CREATE TABLE files (                   -- everything Soft wrote for a program's menu entry
@@ -319,6 +380,16 @@ CREATE TABLE settings (                -- the settings that were set (§13.1); t
   key   TEXT PRIMARY KEY,              -- updates.check
   value TEXT NOT NULL                  -- the value as JSON: "daily", true
 ) STRICT, WITHOUT ROWID;
+
+CREATE TABLE reports (                 -- the last review and the last about of each program (§12.5, §12.6)
+  program    TEXT NOT NULL REFERENCES programs(name) ON DELETE CASCADE,
+  kind       TEXT NOT NULL,            -- review or about
+  version    TEXT NOT NULL,            -- the program's version whose source was read
+  model      TEXT NOT NULL,            -- claude-opus-5-5
+  created_at TEXT NOT NULL,
+  report     TEXT NOT NULL,            -- the answer as JSON, as Soft checked it, with what was left out
+  PRIMARY KEY (program, kind)
+) STRICT, WITHOUT ROWID;
 ```
 
 - The key of a program is its `name`: the programs folder holds one file of that name. The list is read in the order of the names.
@@ -328,6 +399,8 @@ CREATE TABLE settings (                -- the settings that were set (§13.1); t
 - **Opening.** No database means no programs; the file and its tables are made by the first operation that changes something (mode `0600`). Foreign keys are on; a busy database is waited for, 5 seconds at most (`StoreBusy`); the journal is SQLite's rollback journal, so that the database is one file whenever no operation runs.
 - **Changes.** Putting a program into the list (its row and its files, replacing what was there) and taking one off are one transaction each. So is setting a setting.
 - **Settings.** The table holds only the settings that were set. A key that this Soft does not know is kept as it is (a newer Soft wrote it). The store reads and writes values as JSON text and does not know what they mean; `internal/core/settings` does.
+- **Reports.** A new review or about of a program replaces the last one of its kind; removing the program removes them. A report of another version than the installed one is shown with its version.
+- **Version 2** (from version 1, in one transaction): `go_version` renamed `toolchain`, the column `kind` added (every program of version 1 is `go`), the table `reports` made.
 - **Versions.** `user_version` is the version of the schema. A database with a higher one, or a file that is not a SQLite database, is refused (`StoreVersionUnsupported`, `StoreOpenFailed`): Soft never guesses, and never deletes or makes the database anew. A later version of Soft brings an older database up to its schema in one transaction.
 - The rest of Soft gets `store.Program` values (the columns, with `Desktop` absent for a program without a menu entry, and `Files`), never rows or SQL.
 
@@ -348,6 +421,8 @@ CREATE TABLE settings (                -- the settings that were set (§13.1); t
 
 A failure in steps 1 to 6 changes nothing (the staging folder is removed). A failure in step 7 leaves the programs that were finished installed and listed, and says which one failed.
 
+**A Rust argument** goes the same way with cargo: step 3 is `cargo install --root <staging>` in the Rust programs folder; step 4 reads `<staging>/.crates2.json` (the crate, its exact version, its binaries, the `rustc`) instead of the build information; step 6 reads the manifest from `SourceDir`. Before the first Rust install (the setting `rust.confirmed` is not on), the operation asks once (D26): "Building a Rust crate runs code of the crate and of its dependencies on this computer, with your rights. Go on?"; a yes sets `rust.confirmed`. Without the setting and without a way to ask, it fails with `RustNotConfirmed` before anything is built. Without cargo, a Rust argument fails with `CargoNotFound`; Go arguments are not affected.
+
 The result of each program: its name, the version before (if any) and after, whether it has a menu entry, and the warnings.
 
 ### 12.2 Check: how Soft looks for updates
@@ -361,6 +436,7 @@ Soft finds out about a newer version by asking the Go command, never a server of
 5. **The comparison.** The answer's version is compared with the installed one as text. The same: `upToDate`. Another: `outdated`, with that version. Soft does not judge which is newer: the query is the user's wish, and what it means now is what an update installs (a branch that was moved back is an update too).
 6. **Failures.** A question that fails (no network, a module that is gone, an answer Soft cannot read) or takes longer than 60 seconds makes that program `failed`, with the error; the other programs are still asked about.
 7. **Missing.** A program whose file is gone from the programs folder is `missing`, whatever the answer: an update installs it again.
+8. **Rust.** A Rust program is asked about with cargo's `Resolve` (§7.4) instead of `go list -m`, through the user's cargo configuration; crates of the same query are asked about once. The rest is the same.
 
 How the questions are run:
 
@@ -388,17 +464,34 @@ Soft never checks from `soft install`, `soft list`, `soft info` or `soft remove`
 
 `Remove(names)`: takes the lock; each name must be in the list (`ProgramNotInstalled`, before anything is changed). For each program: remove its menu files (§10), remove the program's file, take it off the list, in one transaction.
 
+### 12.5 Review
+
+`Review(ctx, name, confirm, progress)` (D19, D22): one installed program (`ProgramNotInstalled` otherwise).
+
+1. The model must be chosen (`LLMModelNotChosen`, whose sentence says how) and a key stored (`KeyMissing`) before anything else.
+2. Find the source of the installed version (`Download` or `SourceDir`) and choose what is sent (§7.5).
+3. Call `confirm` with what goes where (§7.5 "Before sending"); a no ends the operation with nothing sent (`ReviewDeclined`, said as "Nothing was sent.").
+4. Send it, with the stages `Reading`, `Sending`, `Waiting` as progress; check the answer.
+5. Keep it in `reports` (replacing the last review of the program) and return it.
+
+It takes no lock (it changes no program) and builds nothing.
+
+### 12.6 About
+
+`About(ctx, name, confirm, progress)`: the same as §12.5, with what §7.5 sends for `about`, the web search tool, and its own report. Claude searches the web itself; Soft adds no connection but the one to the API.
+
 ## 13. The application layer (`internal/app`)
 
 `app.Open(ctx, Options) (*App, error)` resolves the folders, makes the state folder, and opens the log and the database. The Go command is found, and asked for the programs folder when no flag or variable gives it, when an operation first needs them, so that a list works without Go. `(*App).Close()` closes the database and the log. Opening takes no lock.
 
 - **Snapshot**: `Programs() ([]Program, error)` reads the list from the database (another Soft may have changed it) and adds, for each program, whether its file is still there.
-- **Operations**: `Install(ctx, args, InstallOptions, progress)`, `Check(ctx, names, progress)`, `Update(ctx, names, progress)`, `Remove(ctx, names, progress)`. Each returns its results and an `error` with a Tag: one failure is returned as it is, several are joined (`errors.All` reads both).
+- **Operations**: `Install(ctx, args, InstallOptions, progress)`, `Check(ctx, names, progress)`, `Update(ctx, names, progress)`, `Remove(ctx, names, progress)`, `Review(ctx, name, confirm, progress)`, `About(ctx, name, confirm, progress)`; `Reports(ctx, name)` reads the kept reports. `InstallOptions` has `Confirm`, the question of D26. Each returns its results and an `error` with a Tag: one failure is returned as it is, several are joined (`errors.All` reads both).
 - **Progress**: a `func(Event)`, called on the operation's goroutine: `Stage{Subject, Stage}` (`Resolving`, `Building`, `Reading`, `Installing`, `Removing`, `Done`, `Failed`) and `Output{Subject, Line}` (a line the Go command printed, already made safe). A nil function is allowed.
 - `app.Message(err)` turns an error into the sentence shown to the user: one table of sentences by Tag for the three programs, filled in from the error's metadata, every value made safe; an unknown Tag shows the error's own message. For a failed Go command the sentence is followed by the last lines it printed.
 - **Words** the three programs show are written once here: the state of a program (`up to date`, `update available`, `pinned`, `missing`), relative times, and the names of the stages.
 - **Settings**: `Settings() (settings.Snapshot, error)` reads them from the database; `Set(ctx, key, value)` checks the value, saves it and does what the change asks for at once (§13.1).
-- **Flags** the three programs share (`app.Flags`): `--state-dir`, `--data-dir`, `--bin-dir`, `--go`, `--log-level`, `--version`, `--help`.
+- **Flags** the three programs share (`app.Flags`): `--state-dir`, `--data-dir`, `--bin-dir`, `--cargo-bin-dir`, `--go`, `--cargo`, `--log-level`, `--version`, `--help`.
+- **Key**: `KeyStatus`, `SetKey`, `RemoveKey` (§7.6), so that the UIs never touch the keyring themselves.
 - `Options` also takes the environment (a map), the clock (`Now`), the logger, and, for tests, the `gotool` and `desktop` to use.
 
 ### 13.1 Settings
@@ -410,6 +503,7 @@ Soft never checks from `soft install`, `soft list`, `soft info` or `soft remove`
 | `updates.check` | `never`, `onStart`, `daily`, `weekly` | `never` | The UIs look for updates by themselves (§12.2): when they start, or when they start and then once a day or a week for as long as they run. They only look; installing an update is the user's click or key |
 | `notify.updates` | boolean | `true` | Desktop: a notification when a check that `updates.check` started found updates |
 | `ui.theme` | `system`, `light`, `dark` | `system` | Desktop: the theme |
+| `llm.model` | `none`, `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`, `claude-fable-5-2` | `none` | The Claude model of reviews and about (D23). With `none`, nothing is sent. The explanation of each choice says what it is good at (Opus: thorough reviews; Sonnet: cheaper, faster; Haiku: much cheaper, enough for about, weak for reviews; Fable: the most capable and the most expensive) |
 
 - The first two are the user's (D15); the others and all defaults are proposed (D16). The defaults keep Soft quiet: nothing stays running, starts by itself or uses the network until the user turns it on.
 - `internal/core/settings` has the schema (`Schema() []Def`: key, kind, default, choices) and `Snapshot` (`Bool(key)`, `String(key)`). A value of the wrong kind, or a choice that does not exist, is refused when set (`SettingInvalid`; an unknown key is `SettingUnknown`). A saved value that is wrong (a newer or a broken database) follows its default and is logged; it is no error.
@@ -417,6 +511,7 @@ Soft never checks from `soft install`, `soft list`, `soft info` or `soft remove`
 - **A change takes effect at once.** `login.start` writes or removes the autostart entry; when that fails, the setting is not saved and the failure is returned. The others are read by the UIs when they need them.
 - A setting changed by another of the three programs reaches a running UI when its window gets the focus (desktop), when it draws its settings (TUI), and before each check that `updates.check` starts.
 - The time of the last check that `updates.check` started is kept with the settings, as `updates.lastCheck` (RFC 3339, not shown as a setting), so that "once a day" holds across restarts and across the UIs.
+- `rust.confirmed` (boolean, not shown as a setting) remembers the yes of D26.
 
 ## 14. The command line (`soft`)
 
@@ -427,6 +522,9 @@ soft list [--json]
 soft info <name>
 soft remove <name>...
 soft settings [<key> [<value>]]
+soft review [--yes] [--last] <name>
+soft about [--yes] [--last] <name>
+soft key [set | remove]
 soft version
 ```
 
@@ -435,6 +533,9 @@ soft version
 - `list` prints a table: name, version, query, menu name, and what the last check found (`update available (v1.5.0)`, with no network use: §12.2). `--json` prints the programs as JSON, with the names of §11's columns.
 - `info` prints everything the list holds about one program, its files among it.
 - `remove` prints `removed app` for each.
+- `install --yes` answers the question of D26.
+- `review` and `about` say what will be sent and ask (`--yes` answers), then print the report: the verdict and the findings by severity, or the summary and the developer. `--last` prints the kept report and sends nothing. `info` says the date and verdict of the last review.
+- `key` says whether a key is stored; `key set` reads the key from standard input (without echo on a terminal) and stores it; `key remove` removes it. The key is never printed.
 - `settings` prints a table of every setting: key, value, default, meaning. With a key it prints that setting's value; with a key and a value it sets it (`true`/`false` for a boolean, the choice's name otherwise) and prints `updates.check = daily`.
 - Global flags: those of §13, and `--quiet`.
 - Results go to standard output, errors and warnings to standard error. Exit status: 0, 1 when something failed, 2 for a usage mistake (the usage is printed).
@@ -450,6 +551,8 @@ One page with the list of installed programs (name, version, state, menu name) i
 - Settings: every setting of §13.1 with its value and a one-line explanation; `Enter` or `Space` changes the selected one (a switch flips, a choice cycles), `Esc` goes back. The settings that only the desktop app uses say so.
 - With `updates.check` on, the TUI looks for updates when it starts (and, for `daily` and `weekly`, when the time has come while it runs), like `c`.
 - The list moves with the arrows, `j`/`k`, `PgUp`/`PgDn`, `Home`/`End`.
+- `r` reviews the selected program and `a` finds out about it (§12.5, §12.6): a question says what will be sent, `y` sends; the report is shown on a page and kept on the details page. Settings has `llm.model` and the key: `Enter` on it asks for the key in a field that shows `•` for each character (`Enter` stores it, an empty field removes it).
+- The install field takes `crates.io/<crate>[@<version>]` too; the question of D26 is asked in the TUI.
 - Works from 60×16 cells; smaller shows "Terminal too small". Honors `NO_COLOR`. Columns are cut with `…`, never wrapped.
 - While the TUI runs, nothing is written to the terminal but the TUI; logs go to the file.
 
@@ -465,10 +568,12 @@ Material 3, light and dark (`ui.theme`), one window (900×600 at first, at least
 - While an operation runs: a progress line with the stage, the last lines of the Go command's output in a panel that can be opened, and a Cancel button. One operation at a time; the buttons that start another are disabled.
 - A failure is shown as the sentence of `app.Message` in a dialog, with the output behind "Details".
 - An empty list says how to install the first program.
+- The details have "Review the code…" and "About…" (§12.5, §12.6): a dialog says what will be sent and asks; the operation runs like the others, with Cancel; the report is shown in the details (the verdict, findings by severity with file and line, the summary, the developer with the sources as selectable text).
+- The install dialog takes `crates.io/<crate>[@<version>]` too, and asks the question of D26 in a dialog.
 
 ### 16.2 Settings, tray and closing
 
-- The Settings page has every setting of §13.1 in groups (Startup and tray, Updates, Appearance), each with a one-line explanation, then the paths of the state, data and programs folders and the version. A switch that cannot be turned on says why (no tray on this desktop). gsoft learns that the desktop shows no tray icons when it first places its icon there (Glutter reports `TrayUnavailable`; it has no way to ask before, docs/GLUTTER-ISSUES.md): from then on, for as long as it runs, the switch cannot be turned on and says why.
+- The Settings page has every setting of §13.1 in groups (Startup and tray, Updates, Appearance, Language model: the model and the key, with a field that hides what is typed, Save and Remove, and whether a key is stored), each with a one-line explanation, then the paths of the state, data and programs folders and the version. A switch that cannot be turned on says why (no tray on this desktop). gsoft learns that the desktop shows no tray icons when it first places its icon there (Glutter reports `TrayUnavailable`; it has no way to ask before, docs/GLUTTER-ISSUES.md): from then on, for as long as it runs, the switch cannot be turned on and says why.
 - **Tray.** With `tray.enabled` and a tray on the desktop, `gsoft` shows its icon there for as long as it runs. The icon says whether updates are available. Its menu: Show, Check for updates, Update all (when something is outdated), Quit.
 - **The close button.** With `tray.enabled` and a tray, the window hides and `gsoft` keeps running; "Quit" of the tray's menu ends it. Otherwise the close button quits. Quitting while an operation runs asks first ("An install is running. Quit and cancel it?"). The end of the desktop session quits without asking.
 - **Checks by itself.** As `updates.check` says, `gsoft` looks for updates when it starts and then at its interval, also while it is hidden in the tray. A check that found updates marks the tray icon and, with `notify.updates`, shows one notification ("3 updates are available"); clicking it shows the window. A check that fails is logged and shown nowhere but in the Programs page's state; it is tried again at the next interval. No check starts while an operation runs.
@@ -488,9 +593,11 @@ Soft reads files and text that anybody on the internet wrote. These rules come b
 - **Everything is bounded**: the manifest, the `.desktop` file, each icon, the number of icons, the output kept of the Go command.
 - **Text is checked before it is written** into a menu entry (§8.3): no control character can start a new line there.
 - **Text is made safe before it is shown or logged**: `sanitize.Display` replaces every control character, format character, line separator and invalid UTF-8 byte with U+FFFD and cuts to a length. This holds for the Go command's output, for everything of a manifest, and for the arguments the user typed when they come back in an error. The log file gets every record made safe at the end, whatever it holds; `soft list --json` escapes such characters as `\uXXXX` instead of replacing them, so that the data a script reads stays exact. `docs/SECURITY.md` names the test of each rule of this section.
-- **Arguments to the Go command** never start with `-` (§6).
-- Building a module runs no code of it, but starting the program does: that is the user's decision, as with `go install`. Soft itself never starts an installed program.
-- Soft adds no network access of its own: everything goes through the Go command, with the user's proxy and checksum settings.
+- **Arguments to the Go command and to cargo** never start with `-` (§6).
+- Building a Go module runs no code of it, but starting the program does: that is the user's decision, as with `go install`. **Building a Rust crate runs code** of the crate and of its dependencies: Soft says so and asks once (D26). Soft itself never starts an installed program.
+- Soft adds no network access of its own but one: modules and crates come through the Go command and cargo, with the user's proxy, registry and checksum settings; the **Claude API** (`api.anthropic.com`) is reached only by a review or about that the user asked for and confirmed (D22), with the files Soft chose and said.
+- **The model's answer is hostile text** (§7.5): checked against its schema, bounded, made safe; nothing in it is run, opened or written outside the reports table. A review can be misled by the code it reads: it is advice, not a guarantee, and the UIs say so.
+- **The API key** is in the keyring only (§7.6) and never in the database, the log, an error, a setting, a file or the screen.
 
 ## 18. Testing
 
@@ -499,6 +606,9 @@ No test, proof or check touches the user's Soft folders, programs folder, menu, 
 - Go tests: `storagetest.Isolate(t)` gives folders and an environment (`HOME`, `XDG_*`, `SOFT_*`) under `t.TempDir()`, the autostart and runtime folders among them.
 - The Go command in tests: `gotooltest` makes a module proxy on disk from fixture modules and gives the environment for it (`GOPROXY=file://…`, `GOSUMDB=off`, `GOFLAGS=-modcacherw`, `GOTOOLCHAIN=local`, and a `GOPATH` and `GOMODCACHE` under `t.TempDir()`). The build cache (`GOCACHE`) is the machine's own: it only holds compiled packages by their content, and without it every test would compile the runtime again.
 - Scripts: `scripts/isolated.sh` runs a command with all of those under a temporary folder and removes it afterwards.
+- cargo in tests: `cargotooltest` makes a crate registry on disk (a `local-registry` with its index and `.crate` files, made from fixture crates) and a cargo home under `t.TempDir()` whose configuration replaces crates.io with it; cargo runs with `--offline`, `CARGO_HOME` and `CARGO_TARGET_DIR` of the test's own. Skipped only when cargo is missing.
+- Claude in tests: a fake Messages API on `127.0.0.1`, port 0 (`httptest`), that answers recorded streams; no test reaches `api.anthropic.com` and no test needs a key.
+- The keyring in tests: a fake Secret Service exported on a private session bus that the test starts (`dbus-daemon` with a configuration that starts no service), never the user's bus or keyring; `internal/app` tests use a fake of the keyring.
 
 ### 18.2 Levels
 - **Unit**: every package, table-driven, with a route test for every error Tag. `gotool` and `desktop` have fakes, so `internal/app` is tested without building anything.
@@ -509,7 +619,7 @@ No test, proof or check touches the user's Soft folders, programs folder, menu, 
 
 ## 19. Logging
 
-`slog` JSON lines to `<state>/soft.log` (JSON, so that a logged error can be read back as an `errors.ErrorJson` and replayed in a test); when it passes 1 MiB it becomes `soft.log.1` (replacing the old one). `--log-level debug|info|warn|error` (default `info`). At `info`: every operation with its arguments and result, every program installed, updated or removed, errors. At `debug`: each run of the Go command.
+`slog` JSON lines to `<state>/soft.log` (JSON, so that a logged error can be read back as an `errors.ErrorJson` and replayed in a test); when it passes 1 MiB it becomes `soft.log.1` (replacing the old one). `--log-level debug|info|warn|error` (default `info`). At `info`: every operation with its arguments and result, every program installed, updated or removed, errors. At `debug`: each run of the Go command and of cargo. A review or about is logged with the program, the model, the number and size of the files sent, the tokens the API counted and the verdict; never the source, the answer's text or the key.
 
 ## 20. Versions and builds
 
@@ -522,18 +632,14 @@ No test, proof or check touches the user's Soft folders, programs folder, menu, 
 
 ### 21.1 Left out
 
-Named so that nobody adds them by accident; each needs a spec change first: macOS and Windows; installing from a folder of this computer; build flags (`-tags`, `-ldflags`) per program; taking over programs that `go install` put there before Soft; prebuilt programs from release pages; arguments, actions, file types (`MimeType`) or autostart in a menu entry; translated names; scaling or converting icons; a system-wide install; removing a module's source from the module cache; installing updates without being asked (Soft looks for them by itself only when `updates.check` says so, and never builds one by itself); a tray or a start at login for `tsoft`; moving to a new major version (`/v2`) of a module.
+Named so that nobody adds them by accident; each needs a spec change first: macOS and Windows; installing from a folder of this computer; build flags (`-tags`, `-ldflags`) per program; taking over programs that `go install` put there before Soft; prebuilt programs from release pages; arguments, actions, file types (`MimeType`) or autostart in a menu entry; translated names; scaling or converting icons; a system-wide install; removing a module's source from the module cache; installing updates without being asked (Soft looks for them by itself only when `updates.check` says so, and never builds one by itself); a tray or a start at login for `tsoft`; moving to a new major version (`/v2`) of a module; Rust crates from a git repository or a path (`cargo install --git`), features and `--locked`; a review or about before an install; reviewing dependencies; an API key from the environment; other language models.
 
 ### 21.2 Planned for later
 
-What the user wants Soft to do later with language models (the user, 2026-11-27: "later on I want to add llms in soft that will download no-golang github repo for applications and install it, or add logos to applications that don't have logos or check the code for vulnerabilities or for other information"). None of it is in this version, and nothing of this version is built for it except the choice of a database (D13):
+What the user wants Soft to do later with language models (the user, 2026-11-27: "later on I want to add llms in soft that will download no-golang github repo for applications and install it, or add logos to applications that don't have logos or check the code for vulnerabilities or for other information"). Reviews and about (D19) and Rust (D25) are in this version; these are not:
 
-- **Applications that are not written in Go**: a language model reads a GitHub repository, works out how to build and install it, and Soft does so.
-- **Logos**: an application without a logo gets one.
-- **Checks of the code**: the source of an application is looked through for vulnerabilities before or after it is installed.
-- **Other information** about an application, kept with it.
-
-Each of these changes rules that this version depends on, and needs its own decisions in this file before any code: where Soft may download from by itself (D3, §17), what may be run to build something that is not a Go module (D10, §17), where a made logo is kept and how it is told from the author's (§9), which model and whose key, and what is sent to it. What they find is kept in new tables of the database, added by a migration (§11 "Versions").
+- **Applications in other languages**: a language model reads a repository, works out how to build and install it, and Soft does so. This changes what may be run to build (D10, §17) and needs its own decisions.
+- **Logos**: an application without a logo gets one. Where a made logo is kept and how it is told from the author's (§9) needs its own decisions.
 
 ## 22. Milestones
 
@@ -545,3 +651,6 @@ Each of these changes rules that this version depends on, and needs its own deci
 | M3 | TUI | `tsoft`, complete |
 | M4 | Desktop | `gsoft`, complete: the settings page, the tray, the start at login, checks by itself and notifications, Soft's own logo and manifest |
 | M5 | Release | The guide, the whole path tested from an install to a removal, the security pass |
+| M6 | Claude and the key | The keyring, the model setting, the Claude client, what is sent, the database version 2 |
+| M7 | Reviews and about | The two operations, in the three programs; the security pass of the language model |
+| M8 | Rust | cargo, Rust installs, checks, updates and removes in the three programs; the whole path of a Rust application |

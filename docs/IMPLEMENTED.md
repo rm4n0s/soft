@@ -137,3 +137,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: none
 - **Manual checks**: none
 - **Glutter issues**: none
+
+## Step 1.8: The database
+- **Date**: 2026-11-27
+- **Branch**: feat/step-1.8-store
+- **Summary**: `internal/core/store` over `modernc.org/sqlite` v1.63.0 (added in this step): `Open`, `Close`, `Programs`, `Get`, `Put`, `Delete`, `SetChecked`, `Settings` and `SetSetting`, each change in one transaction; the schema of SPEC §11 with `user_version` 1. archtest rule 10: `database/sql` and the driver only under `internal/core/store`. `docs/ERROR-TAGS-UNTESTED.md` lists the failures of the store that no test can cause.
+- **Decisions**: the store makes the file itself (mode `0600`, `O_EXCL`) and opens it with `mode=rw`, so SQLite never makes it with other rights; write transactions are `BEGIN IMMEDIATE`, so a busy database is met at the start and never halfway; one connection per store. An empty file is an empty database; a database with `user_version` 0 that holds tables is somebody else's (`StoreSchemaUnknown`). The path goes into a SQLite URI with every unusual byte escaped. The busy wait is a field of the store so that a test can shorten it.
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests, error tags: none untested but the nine listed).
+- **Tests**: no database (nothing made by reading); a round trip of programs with and without a menu entry seen by a second store; the mode of the file and no journal left; `Put` replacing a program and its files, `SetChecked`, `Delete` taking the files; settings set, replaced, kept for an unknown key; refusals of a file that is not a database, a newer schema, somebody else's database; an empty file; a state folder that cannot be looked into or written; an empty database that cannot be written; a busy database; each query and write failing (dropped tables, triggers that refuse, bad times, a closed database) with its route; a path that needs escaping.
+- **Proof**: none
+- **Manual checks**: none
+- **Glutter issues**: none

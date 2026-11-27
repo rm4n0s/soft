@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -46,7 +47,7 @@ func TestCheckBoundariesReportsEachRule(t *testing.T) {
 		if v.Line <= 0 {
 			t.Errorf("%s has no line", v.String())
 		}
-		got = append(got, "rule "+string(rune('0'+v.Rule))+" "+v.File+": "+v.Message)
+		got = append(got, "rule "+strconv.Itoa(v.Rule)+" "+v.File+": "+v.Message)
 	}
 	want := []string{
 		// rule 3: cmd/gsoft may import Glutter and internal/gui, not the TUI's packages
@@ -78,6 +79,9 @@ func TestCheckBoundariesReportsEachRule(t *testing.T) {
 		"rule 4 internal/core/errs/errs.go: the standard library errors package is imported; use github.com/rm4n0s/errors",
 		"rule 4 internal/core/errs/errs.go: fmt.Errorf is used; use github.com/rm4n0s/errors",
 		"rule 4 internal/core/errs/errs_test.go: the standard library errors package is imported; use github.com/rm4n0s/errors",
+		// rule 10: the database only in the store
+		"rule 10 internal/core/rows/rows.go: database/sql is imported; only internal/core/store knows the database",
+		"rule 10 internal/core/rows/rows.go: modernc.org/sqlite/lib is imported; only internal/core/store knows the database",
 		// rule 6: not in the test file, not in gotool
 		"rule 6 internal/core/runner/runner.go: os/exec is imported; only internal/core/gotool starts the Go command",
 		// rule 3

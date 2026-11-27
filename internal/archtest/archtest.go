@@ -42,6 +42,8 @@ var allowedDependencies = []string{
 	glutterModule,
 	errorsModule,
 	"golang.org/x/sys",
+	// The pure-Go SQLite driver (CLAUDE.md "Go conventions"), only under internal/core/store.
+	"modernc.org/sqlite",
 	"charm.land/bubbletea/v2",
 	"charm.land/lipgloss/v2",
 	// What Bubble Tea and Lip Gloss bring in, which the terminal UI uses for cell widths and for
@@ -200,7 +202,7 @@ func hasPathPrefix(path, prefix string) bool {
 	return path == prefix || strings.HasPrefix(path, prefix+"/")
 }
 
-// CheckBoundaries checks rules 1 to 6, 8 and 9 of docs/SPEC.md §4.2 over the module at root and
+// CheckBoundaries checks rules 1 to 6 and 8 to 10 of docs/SPEC.md §4.2 over the module at root and
 // returns every place that breaks one, sorted by file and line. Rule 7 is ScanTags.
 func CheckBoundaries(root string) ([]Violation, error) {
 	mod, err := readGoMod(root)
@@ -240,7 +242,7 @@ func CheckBoundaries(root string) ([]Violation, error) {
 	return out, nil
 }
 
-// checkImports checks the imports of one file against rules 1 to 6.
+// checkImports checks the imports of one file against rules 1 to 6 and 10.
 func checkImports(f *sourceFile, module string) []Violation {
 	inCore := strings.HasPrefix(f.rel, "internal/core/")
 	inApp := strings.HasPrefix(f.rel, "internal/app/")
@@ -249,6 +251,7 @@ func checkImports(f *sourceFile, module string) []Violation {
 	inCmdGUI := strings.HasPrefix(f.rel, "cmd/gsoft/")
 	inCmdTUI := strings.HasPrefix(f.rel, "cmd/tsoft/")
 	inGoTool := strings.HasPrefix(f.rel, "internal/core/gotool/")
+	inStore := strings.HasPrefix(f.rel, "internal/core/store/")
 
 	var out []Violation
 	add := func(rule int, spec *ast.ImportSpec, message string) {
@@ -272,6 +275,8 @@ func checkImports(f *sourceFile, module string) []Violation {
 		switch {
 		case path == "C":
 			add(5, spec, `import "C": Soft is cgo-free`)
+		case (path == "database/sql" || hasPathPrefix(path, "modernc.org/sqlite")) && !inStore:
+			add(10, spec, path+" is imported; only internal/core/store knows the database")
 		case path == "os/exec" && !f.test && !inGoTool:
 			add(6, spec, "os/exec is imported; only internal/core/gotool starts the Go command")
 		case path == "errors":

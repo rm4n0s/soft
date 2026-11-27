@@ -1,0 +1,13 @@
+# Error Tags without a test
+
+Every error Tag has a test that asserts its route (CLAUDE.md "Definition of done"). The Tags listed here are the only exceptions: failures that a test cannot make happen. `scripts/error-tags.sh --untested` leaves them out, and a test of `internal/archtest` fails when a Tag is listed here although a test asserts it. One line per Tag, as "- `Tag`: reason".
+
+- `StoreDriverFailed`: `sql.Open` fails only for a driver that is not registered, and the store registers it by its import
+- `StoreTablesReadFailed`: counting the tables of `sqlite_master` fails only when the query of `user_version` just before it on the same connection did not, which needs a broken disk
+- `StoreProgramsReadFailed`: an error after the last row of a query that started needs the disk to fail in the middle of a read
+- `StoreFilesScanFailed`: both columns of `files` are `TEXT NOT NULL` in a `STRICT` table, so they always scan into strings
+- `StoreFilesReadFailed`: an error after the last row of a query that started needs the disk to fail in the middle of a read
+- `StoreSettingsScanFailed`: both columns of `settings` are `TEXT NOT NULL` in a `STRICT` table, so they always scan into strings
+- `StoreSettingsReadFailed`: an error after the last row of a query that started needs the disk to fail in the middle of a read
+- `StoreCommitFailed`: the transaction holds the write lock from its start (`BEGIN IMMEDIATE`), so its commit fails only when the disk does
+- `StoreCloseFailed`: closing a SQLite connection that has no statement open does not fail

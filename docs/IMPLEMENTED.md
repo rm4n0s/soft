@@ -93,3 +93,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: none
 - **Manual checks**: none
 - **Glutter issues**: none
+
+## Step 1.4: The manifest
+- **Date**: 2026-11-27
+- **Branch**: feat/step-1.4-manifest
+- **Summary**: `internal/core/manifest`: `App`, `Warning`, `Read(ctx, moduleDir, modulePath)` for `soft.toml` (every key of SPEC §8.1, every check of §8.3 with its own Tag, unknown keys and tables as warnings, duplicates refused), `ValidID`, and `ResolveIcons`, which turns icon paths and patterns into files inside the module.
+- **Decisions**: a `*` may be only in the last name of an icon path, and a pattern that is only `*` is refused; a pattern leaves links and folders out, a plain path to one is refused; a file reached through a linked folder outside the module is refused (SPEC §8.1 updated). A keyword may not hold `;` (it separates keywords in a menu entry). When `id` is left out and the program's name is not a valid id, the `[[app]]` is refused (`ManifestIDInvalid`). Warnings are texts already made safe to show.
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests, error tags: none untested).
+- **Tests**: a full manifest with two applications, unknown keys and a pattern that matches nothing; no manifest; a manifest without applications; hostile text in a warning; 45 refusals by route (every rule of §8.3, the types of values, duplicates, a TOML error, a manifest too large); icons through links and linked folders; folders that cannot be read; the wildcard; `ValidID`.
+- **Proof**: none
+- **Manual checks**: none
+- **Glutter issues**: none

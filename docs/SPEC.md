@@ -195,7 +195,7 @@ icons      = "packaging/icons/app-*.png"     # optional: more icon files, one st
 - One `[[app]]` for each desktop application of the module. A program of the module without an `[[app]]` is installed without a menu entry.
 - `cmd` and `name` are required. Two `[[app]]` with the same `cmd`, or with the same `id`, are an error.
 - A key or a table that Soft does not know is left out with a warning, so that a manifest written for a newer Soft still works.
-- `icon` and `icons` name files of the module, with `/` between folders; in `icons`, a `*` stands for any characters inside one name. A pattern that matches nothing is a warning; a plain path that does not exist is an error.
+- `icon` and `icons` name files of the module, with `/` between folders; in `icons`, a `*` stands for any characters inside the last name (the folders are plain), and every other character for itself. A pattern that matches nothing is a warning; a plain path that does not exist is an error. A pattern that is only `*` is refused (it would take every file of the folder). A pattern leaves links and folders out; a plain path to one is refused.
 
 ### 8.2 The part of TOML that Soft reads
 

@@ -1,0 +1,509 @@
+// Package manifest reads what a module says about its desktop applications (docs/SPEC.md §8):
+// its soft.toml or, without one, the conventional packaging/ layout. Both give the same App.
+// Everything in a module is hostile: every value is checked before the rest of Soft sees it.
+package manifest
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/rm4n0s/errors"
+	"github.com/rm4n0s/soft/internal/core/pkgarg"
+	"github.com/rm4n0s/soft/internal/core/sanitize"
+	"github.com/rm4n0s/soft/internal/core/storage"
+	"github.com/rm4n0s/soft/internal/core/toml"
+)
+
+// The Tags of this package's errors.
+const (
+	TagAppsInvalid          = "ManifestAppsInvalid"
+	TagStringTypeInvalid    = "ManifestStringTypeInvalid"
+	TagBoolTypeInvalid      = "ManifestBoolTypeInvalid"
+	TagListTypeInvalid      = "ManifestListTypeInvalid"
+	TagListItemTypeInvalid  = "ManifestListItemTypeInvalid"
+	TagCmdMissing           = "ManifestCmdMissing"
+	TagCmdInvalid           = "ManifestCmdInvalid"
+	TagNameMissing          = "ManifestNameMissing"
+	TagNameInvalid          = "ManifestNameInvalid"
+	TagCommentInvalid       = "ManifestCommentInvalid"
+	TagTooManyKeywords      = "ManifestTooManyKeywords"
+	TagKeywordInvalid       = "ManifestKeywordInvalid"
+	TagTooManyCategories    = "ManifestTooManyCategories"
+	TagCategoryInvalid      = "ManifestCategoryInvalid"
+	TagWMClassInvalid       = "ManifestWMClassInvalid"
+	TagIDInvalid            = "ManifestIDInvalid"
+	TagIconPathInvalid      = "ManifestIconPathInvalid"
+	TagIconMissing          = "ManifestIconMissing"
+	TagIconNotFile          = "ManifestIconNotFile"
+	TagIconOutside          = "ManifestIconOutside"
+	TagIconStatFailed       = "ManifestIconStatFailed"
+	TagIconListFailed       = "ManifestIconListFailed"
+	TagTooManyIcons         = "ManifestTooManyIcons"
+	TagCmdDuplicate         = "ManifestCmdDuplicate"
+	TagIDDuplicate          = "ManifestIDDuplicate"
+	TagModuleDirInvalid     = "ManifestModuleDirInvalid"
+	TagModuleDirUnresolved  = "ManifestModuleDirUnresolved"
+	TagIconPatternTooBroad  = "ManifestIconPatternTooBroad"
+	TagIconPatternDirListed = "ManifestIconPatternDirInvalid"
+)
+
+// FileName is the manifest's name at the root of a module.
+const FileName = "soft.toml"
+
+// Limits of docs/SPEC.md §8.1 and §8.3.
+const (
+	MaxManifestBytes = 64 << 10
+	MaxNameRunes     = 80
+	MaxCommentRunes  = 200
+	MaxKeywordRunes  = 40
+	MaxKeywords      = 16
+	MaxCategoryRunes = 40
+	MaxCategories    = 8
+	MaxWMClassRunes  = 100
+	MaxIDRunes       = 100
+	MaxIcons         = 32
+)
+
+// validID matches an id: a letter or a digit, then letters, digits, ".", "_" and "-".
+var validID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
+
+// validCategory matches a category of the menu specification.
+var validCategory = regexp.MustCompile(`^[A-Za-z0-9-]+$`)
+
+// App is a desktop application of a module.
+type App struct {
+	// Package is the import path of the application's program.
+	Package string
+	// ID names the menu entry and the icons.
+	ID string
+	// Name is the name in the menu.
+	Name string
+	// Comment says what it does, in one line; may be empty.
+	Comment string
+	// Categories are categories of the menu specification.
+	Categories []string
+	// Keywords are more words a launcher's search finds.
+	Keywords []string
+	// Terminal says that the program needs a terminal.
+	Terminal bool
+	// WMClass is the application id or window class of its windows; may be empty.
+	WMClass string
+	// Icons are the icon files, absolute paths inside the module's folder, sorted.
+	Icons []string
+}
+
+// Warning is something of a module that Soft left out. Its text is safe to show.
+type Warning struct {
+	// Text says what was left out.
+	Text string
+}
+
+// warnf makes a warning; every value in it is made safe to show.
+func warnf(format string, values ...string) Warning {
+	args := make([]any, len(values))
+	for i, v := range values {
+		args[i] = sanitize.Display(v, 100)
+	}
+	return Warning{Text: fmt.Sprintf(format, args...)}
+}
+
+// appKeys are the keys an [[app]] may have.
+var appKeys = map[string]bool{
+	"cmd": true, "name": true, "comment": true, "categories": true, "keywords": true, "terminal": true,
+	"id": true, "wm-class": true, "icon": true, "icons": true,
+}
+
+// Read reads soft.toml at the root of the module in moduleDir, whose path is modulePath.
+// found is false, with no error, when the module has no soft.toml.
+func Read(ctx context.Context, moduleDir, modulePath string) (apps []App, warnings []Warning, found bool, err error) {
+	if !filepath.IsAbs(moduleDir) {
+		return nil, nil, false, errors.New(TagModuleDirInvalid, "the module's folder is not an absolute path", "dir", moduleDir)
+	}
+	data, err := storage.ReadFile(ctx, filepath.Join(moduleDir, FileName), MaxManifestBytes)
+	if errors.Is(err, storage.ErrNotExist) {
+		return nil, nil, false, nil
+	}
+	if err != nil {
+		return nil, nil, false, err
+	}
+	doc, err := toml.Parse(data)
+	if err != nil {
+		return nil, nil, true, err
+	}
+	keys := make([]string, 0, len(doc))
+	for key := range doc {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		if key != "app" {
+			warnings = append(warnings, warnf("soft.toml: %q is not known to this Soft and is left out", key))
+		}
+	}
+	raw, ok := doc["app"]
+	if !ok {
+		return nil, warnings, true, nil
+	}
+	tables, ok := raw.([]toml.Table)
+	if !ok {
+		return nil, nil, true, errors.New(TagAppsInvalid, "app in soft.toml must be written as [[app]]")
+	}
+	seenCmd := map[string]bool{}
+	seenID := map[string]bool{}
+	for i, t := range tables {
+		app, w, err := readApp(moduleDir, modulePath, i, t)
+		if err != nil {
+			return nil, nil, true, err
+		}
+		if seenCmd[app.Package] {
+			return nil, nil, true, errors.New(TagCmdDuplicate, "two [[app]] in soft.toml have the same cmd", "app", i+1, "package", app.Package)
+		}
+		if seenID[app.ID] {
+			return nil, nil, true, errors.New(TagIDDuplicate, "two [[app]] in soft.toml have the same id", "app", i+1, "id", app.ID)
+		}
+		seenCmd[app.Package], seenID[app.ID] = true, true
+		apps = append(apps, app)
+		warnings = append(warnings, w...)
+	}
+	return apps, warnings, true, nil
+}
+
+// readApp reads the i-th [[app]].
+func readApp(moduleDir, modulePath string, i int, t toml.Table) (App, []Warning, error) {
+	var warnings []Warning
+	keys := make([]string, 0, len(t))
+	for key := range t {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		if !appKeys[key] {
+			warnings = append(warnings, warnf("soft.toml: the key %q of an [[app]] is not known to this Soft and is left out", key))
+		}
+	}
+	n := i + 1
+	cmd, hasCmd, err := stringField(t, n, "cmd")
+	if err != nil {
+		return App{}, nil, err
+	}
+	if !hasCmd {
+		return App{}, nil, errors.New(TagCmdMissing, "an [[app]] in soft.toml has no cmd", "app", n)
+	}
+	pkg, ok := packageOf(modulePath, cmd)
+	if !ok {
+		return App{}, nil, errors.New(TagCmdInvalid, `the cmd of an [[app]] must be "." or a path that starts with "./"`, "app", n, "cmd", cmd)
+	}
+	app := App{Package: pkg}
+
+	name, hasName, err := stringField(t, n, "name")
+	if err != nil {
+		return App{}, nil, err
+	}
+	if !hasName {
+		return App{}, nil, errors.New(TagNameMissing, "an [[app]] in soft.toml has no name", "app", n)
+	}
+	if !text(name, 1, MaxNameRunes) {
+		return App{}, nil, errors.New(TagNameInvalid, "the name of an [[app]] must be 1 to 80 characters on one line", "app", n, "name", name)
+	}
+	app.Name = name
+
+	if app.Comment, _, err = stringField(t, n, "comment"); err != nil {
+		return App{}, nil, err
+	}
+	if !text(app.Comment, 0, MaxCommentRunes) {
+		return App{}, nil, errors.New(TagCommentInvalid, "the comment of an [[app]] must be at most 200 characters on one line", "app", n, "comment", app.Comment)
+	}
+
+	if app.Keywords, err = listField(t, n, "keywords"); err != nil {
+		return App{}, nil, err
+	}
+	if len(app.Keywords) > MaxKeywords {
+		return App{}, nil, errors.New(TagTooManyKeywords, "an [[app]] may have 16 keywords at most", "app", n, "count", len(app.Keywords))
+	}
+	for _, k := range app.Keywords {
+		if !text(k, 1, MaxKeywordRunes) || strings.Contains(k, ";") {
+			return App{}, nil, errors.New(TagKeywordInvalid, "a keyword must be 1 to 40 characters on one line, without ;", "app", n, "keyword", k)
+		}
+	}
+
+	if app.Categories, err = listField(t, n, "categories"); err != nil {
+		return App{}, nil, err
+	}
+	if len(app.Categories) > MaxCategories {
+		return App{}, nil, errors.New(TagTooManyCategories, "an [[app]] may have 8 categories at most", "app", n, "count", len(app.Categories))
+	}
+	for _, c := range app.Categories {
+		if len(c) > MaxCategoryRunes || !validCategory.MatchString(c) {
+			return App{}, nil, errors.New(TagCategoryInvalid, "a category must be 1 to 40 letters, digits or -", "app", n, "category", c)
+		}
+	}
+
+	if app.Terminal, err = boolField(t, n, "terminal"); err != nil {
+		return App{}, nil, err
+	}
+
+	if app.WMClass, _, err = stringField(t, n, "wm-class"); err != nil {
+		return App{}, nil, err
+	}
+	if !text(app.WMClass, 0, MaxWMClassRunes) {
+		return App{}, nil, errors.New(TagWMClassInvalid, "the wm-class of an [[app]] must be at most 100 characters on one line", "app", n, "wmClass", app.WMClass)
+	}
+
+	id, hasID, err := stringField(t, n, "id")
+	if err != nil {
+		return App{}, nil, err
+	}
+	if !hasID {
+		id = pkgarg.ProgramName(pkg)
+	}
+	if !ValidID(id) {
+		return App{}, nil, errors.New(TagIDInvalid, "the id of an [[app]] must be 1 to 100 letters, digits, ., _ or -, start with a letter or a digit, and not end in .desktop",
+			"app", n, "id", id)
+	}
+	app.ID = id
+
+	icons, w, err := iconsOf(moduleDir, t, n)
+	if err != nil {
+		return App{}, nil, err
+	}
+	app.Icons = icons
+	warnings = append(warnings, w...)
+	return app, warnings, nil
+}
+
+// ValidID says whether s may be the id of an application (docs/SPEC.md §8.3).
+func ValidID(s string) bool {
+	return len(s) <= MaxIDRunes && validID.MatchString(s) && !strings.HasSuffix(s, ".desktop")
+}
+
+// text says whether s is minRunes to maxRunes characters without an unsafe character.
+func text(s string, minRunes, maxRunes int) bool {
+	n := utf8.RuneCountInString(s)
+	return n >= minRunes && n <= maxRunes && !sanitize.HasUnsafe(s)
+}
+
+// packageOf turns the cmd of an [[app]] into an import path: "." is the module itself, and
+// "./a/b" is the module's path with "/a/b". ok is false for anything else.
+func packageOf(modulePath, cmd string) (string, bool) {
+	if cmd == "." || cmd == "./" {
+		return modulePath, true
+	}
+	rest, ok := strings.CutPrefix(cmd, "./")
+	if !ok || !plainPath(rest) || strings.Contains(rest, "*") {
+		return "", false
+	}
+	return modulePath + "/" + rest, true
+}
+
+// plainPath says whether p is a relative path of plain names joined by "/": no empty name, no
+// "." or "..", no backslash, no space or control character.
+func plainPath(p string) bool {
+	if p == "" || strings.ContainsAny(p, `\`) || sanitize.HasUnsafe(p) || strings.ContainsAny(p, " ") {
+		return false
+	}
+	for _, elem := range strings.Split(p, "/") {
+		if elem == "" || elem == "." || elem == ".." {
+			return false
+		}
+	}
+	return true
+}
+
+// stringField reads an optional string of an [[app]].
+func stringField(t toml.Table, n int, key string) (string, bool, error) {
+	v, ok := t[key]
+	if !ok {
+		return "", false, nil
+	}
+	s, ok := v.(string)
+	if !ok {
+		return "", false, errors.New(TagStringTypeInvalid, "a value of an [[app]] in soft.toml must be a string", "app", n, "key", key)
+	}
+	return s, true, nil
+}
+
+// boolField reads an optional boolean of an [[app]].
+func boolField(t toml.Table, n int, key string) (bool, error) {
+	v, ok := t[key]
+	if !ok {
+		return false, nil
+	}
+	b, ok := v.(bool)
+	if !ok {
+		return false, errors.New(TagBoolTypeInvalid, "a value of an [[app]] in soft.toml must be true or false", "app", n, "key", key)
+	}
+	return b, nil
+}
+
+// listField reads an optional list of strings of an [[app]].
+func listField(t toml.Table, n int, key string) ([]string, error) {
+	v, ok := t[key]
+	if !ok {
+		return nil, nil
+	}
+	items, ok := v.([]any)
+	if !ok {
+		return nil, errors.New(TagListTypeInvalid, "a value of an [[app]] in soft.toml must be a list of strings", "app", n, "key", key)
+	}
+	out := make([]string, 0, len(items))
+	for _, item := range items {
+		s, ok := item.(string)
+		if !ok {
+			return nil, errors.New(TagListItemTypeInvalid, "a value of an [[app]] in soft.toml must be a list of strings", "app", n, "key", key)
+		}
+		out = append(out, s)
+	}
+	return out, nil
+}
+
+// iconsOf reads icon and icons of an [[app]] and returns the files they name.
+func iconsOf(moduleDir string, t toml.Table, n int) ([]string, []Warning, error) {
+	var paths []string
+	icon, hasIcon, err := stringField(t, n, "icon")
+	if err != nil {
+		return nil, nil, err
+	}
+	if hasIcon {
+		paths = append(paths, icon)
+	}
+	switch v := t["icons"].(type) {
+	case nil:
+	case string:
+		paths = append(paths, v)
+	default:
+		list, err := listField(t, n, "icons")
+		if err != nil {
+			return nil, nil, err
+		}
+		paths = append(paths, list...)
+	}
+	return ResolveIcons(moduleDir, paths, n)
+}
+
+// ResolveIcons turns icon paths of a module (with "/" between folders, and "*" in the last
+// name of a pattern) into the files they name, absolute and sorted, each once. A pattern that
+// matches nothing is a warning; a plain path that does not exist is an error; a link, a folder
+// or a file outside the module is refused. n is the [[app]] the paths belong to, for the errors.
+func ResolveIcons(moduleDir string, paths []string, n int) ([]string, []Warning, error) {
+	root, err := filepath.EvalSymlinks(moduleDir)
+	if err != nil {
+		return nil, nil, errors.NewErr(TagModuleDirUnresolved, err).SetMetadata("dir", moduleDir)
+	}
+	var warnings []Warning
+	seen := map[string]bool{}
+	var files []string
+	add := func(file string) error {
+		if seen[file] {
+			return nil
+		}
+		seen[file] = true
+		files = append(files, file)
+		if len(files) > MaxIcons {
+			return errors.New(TagTooManyIcons, "an application may have 32 icon files at most", "app", n)
+		}
+		return nil
+	}
+	for _, p := range paths {
+		if !plainPath(p) || strings.Count(path.Dir(p), "*") > 0 {
+			return nil, nil, errors.New(TagIconPathInvalid, "an icon path must be a path of plain names inside the module", "app", n, "path", p)
+		}
+		if !strings.Contains(p, "*") {
+			file := filepath.Join(root, filepath.FromSlash(p))
+			if err := checkIconFile(root, file, n, p); err != nil {
+				return nil, nil, err
+			}
+			if err := add(file); err != nil {
+				return nil, nil, err
+			}
+			continue
+		}
+		matches, err := matchPattern(root, p, n)
+		if err != nil {
+			return nil, nil, err
+		}
+		if len(matches) == 0 {
+			warnings = append(warnings, warnf("the icon pattern %q matches no file", p))
+		}
+		for _, file := range matches {
+			if err := add(file); err != nil {
+				return nil, nil, err
+			}
+		}
+	}
+	sort.Strings(files)
+	return files, warnings, nil
+}
+
+// checkIconFile refuses an icon file that does not exist, is not a regular file (a link or a
+// folder), or is outside the module through a linked folder.
+func checkIconFile(root, file string, n int, p string) error {
+	info, err := os.Lstat(file)
+	if os.IsNotExist(err) {
+		return errors.New(TagIconMissing, "an icon file named in the manifest does not exist", "app", n, "path", p)
+	}
+	if err != nil {
+		return errors.NewErr(TagIconStatFailed, err).SetMetadata("app", n, "path", p)
+	}
+	if !info.Mode().IsRegular() {
+		return errors.New(TagIconNotFile, "an icon must be a regular file, not a link or a folder", "app", n, "path", p)
+	}
+	real, err := filepath.EvalSymlinks(file)
+	if err != nil || !strings.HasPrefix(real, root+string(filepath.Separator)) {
+		return errors.New(TagIconOutside, "an icon file is outside the module", "app", n, "path", p)
+	}
+	return nil
+}
+
+// matchPattern lists the regular files of the module that a pattern names: the folder is plain,
+// and "*" in the last name stands for any characters. Entries that are not regular files are
+// left out.
+func matchPattern(root, p string, n int) ([]string, error) {
+	if path.Base(p) == "*" {
+		return nil, errors.New(TagIconPatternTooBroad, "an icon pattern must say more of the name than *", "app", n, "path", p)
+	}
+	dir := filepath.Join(root, filepath.FromSlash(path.Dir(p)))
+	entries, err := os.ReadDir(dir)
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, errors.NewErr(TagIconListFailed, err).SetMetadata("app", n, "path", p)
+	}
+	realDir, err := filepath.EvalSymlinks(dir)
+	if err != nil || (realDir != root && !strings.HasPrefix(realDir, root+string(filepath.Separator))) {
+		return nil, errors.New(TagIconPatternDirListed, "the folder of an icon pattern is outside the module", "app", n, "path", p)
+	}
+	var out []string
+	for _, e := range entries {
+		if e.Type().IsRegular() && wildcard(path.Base(p), e.Name()) {
+			out = append(out, filepath.Join(dir, e.Name()))
+		}
+	}
+	return out, nil
+}
+
+// wildcard says whether name matches pattern, in which "*" stands for any characters and every
+// other character for itself.
+func wildcard(pattern, name string) bool {
+	parts := strings.Split(pattern, "*")
+	if !strings.HasPrefix(name, parts[0]) {
+		return false
+	}
+	name = name[len(parts[0]):]
+	last := parts[len(parts)-1]
+	for _, part := range parts[1 : len(parts)-1] {
+		i := strings.Index(name, part)
+		if i < 0 {
+			return false
+		}
+		name = name[i+len(part):]
+	}
+	return len(parts) == 1 && name == "" || len(parts) > 1 && strings.HasSuffix(name, last)
+}

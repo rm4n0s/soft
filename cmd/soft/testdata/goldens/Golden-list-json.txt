@@ -59,7 +59,7 @@ $ soft list --json
     "updated_at": "2026-11-27T10:00:00Z",
     "no_desktop": false,
     "desktop_id": "evil",
-    "desktop_name": "Evil‮name",
+    "desktop_name": "Evil\u202ename",
     "desktop_comment": "",
     "desktop_terminal": false,
     "desktop_icon": "",

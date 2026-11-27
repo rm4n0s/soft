@@ -97,12 +97,45 @@ soft remove viewer        # the program, its menu entry and its icons
 - Soft manages only the programs it installed. A program of the same name that `go install` put there is replaced, as `go install` would; one that Soft installed from another package is refused until you remove it.
 - If a menu entry or icon of the same name exists and Soft did not write it, the install stops before anything changes. Move the file away, or use `--no-desktop`.
 
+### The terminal UI: `tsoft`
+
+`tsoft` shows the list of your programs, with their versions, their states and their menu names, and does what the commands do with keys:
+
+| Key | What it does |
+|---|---|
+| `↑` `↓` `j` `k`, `PgUp` `PgDn`, `Home` `End` | Move in the list |
+| `Enter` | The details of the selected program: its package, query, times and files |
+| `i` | Install: type `<package>[@<version>]`, then `Enter` |
+| `c` | Look for updates |
+| `u`, `U` | Update the selected program, every program |
+| `d` | Remove the selected program (asks) |
+| `l` | The whole output of the last install, check, update or remove |
+| `s` | The settings: `Enter` or `Space` changes the selected one |
+| `?` | Every key |
+| `Esc` | Back |
+| `q`, `Ctrl+C` | Quit; asks while something runs, and quitting cancels it |
+
+One install, check, update or remove runs at a time; while it runs, the lower part shows what the Go command prints. `tsoft` needs a terminal of 60×16 cells at least, and honors `NO_COLOR`.
+
+### The desktop app: `gsoft`
+
+`gsoft` has two pages. **Programs** lists your programs with their icons, versions and states, with Update and Remove on each row, and Install…, Check for updates and Update all above the list; a click on a row shows its details beside it. While an operation runs, a progress bar shows its stage, the Go command's output can be opened, and Cancel stops it. **Settings** has every setting below, the folders and the version.
+
+- **The tray.** With the setting `tray.enabled` and a desktop that shows tray icons (KDE Plasma, Xfce, and GNOME with the AppIndicator extension), `gsoft` keeps an icon in the tray. It gets a dot when updates are available; its menu has Show, Check for updates, Update all and Quit. The window's close button then hides the window, and Quit of the menu ends `gsoft`.
+- **Checks by itself.** With `updates.check`, `gsoft` looks for updates when it starts and at the interval you chose, also while it is hidden, and with `notify.updates` shows a notification when it found some. It never installs an update without you.
+- **The start at login.** With `login.start`, `gsoft --background` starts when you log in: in the tray when the tray is on, else with its window.
+- **One at a time.** Starting `gsoft` again shows the window of the one that runs.
+
+`soft` and `tsoft` can run beside `gsoft`: they share the list, and one operation that changes something runs at a time across all of them.
+
 ### Settings
 
 ```sh
 soft settings                       # every setting, its value, default and meaning
 soft settings updates.check daily   # change one
 ```
+
+`tsoft` (`s`) and `gsoft` (the Settings page) change the same settings.
 
 | Key | Values | Default | Meaning |
 |---|---|---|---|

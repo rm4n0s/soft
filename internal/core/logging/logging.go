@@ -12,6 +12,7 @@ import (
 	"sync"
 
 	"github.com/rm4n0s/errors"
+	"github.com/rm4n0s/soft/internal/core/sanitize"
 )
 
 // The Tags of this package's errors.
@@ -89,8 +90,10 @@ type rotatingFile struct {
 
 // Write appends p, first starting a new file when p would take the file past its limit. When
 // the full file cannot be put aside, p is appended to it all the same, and the error says so:
-// a log that grows is better than a log that stops.
+// a log that grows is better than a log that stops. What is appended is p made safe (safeRecord).
 func (w *rotatingFile) Write(p []byte) (int, error) {
+	given := len(p)
+	p = safeRecord(p)
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.closed {
@@ -107,12 +110,33 @@ func (w *rotatingFile) Write(p []byte) (int, error) {
 	n, err := w.file.Write(p)
 	w.size += int64(n)
 	if err != nil {
-		return n, errors.NewErr(TagWriteFailed, err).SetMetadata("path", w.path)
+		return min(n, given), errors.NewErr(TagWriteFailed, err).SetMetadata("path", w.path)
 	}
 	if renameErr != nil {
-		return n, errors.NewErr(TagRotateFailed, renameErr).SetMetadata("path", w.path)
+		return given, errors.NewErr(TagRotateFailed, renameErr).SetMetadata("path", w.path)
 	}
-	return n, nil
+	return given, nil
+}
+
+// safeRecord returns a log record with every character that sanitize.Display does not let
+// through replaced by U+FFFD, but its final newline (docs/SPEC.md §17). The JSON of slog escapes
+// the C0 control characters and invalid UTF-8 already, but lets DEL, the C1 control characters
+// and the format characters (a bidirectional override) through, and an error's metadata may hold
+// text of a module. Such a character can only be inside a JSON string, so the line stays JSON.
+func safeRecord(p []byte) []byte {
+	body := p
+	newline := len(p) > 0 && p[len(p)-1] == '\n'
+	if newline {
+		body = p[:len(p)-1]
+	}
+	if !sanitize.HasUnsafe(string(body)) {
+		return p
+	}
+	safe := []byte(sanitize.Display(string(body), len(body)+1)) // never cut: a character is a byte at least
+	if newline {
+		safe = append(safe, '\n')
+	}
+	return safe
 }
 
 // rotate closes the full file, renames it to its ".1" name and opens a new one. When the rename

@@ -3,9 +3,11 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"strconv"
 	"strings"
 	"text/tabwriter"
 	"time"
+	"unicode/utf16"
 
 	"github.com/rm4n0s/errors"
 	"github.com/rm4n0s/soft/internal/app"
@@ -26,6 +28,31 @@ const maxValue = 200
 // safe makes a value from the database or from a module safe to print.
 func safe(s string) string {
 	return sanitize.Display(s, maxValue)
+}
+
+// safeJSON escapes, in JSON that encoding/json wrote, every character that sanitize.Display would
+// replace as \uXXXX (a pair of them beyond U+FFFF), so that printing it reaches the terminal with
+// no format character, while the data stays the same (docs/SPEC.md §17). encoding/json escapes
+// the C0 control characters and the line separators, and replaces invalid UTF-8, already; such a
+// character can only be inside a JSON string. The newlines of the indentation stay.
+func safeJSON(data []byte) []byte {
+	var b strings.Builder
+	for _, r := range string(data) {
+		if r == '\n' || !sanitize.HasUnsafe(string(r)) {
+			b.WriteRune(r)
+			continue
+		}
+		units := []uint16{uint16(r)}
+		if r > 0xFFFF {
+			hi, lo := utf16.EncodeRune(r)
+			units = []uint16{uint16(hi), uint16(lo)}
+		}
+		for _, u := range units {
+			hex := strconv.FormatUint(uint64(u), 16)
+			b.WriteString(`\u` + strings.Repeat("0", 4-len(hex)) + hex)
+		}
+	}
+	return []byte(b.String())
 }
 
 // table prints rows as columns.
@@ -154,7 +181,7 @@ func (c *cli) list(ctx context.Context, a application, asJSON bool) error {
 		if err != nil {
 			return errors.NewErr(tagJSONFailed, err)
 		}
-		c.printf("%s\n", data)
+		c.printf("%s\n", safeJSON(data))
 		return nil
 	}
 	if len(programs) == 0 {

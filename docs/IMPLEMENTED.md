@@ -314,3 +314,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: [5.1-life.txt](implemented-proof-images/5.1-life.txt) (the same life through `scripts/cli-proof.sh`, with the files after the install and after the update, `desktop-file-validate`, and 0 files left after the remove)
 - **Manual checks**: none
 - **Glutter issues**: none
+
+## Step 5.2: The security pass and the guide
+- **Date**: 2026-11-27
+- **Branch**: feat/step-5.2-security
+- **Summary**: `docs/SECURITY.md`: each rule of SPEC §17 (and "never writes over what it did not write" of CLAUDE.md) with the tests that prove its refusal, linked to their files, and what Soft does not check; `internal/archtest` `TestSecurityNamesRealTests` fails when a linked test does not exist or a rule names none. The second reading of every place that takes text or a path from a module found two places where text reached the user unsafe, both fixed: the log file (slog's JSON lets DEL, the C1 controls and the format characters through, and an error's metadata may hold a module's text; every record is now made safe with `sanitize.Display` as it is written) and `soft list --json` (it printed a module's U+202E; such characters are now escaped as `\uXXXX`). New tests: Soft adds no network of its own (no `net/http` and the like, `net` only in `internal/core/instance`, which names no network but `unix`) and starts no program but the Go command (no `os.StartProcess`, `syscall.Exec` and the like), with a test that these checkers find what they look for; the desktop app shows every text of a hostile program safe in its list and details. The README and the guide describe the three programs: `tsoft`'s keys, `gsoft`'s pages, tray, checks by itself, start at login and one-at-a-time, and installing `gsoft` and `tsoft` with Soft itself.
+- **Decisions**: the JSON of `soft list --json` escapes unsafe characters instead of replacing them, so that the data a script reads stays exact; the log replaces them, as §17 says (SPEC §17 updated).
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests as a release build, error tags).
+- **Tests**: `TestSecurityNamesRealTests` (checked to fail with a wrong name); `TestNoNetworkOfItsOwn`, `TestNothingElseIsStarted`, `TestTheCheckersFindWhatTheyRefuse`; `TestTheLogHoldsNothingUnsafe`, `TestSafeRecord`; `TestSafeJSON` and the golden of `soft list --json`; `TestHostileTextIsShownSafe` (desktop app).
+- **Proof**: none (the step has no proof item)
+- **Manual checks**: none
+- **Glutter issues**: none

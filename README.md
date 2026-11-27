@@ -15,11 +15,24 @@ soft remove viewer
 
 Soft runs on Linux and needs Go 1.21 or newer in `PATH`.
 
+## Three programs
+
+They do the same things over the same list of programs and the same settings; use the one you like, or several at once.
+
+- **`soft`**, the command line, for scripts and for a quick install.
+- **`tsoft`**, a terminal UI: the list of your programs, their updates and the settings, with keys (`?` shows them all).
+- **`gsoft`**, the desktop app: the same in a window, and, if you want, an icon in the system tray that says when updates are available, checks for updates by itself and a start at login.
+
+![gsoft listing Soft's own programs](docs/implemented-proof-images/4.5-window.png)
+
 ## Install
 
 ```sh
 go install github.com/rm4n0s/soft/cmd/soft@latest
+soft install github.com/rm4n0s/soft/cmd/gsoft github.com/rm4n0s/soft/cmd/tsoft
 ```
+
+The first line installs the command line; with it, Soft installs its own desktop app and terminal UI, with their menu entries and Soft's logo. Updates then come with `soft update`, like for any other program.
 
 ## Commands
 
@@ -33,7 +46,9 @@ go install github.com/rm4n0s/soft/cmd/soft@latest
 | `soft settings [<key> [<value>]]` | Show or change the settings |
 | `soft version` | Print the version |
 
-Flags that every command takes: `--state-dir`, `--data-dir`, `--bin-dir`, `--go`, `--log-level`, `--quiet`. Run `soft --help` for all of them.
+Flags that every command takes: `--state-dir`, `--data-dir`, `--bin-dir`, `--go`, `--log-level`, `--quiet`. Run `soft --help` for all of them; `tsoft` and `gsoft` take the same folders and `--go`.
+
+[docs/GUIDE.md](docs/GUIDE.md) says how to use each program, the settings and the folders.
 
 ## For authors of applications
 
@@ -49,6 +64,10 @@ icons      = ["packaging/icons/viewer-*.png", "packaging/viewer.svg"]
 ```
 
 Without one, Soft reads `packaging/<program>.desktop` and the icons beside it. [docs/GUIDE.md](docs/GUIDE.md) has every key and rule.
+
+## Security
+
+Soft treats every module as written by a stranger: a module never chooses what is run or where a file goes, everything it reads is bounded, and no text of a module reaches your terminal or a menu entry unchecked. [docs/SECURITY.md](docs/SECURITY.md) has each rule and the tests that prove it.
 
 ## License
 

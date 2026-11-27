@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/rm4n0s/errors"
+	"github.com/rm4n0s/soft/internal/core/sanitize"
 )
 
 // wantRoute fails the test unless err is an *errors.Error whose route has the part, and returns
@@ -314,5 +315,62 @@ func TestCloseError(t *testing.T) {
 	wantRoute(t, w.Close(), "Close.LogCloseFailed")
 	if err := w.Close(); err != nil {
 		t.Errorf("a second Close: %v", err)
+	}
+}
+
+// TestTheLogHoldsNothingUnsafe logs text of a module, with every kind of character that must not
+// reach a log line, in a message, an attribute and an error's metadata: each line of the file is
+// JSON with no such character left, and the characters became U+FFFD (docs/SPEC.md §17).
+func TestTheLogHoldsNothingUnsafe(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "soft.log")
+	logger, closer, err := Open(context.Background(), path, slog.LevelInfo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hostile := []string{
+		"an escape \x1b[31mred", "a newline \nExec=/bin/sh", "a DEL \x7f", "a C1 control \u0085",
+		"a bidirectional override \u202Ename", "a zero-width space \u200B", "a line separator \u2028",
+		"invalid UTF-8 \xff", "a byte order mark \uFEFF",
+	}
+	for _, text := range hostile {
+		logger.Info(text, "type", text)
+		logger.Warn("a manifest that cannot be read", "err", errors.New("LogTestHostile", "the .desktop file is not of the type Application", "type", text))
+	}
+	if err := closer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	got := read(t, path)
+	lines := strings.Split(strings.TrimSuffix(got, "\n"), "\n")
+	if len(lines) != 2*len(hostile) {
+		t.Fatalf("the log has %d lines, want %d:\n%s", len(lines), 2*len(hostile), got)
+	}
+	for i, line := range lines {
+		if sanitize.HasUnsafe(line) {
+			t.Errorf("line %d holds an unsafe character: %q", i+1, line)
+		}
+		if !json.Valid([]byte(line)) {
+			t.Errorf("line %d is not JSON: %q", i+1, line)
+		}
+	}
+	for _, i := range []int{4, 6, 8, 10} { // the DEL, the C1 control, the override, the zero-width space
+		if !strings.Contains(lines[i], "\uFFFD") {
+			t.Errorf("line %d has no U+FFFD: %q", i+1, lines[i])
+		}
+	}
+}
+
+func TestSafeRecord(t *testing.T) {
+	for _, tc := range []struct{ name, in, want string }{
+		{"a safe record is kept as it is", `{"msg":"ok"}` + "\n", `{"msg":"ok"}` + "\n"},
+		{"an unsafe character", "{\"msg\":\"a\u202Eb\"}\n", "{\"msg\":\"a\uFFFDb\"}\n"},
+		{"without a final newline", "{\"msg\":\"\x7f\"}", "{\"msg\":\"\uFFFD\"}"},
+		{"a long record is not cut", strings.Repeat("\u00e9", 5000) + "\u200B", strings.Repeat("\u00e9", 5000) + "\uFFFD"},
+		{"empty", "", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := string(safeRecord([]byte(tc.in))); got != tc.want {
+				t.Errorf("safeRecord(%q) = %q, want %q", tc.in, got, tc.want)
+			}
+		})
 	}
 }

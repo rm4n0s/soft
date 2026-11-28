@@ -46,6 +46,7 @@ func TestCheck(t *testing.T) {
 	f.go_.add("example.com/pinned", "v1.2.0", []string{""}, map[string]string{"go.mod": "module example.com/pinned"})
 	f.go_.failResolve["example.com/broken"] = true
 	f.advance(time.Hour)
+	before := len(f.go_.callsOf()) // the install asked whether its arguments are modules
 
 	var ev events
 	results, err := a.Check(ctx, nil, ev.progress)
@@ -60,7 +61,7 @@ func TestCheck(t *testing.T) {
 	if results[1].Err == nil {
 		t.Error("the failed program has no error")
 	}
-	for _, c := range f.go_.callsOf() {
+	for _, c := range f.go_.callsOf()[before:] {
 		if strings.Contains(c, "pinned") && strings.HasPrefix(c, "resolve") {
 			t.Errorf("a pinned program was asked about: %s", c)
 		}

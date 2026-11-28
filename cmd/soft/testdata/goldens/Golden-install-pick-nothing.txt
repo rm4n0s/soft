@@ -1,0 +1,10 @@
+$ soft install github.com/someone/suite
+--- exit status 1
+--- standard output
+--- standard error
+github.com/someone/suite v1.3.0 has 3 programs:
+  1  Notes (io.github.someone.notes): Writes notes
+  2  notes-sync: a command-line program
+  3  gen: a command-line program
+Install which? (numbers separated by commas, or "all"): 
+soft: Nothing was picked, so nothing was installed.

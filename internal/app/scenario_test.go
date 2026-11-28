@@ -76,3 +76,34 @@ func TestScenarioInstallWithTheRealGoCommand(t *testing.T) {
 func gotooltestModule(name, text string) map[string]string {
 	return gotooltest.MainModule("example.com/"+name, name, text, nil)
 }
+
+func TestScenarioPickingWithTheRealGoCommand(t *testing.T) {
+	a, proxy, iso := realApp(t)
+	proxy.Add(t, "example.com/duo", "v1.0.0", gotooltest.MainModule("example.com/duo", "one", "one", map[string]string{
+		"cmd/two/main.go": "package main\n\nimport \"fmt\"\n\nfunc main() { fmt.Println(\"two\") }\n",
+		"lib/lib.go":      "package lib\n",
+		"soft.toml":       "[[app]]\ncmd = \"./cmd/two\"\nname = \"Two\"\nid = \"com.example.two\"\n",
+	}))
+	var q PickQuestion
+	pick := func(_ context.Context, question PickQuestion) ([]string, error) {
+		q = question
+		return []string{question.Choices[1].Package}, nil
+	}
+	results, err := a.Install(context.Background(), []string{"example.com/duo"}, InstallOptions{Pick: pick}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(q.Choices) != 2 || q.Choices[0].Program != "two" || q.Choices[0].App != "Two" || q.Choices[1].Program != "one" || q.Version != "v1.0.0" {
+		t.Errorf("question = %+v", q)
+	}
+	if len(results) != 1 || results[0].Name != "one" || results[0].Menu != "" {
+		t.Errorf("results = %+v", results)
+	}
+	out, err := exec.Command(filepath.Join(iso.Dirs.Bin, "one")).Output()
+	if err != nil || strings.TrimSpace(string(out)) != "one" {
+		t.Errorf("the installed program says %q, %v", out, err)
+	}
+	if _, err := os.Stat(filepath.Join(iso.Dirs.Bin, "two")); !os.IsNotExist(err) {
+		t.Errorf("the program that was not picked is there: %v", err)
+	}
+}

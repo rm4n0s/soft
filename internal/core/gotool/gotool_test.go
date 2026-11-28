@@ -371,3 +371,44 @@ func TestDownloadWithAFakeGo(t *testing.T) {
 		errtest.Route(t, err, "Tool.Download.GoDownloadCancelled")
 	})
 }
+
+func TestPackagesWithAFakeGo(t *testing.T) {
+	dir := t.TempDir()
+	t.Run("the answer", func(t *testing.T) {
+		tool := fakeGo(t, `[ "$PWD" = "`+dir+`" ] || exit 9; [ "$GOWORK" = off ] || exit 8
+[ "$1 $2 $3 $4 $5" = "list -mod=readonly -e -json=ImportPath,Name ./..." ] || exit 7
+echo '{"ImportPath":"example.com/a/cmd/a","Name":"main"}'
+echo '{"ImportPath":"example.com/a/lib","Name":"lib"}'
+echo '{"ImportPath":"-evil","Name":"main"}'`)
+		packages, err := tool.Packages(context.Background(), dir, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(packages) != 2 || packages[0] != (Package{ImportPath: "example.com/a/cmd/a", Name: "main"}) || packages[1].Name != "lib" {
+			t.Errorf("Packages() = %+v", packages)
+		}
+	})
+	failures := []struct {
+		name, dir, body, route string
+	}{
+		{"a relative folder", "module", "", "Tool.Packages.GoPackagesDirInvalid"},
+		{"it fails", dir, "echo 'go: cannot find main module' >&2; exit 1", "Tool.Packages.GoPackagesFailed"},
+		{"an answer that is not JSON", dir, "echo '{what'", "Tool.Packages.GoPackagesAnswerInvalid"},
+	}
+	for _, tt := range failures {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := fakeGo(t, tt.body).Packages(context.Background(), tt.dir, nil)
+			errtest.Route(t, err, tt.route)
+		})
+	}
+	t.Run("the command cannot be started", func(t *testing.T) {
+		tool := fakeGo(t, "")
+		tool.Path = filepath.Join(t.TempDir(), "missing")
+		_, err := tool.Packages(context.Background(), dir, nil)
+		errtest.Route(t, err, "Tool.Packages.GoPackagesStartFailed")
+	})
+	t.Run("a cancelled context", func(t *testing.T) {
+		_, err := fakeGo(t, "").Packages(errtest.Cancelled(), dir, nil)
+		errtest.Route(t, err, "Tool.Packages.GoPackagesCancelled")
+	})
+}

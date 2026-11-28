@@ -59,6 +59,10 @@ type fakeGo struct {
 	// noBinDir makes go env say no folder.
 	noBinDir bool
 	calls    []string
+	// dirs are the module and version of each folder Download made.
+	dirs map[string][2]string
+	// libraries are packages that are not programs, listed by Packages.
+	libraries []string
 	// inFlight and maxInFlight count the questions asked at once.
 	inFlight, maxInFlight int
 }
@@ -219,7 +223,29 @@ func (g *fakeGo) Download(_ context.Context, module, version string, _ gotool.Ou
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
 	}
+	if g.dirs == nil {
+		g.dirs = map[string][2]string{}
+	}
+	g.dirs[dir] = [2]string{module, version}
 	return dir, nil
+}
+
+func (g *fakeGo) Packages(_ context.Context, dir string, _ gotool.Output) ([]gotool.Package, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.calls = append(g.calls, "packages")
+	mv, ok := g.dirs[dir]
+	if !ok {
+		return nil, errors.New(tagFakeNoModule, "no module was downloaded there", "dir", dir)
+	}
+	var out []gotool.Package
+	for _, p := range g.modules[mv[0]].packages[mv[1]] {
+		out = append(out, gotool.Package{ImportPath: p, Name: "main"})
+	}
+	for _, l := range g.libraries {
+		out = append(out, gotool.Package{ImportPath: mv[0] + "/" + l, Name: "lib"})
+	}
+	return out, nil
 }
 
 // callsOf returns the calls made so far.

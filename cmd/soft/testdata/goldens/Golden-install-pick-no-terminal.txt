@@ -1,0 +1,5 @@
+$ soft install github.com/someone/suite
+--- exit status 1
+--- standard output
+--- standard error
+soft: github.com/someone/suite has several programs: notes, notes-sync, gen. Name the ones to install with --app, or give --all.

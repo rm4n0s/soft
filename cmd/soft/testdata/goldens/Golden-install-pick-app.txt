@@ -1,0 +1,6 @@
+$ soft install --app notes-sync --app io.github.someone.notes github.com/someone/suite
+--- exit status 0
+--- standard output
+installed notes-sync v1.3.0
+installed notes v1.3.0 (menu entry: Notes)
+--- standard error

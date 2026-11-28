@@ -90,6 +90,25 @@ func TestRealGo(t *testing.T) {
 			t.Errorf("the folder %s is not in the test's module cache", dir)
 		}
 	})
+	t.Run("Packages", func(t *testing.T) {
+		dir, err := tool.Download(ctx, "example.com/hello", "v1.0.0", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		packages, err := tool.Packages(ctx, dir, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := map[string]string{"example.com/hello/cmd/hello": "main", "example.com/hello/lib": "lib"}
+		if len(packages) != len(want) {
+			t.Fatalf("Packages() = %+v", packages)
+		}
+		for _, p := range packages {
+			if want[p.ImportPath] != p.Name {
+				t.Errorf("Packages() has %+v", p)
+			}
+		}
+	})
 	t.Run("a module that does not exist", func(t *testing.T) {
 		err := tool.Install(ctx, "example.com/missing/cmd/x@latest", binDir, nil)
 		meta := errtest.Route(t, err, "Tool.Install.GoInstallFailed")

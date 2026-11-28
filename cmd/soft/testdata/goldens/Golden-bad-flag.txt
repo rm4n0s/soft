@@ -7,7 +7,10 @@ soft: The command line is not right: flag provided but not defined: -nope. Run w
 Usage: soft [flags] <command> [command flags] [arguments]
 
 Commands:
-  install [--no-desktop] <package>[@<version>]...   build and install packages, with menu entries
+  install [--no-desktop] [--app <name>]... [--all] <path>[@<version>]...
+                                                    build and install a repository's programs (it
+                                                    asks which; --app names them, --all takes all)
+                                                    or packages, with menu entries
   update [--check] [<name>...]                      install what is outdated; --check only looks
   list [--json]                                     the installed programs
   info <name>                                       everything Soft knows of one program

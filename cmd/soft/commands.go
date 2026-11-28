@@ -72,7 +72,7 @@ func (c *cli) table(header []string, rows [][]string) {
 
 // install runs soft install.
 func (c *cli) install(ctx context.Context, a application, cf commandFlags, args []string) error {
-	results, err := a.Install(ctx, args, app.InstallOptions{NoDesktop: cf.noDesktop}, c.progress)
+	results, err := a.Install(ctx, args, app.InstallOptions{NoDesktop: cf.noDesktop, Pick: c.pick(cf)}, c.progress)
 	for _, r := range results {
 		c.printf("%s\n", app.InstallWords(r))
 		for _, w := range r.Warnings {

@@ -1,0 +1,202 @@
+package app
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/rm4n0s/errors"
+	"github.com/rm4n0s/soft/internal/core/errtest"
+)
+
+// notesModule is a module of an application and two command-line programs, at v1.3.0.
+func (f *fixture) notesModule(t *testing.T) {
+	t.Helper()
+	f.go_.add("github.com/someone/notes", "v1.3.0", []string{"tools/gen", "cmd/notes", "cmd/notes-sync"}, map[string]string{
+		"go.mod":    "module github.com/someone/notes",
+		"soft.toml": "[[app]]\ncmd = \"./cmd/notes\"\nname = \"Notes\"\ncomment = \"Writes notes\"\nid = \"io.github.someone.notes\"\n",
+	})
+	f.go_.libraries = []string{"internal/store"}
+}
+
+// asked records the questions of a Pick and answers with the packages of the choices at the
+// indexes it was given.
+type asked struct {
+	questions []PickQuestion
+	answer    []int
+	err       error
+}
+
+func (k *asked) pick(_ context.Context, q PickQuestion) ([]string, error) {
+	k.questions = append(k.questions, q)
+	var out []string
+	for _, i := range k.answer {
+		out = append(out, q.Choices[i].Package)
+	}
+	return out, k.err
+}
+
+// names are the programs of a list, in order.
+func names(a *App, t *testing.T) []string {
+	t.Helper()
+	programs, err := a.Programs(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, p := range programs {
+		out = append(out, p.Name+" "+p.Version+" "+p.Query)
+	}
+	return out
+}
+
+func TestPickingFromAModule(t *testing.T) {
+	f := newFixture(t)
+	f.notesModule(t)
+	a := f.open(t, nil)
+	k := &asked{answer: []int{0, 2}}
+	results, err := a.Install(context.Background(), []string{"github.com/someone/notes"}, InstallOptions{Pick: k.pick}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(k.questions) != 1 {
+		t.Fatalf("%d questions", len(k.questions))
+	}
+	q := k.questions[0]
+	var choices []string
+	for _, c := range q.Choices {
+		choices = append(choices, PickWords(c))
+	}
+	want := []string{"Notes (io.github.someone.notes): Writes notes", "notes-sync: a command-line program", "gen: a command-line program"}
+	if q.Module != "github.com/someone/notes" || q.Version != "v1.3.0" || !slices.Equal(choices, want) {
+		t.Errorf("question %s %s %q", q.Module, q.Version, choices)
+	}
+	if PickHeader(q) != "github.com/someone/notes v1.3.0 has 3 programs:" || !q.Choices[1].Terminal || q.Choices[0].Terminal {
+		t.Errorf("header %q, terminals %v %v", PickHeader(q), q.Choices[0].Terminal, q.Choices[1].Terminal)
+	}
+	if len(results) != 2 || results[0].Menu != "Notes" || results[1].Name != "gen" {
+		t.Errorf("results %+v", results)
+	}
+	if got := names(a, t); !slices.Equal(got, []string{"gen v1.3.0 latest", "notes v1.3.0 latest"}) {
+		t.Errorf("installed %q", got)
+	}
+}
+
+func TestPickingIsNotAskedForOneProgram(t *testing.T) {
+	f := newFixture(t)
+	f.appModule(t, "v1.0.0")
+	a := f.open(t, nil)
+	k := &asked{}
+	if _, err := a.Install(context.Background(), []string{"github.com/someone/app@v1"}, InstallOptions{Pick: k.pick}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if len(k.questions) != 0 {
+		t.Errorf("one program was asked about: %+v", k.questions)
+	}
+	if got := names(a, t); !slices.Equal(got, []string{"app v1.0.0 v1"}) {
+		t.Errorf("installed %q", got)
+	}
+}
+
+func TestAModuleWithoutSoftToml(t *testing.T) {
+	f := newFixture(t)
+	f.go_.add("example.com/tools", "v0.2.0", []string{"cmd/a", "cmd/b"}, map[string]string{"go.mod": "module example.com/tools"})
+	a := f.open(t, nil)
+	k := &asked{answer: []int{1}}
+	if _, err := a.Install(context.Background(), []string{"example.com/tools"}, InstallOptions{Pick: k.pick}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if len(k.questions) != 1 || len(k.questions[0].Choices) != 2 || k.questions[0].Choices[0].Program != "a" {
+		t.Errorf("questions %+v", k.questions)
+	}
+	if got := names(a, t); !slices.Equal(got, []string{"b v0.2.0 latest"}) {
+		t.Errorf("installed %q", got)
+	}
+}
+
+func TestAPackageIsInstalledAsBefore(t *testing.T) {
+	f := newFixture(t)
+	f.notesModule(t)
+	a := f.open(t, nil)
+	if _, err := a.Install(context.Background(), []string{"github.com/someone/notes/cmd/notes-sync@v1.3.0"}, InstallOptions{}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := names(a, t); !slices.Equal(got, []string{"notes-sync v1.3.0 v1.3.0"}) {
+		t.Errorf("installed %q", got)
+	}
+}
+
+func TestPickingRefusals(t *testing.T) {
+	ctx := context.Background()
+	tests := []struct {
+		name  string
+		pick  Pick
+		route string
+	}{
+		{"nothing can ask", nil, "App.Install->App.expand->App.pickFrom.InstallPickNeeded"},
+		{"nothing picked", (&asked{}).pick, "App.Install->App.expand->App.pickFrom.InstallNothingPicked"},
+		{"a program the module does not have", func(context.Context, PickQuestion) ([]string, error) {
+			return []string{"github.com/someone/notes/cmd/evil"}, nil
+		}, "App.Install->App.expand->App.pickFrom.InstallPickInvalid"},
+		{"the question fails", func(context.Context, PickQuestion) ([]string, error) {
+			return nil, errors.New("TestPickFailed", "the terminal went away")
+		}, "TestPickFailed"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newFixture(t)
+			f.notesModule(t)
+			a := f.open(t, nil)
+			_, err := a.Install(ctx, []string{"github.com/someone/notes"}, InstallOptions{Pick: tt.pick}, nil)
+			meta := errtest.Route(t, err, tt.route)
+			if tt.pick == nil && meta["choices"] != "notes, notes-sync, gen" {
+				t.Errorf("choices %q", meta["choices"])
+			}
+			if got := names(a, t); len(got) != 0 {
+				t.Errorf("installed %q", got)
+			}
+		})
+	}
+	t.Run("a module with no program", func(t *testing.T) {
+		f := newFixture(t)
+		f.go_.add("example.com/lib", "v1.0.0", nil, map[string]string{"go.mod": "module example.com/lib"})
+		_, err := f.open(t, nil).Install(ctx, []string{"example.com/lib"}, InstallOptions{}, nil)
+		errtest.Route(t, err, "App.Install->App.expand->App.pickFrom.InstallNothingToPick")
+	})
+	t.Run("the module cannot be downloaded", func(t *testing.T) {
+		f := newFixture(t)
+		f.notesModule(t)
+		f.go_.failDownload["github.com/someone/notes"] = true
+		_, err := f.open(t, nil).Install(ctx, []string{"github.com/someone/notes"}, InstallOptions{}, nil)
+		errtest.Route(t, err, "App.Install->App.expand->App.pickFrom->App.choices->fakeGo.Download.FakeGoDownloadFailed")
+	})
+}
+
+func TestTheChoicesAreBounded(t *testing.T) {
+	f := newFixture(t)
+	var packages []string
+	for i := range maxChoices + 20 {
+		packages = append(packages, fmt.Sprintf("cmd/p%03d", i))
+	}
+	f.go_.add("example.com/many", "v1.0.0", packages, map[string]string{"go.mod": "module example.com/many"})
+	k := &asked{answer: []int{0}}
+	if _, err := f.open(t, nil).Install(context.Background(), []string{"example.com/many"}, InstallOptions{Pick: k.pick}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(k.questions[0].Choices); n != maxChoices {
+		t.Errorf("%d choices", n)
+	}
+}
+
+func TestPickWordsAreSafe(t *testing.T) {
+	c := Choice{Program: "x", App: "App\x1b[2J", ID: "id", Comment: "line\nbreak"}
+	if w := PickWords(c); strings.ContainsAny(w, "\x1b\n") {
+		t.Errorf("PickWords = %q", w)
+	}
+	q := PickQuestion{Module: "example.com/\x1b", Version: "v1", Choices: []Choice{c}}
+	if h := PickHeader(q); strings.Contains(h, "\x1b") || !strings.HasSuffix(h, "has 1 program:") {
+		t.Errorf("PickHeader = %q", h)
+	}
+}

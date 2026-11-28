@@ -41,6 +41,11 @@ const (
 	TagDownloadFailed        = "GoDownloadFailed"
 	TagDownloadAnswerInvalid = "GoDownloadAnswerInvalid"
 	TagDownloadCancelled     = "GoDownloadCancelled"
+	TagPackagesDirInvalid    = "GoPackagesDirInvalid"
+	TagPackagesStartFailed   = "GoPackagesStartFailed"
+	TagPackagesFailed        = "GoPackagesFailed"
+	TagPackagesAnswerInvalid = "GoPackagesAnswerInvalid"
+	TagPackagesCancelled     = "GoPackagesCancelled"
 )
 
 // Limits of what is kept of the Go command's output (docs/SPEC.md §7.1).
@@ -250,6 +255,46 @@ func (t Tool) Download(ctx context.Context, module, version string, out Output) 
 			"module", module, "version", version, "error", errorText(a.Error))
 	}
 	return a.Dir, nil
+}
+
+// Package is a package of a module, as go list names it.
+type Package struct {
+	// ImportPath is the package's import path.
+	ImportPath string
+	// Name is its name: "main" for a program.
+	Name string
+}
+
+// Packages lists the packages of the module whose source is in dir: go list -e -json ./... in
+// dir, with -mod=readonly and without a go.work. It runs nothing of the module; it may download
+// the module's dependencies. A package that has errors is still listed when its name is known.
+func (t Tool) Packages(ctx context.Context, dir string, out Output) ([]Package, error) {
+	if !filepath.IsAbs(dir) {
+		return nil, errors.New(TagPackagesDirInvalid, "the module's folder is not an absolute path", "dir", dir)
+	}
+	in := t
+	in.WorkDir = dir
+	res := in.run(ctx, storage.Env{"GOWORK": "off"}, out, "list", "-mod=readonly", "-e", "-json=ImportPath,Name", "./...")
+	switch {
+	case ctx.Err() != nil:
+		return nil, errors.NewErr(TagPackagesCancelled, ctx.Err()).SetMetadata("dir", dir)
+	case res.startErr != nil:
+		return nil, errors.NewErr(TagPackagesStartFailed, res.startErr).SetMetadata("path", t.Path)
+	case res.exitErr != nil:
+		return nil, errors.NewErr(TagPackagesFailed, res.exitErr).SetMetadata("dir", dir, "output", res.tail)
+	}
+	var packages []Package
+	dec := json.NewDecoder(bytes.NewReader(res.stdout))
+	for dec.More() {
+		var p Package
+		if err := dec.Decode(&p); err != nil {
+			return nil, errors.NewErr(TagPackagesAnswerInvalid, err).SetMetadata("dir", dir)
+		}
+		if p.ImportPath != "" && !bad(p.ImportPath) {
+			packages = append(packages, p)
+		}
+	}
+	return packages, nil
 }
 
 // bad says whether a value must not be given to the Go command: empty, starting with "-" (it

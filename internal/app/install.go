@@ -33,6 +33,9 @@ const stagingPattern = ".soft-staging-*"
 type InstallOptions struct {
 	// NoDesktop installs the programs without menu entries (--no-desktop).
 	NoDesktop bool
+	// Pick asks which programs of a module to install; nil cannot ask, and a module of several
+	// programs then fails with InstallPickNeeded.
+	Pick Pick
 }
 
 // InstallResult is what an install did for one program.
@@ -80,6 +83,11 @@ func (a *App) Install(ctx context.Context, args []string, opts InstallOptions, p
 	if err != nil {
 		return nil, err
 	}
+	// Picking asks the user, so it is done before the lock is taken.
+	targets, err := a.expand(ctx, tool, parsed, opts.Pick, progress)
+	if err != nil {
+		return nil, err
+	}
 	bin, err := a.binDir(ctx)
 	if err != nil {
 		return nil, err
@@ -91,8 +99,8 @@ func (a *App) Install(ctx context.Context, args []string, opts InstallOptions, p
 	defer a.unlock(l)
 	var results []InstallResult
 	var errs []error
-	for _, arg := range parsed {
-		res, err := a.installOne(ctx, tool, bin, arg.String(), build{query: arg.Query, noDesktop: opts.NoDesktop}, progress)
+	for _, t := range targets {
+		res, err := a.installOne(ctx, tool, bin, t.arg, build{query: t.query, noDesktop: opts.NoDesktop}, progress)
 		results = append(results, res...)
 		if err != nil {
 			errs = append(errs, err)

@@ -1,0 +1,5 @@
+$ soft install --app nobody github.com/someone/suite
+--- exit status 1
+--- standard output
+--- standard error
+soft: github.com/someone/suite has no program named nobody; its programs are: notes, notes-sync, gen

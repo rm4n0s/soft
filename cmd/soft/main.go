@@ -113,7 +113,10 @@ func usage() string {
 	return `Usage: soft [flags] <command> [command flags] [arguments]
 
 Commands:
-  install [--no-desktop] <package>[@<version>]...   build and install packages, with menu entries
+  install [--no-desktop] [--app <name>]... [--all] <path>[@<version>]...
+                                                    build and install a repository's programs (it
+                                                    asks which; --app names them, --all takes all)
+                                                    or packages, with menu entries
   update [--check] [<name>...]                      install what is outdated; --check only looks
   list [--json]                                     the installed programs
   info <name>                                       everything Soft knows of one program
@@ -165,7 +168,21 @@ func (c *cli) warnf(format string, args ...any) {
 
 // commandFlags are the flags of the commands; each command takes only its own.
 type commandFlags struct {
-	noDesktop, check, json, yes, last bool
+	noDesktop, check, json, yes, last, all bool
+	// apps are the --app values: programs to pick from a module, by name or id.
+	apps listFlag
+}
+
+// listFlag is a flag that may be given several times.
+type listFlag []string
+
+// String is the values, for the flag package.
+func (l *listFlag) String() string { return strings.Join(*l, ",") }
+
+// Set adds a value.
+func (l *listFlag) Set(v string) error {
+	*l = append(*l, v)
+	return nil
 }
 
 // parseArgs parses flags anywhere among the arguments: it returns what is not a flag, in order.
@@ -226,6 +243,8 @@ func run(ctx context.Context, args []string, env storage.Env, in input, stdout, 
 	switch command {
 	case "install":
 		fs.BoolVar(&cf.noDesktop, "no-desktop", false, "")
+		fs.Var(&cf.apps, "app", "")
+		fs.BoolVar(&cf.all, "all", false, "")
 		min, max = 1, -1
 	case "update":
 		fs.BoolVar(&cf.check, "check", false, "")

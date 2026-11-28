@@ -402,3 +402,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: none (the step has no proof item)
 - **Manual checks**: none
 - **Glutter issues**: none
+
+## Step 8.1: A repository as the argument, and the picker
+- **Date**: 2026-11-28
+- **Branch**: feat/step-8.1-pick
+- **Summary**: an install argument may name a module (a repository). When the Go command knows a module at the path (`go list -m`), Soft downloads it and lists its programs: the `[[app]]` entries of its `soft.toml` in their order, then its other `main` packages by path (`gotool.Packages`: `go list -mod=readonly -e -json=ImportPath,Name ./...` in the module's folder, without a go.work; at most 100). One program is taken without asking; several are asked through `InstallOptions.Pick` before the lock is taken, and the picked packages are installed at the module's version, remembering the query the user gave. A package path or a pattern is installed as before. `soft install` asks on a terminal (`Install which? (numbers separated by commas, or "all")`), and takes `--app <name|id>` (repeatable) and `--all`; without a terminal and without them, a module of several programs fails with `InstallPickNeeded`, which names them. `app.PickHeader` and `app.PickWords` give the words, made safe.
+- **Decisions**: the question whether an argument is a module prints nothing; when it fails, the argument is a package and `go install` says what is wrong with it. A program without an `[[app]]` is marked as one that runs in a terminal (for Open, step 8.2). An answer with nothing picked is `InstallNothingPicked`, as a no to a review is.
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests as a release build, error tags).
+- **Tests**: `gotool.Packages` with a fake Go command (its arguments, folder and `GOWORK`; an import path that starts with `-` left out; each failure by its route) and with the real one. Over the fake Go command: a module of an application, two command-line programs and a library (the order, the words, the query remembered); a module of one program (no question); a module without `soft.toml`; a package path as before; nothing can ask, nothing picked, a package the module does not have, a question that fails, a module with no program, a module that cannot be downloaded, more than 100 programs. With the real `go` and the proxy on disk, a module of two programs of which one is picked. `soft` goldens of the question, `--all`, `--app` by name and id, an unknown `--app`, a wrong number, nothing picked and no terminal; the answers read (`chosen`).
+- **Proof**: none (the step has no proof item)
+- **Manual checks**: none
+- **Glutter issues**: none

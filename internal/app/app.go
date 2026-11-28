@@ -35,6 +35,8 @@ type GoTool interface {
 	Resolve(ctx context.Context, module, query string, out gotool.Output) (gotool.Version, error)
 	// Download returns the folder of a module version's source.
 	Download(ctx context.Context, module, version string, out gotool.Output) (string, error)
+	// Packages lists the packages of the module whose source is in dir.
+	Packages(ctx context.Context, dir string, out gotool.Output) ([]gotool.Package, error)
 }
 
 // Keyring is where the API key is kept (keyring.Keyring); tests give a fake.

@@ -46,8 +46,36 @@ func (f *fakeApp) record(call string, args ...any) {
 	f.calls = append(f.calls, strings.TrimSpace(call+" "+fmt.Sprint(args...)))
 }
 
-func (f *fakeApp) Install(_ context.Context, args []string, opts app.InstallOptions, progress app.Progress) ([]app.InstallResult, error) {
+// suite is the question of picking from the module github.com/someone/suite.
+var suite = app.PickQuestion{Module: "github.com/someone/suite", Version: "v1.3.0", Choices: []app.Choice{
+	{Package: "github.com/someone/suite/cmd/notes", Program: "notes", App: "Notes", ID: "io.github.someone.notes", Comment: "Writes notes"},
+	{Package: "github.com/someone/suite/cmd/notes-sync", Program: "notes-sync", Terminal: true},
+	{Package: "github.com/someone/suite/tools/gen", Program: "gen", Terminal: true},
+}}
+
+func (f *fakeApp) Install(ctx context.Context, args []string, opts app.InstallOptions, progress app.Progress) ([]app.InstallResult, error) {
 	f.record("install", args, opts.NoDesktop)
+	if args[0] == suite.Module {
+		if opts.Pick == nil {
+			return nil, errors.New(app.TagInstallPickNeeded, "x", "module", suite.Module, "choices", "notes, notes-sync, gen")
+		}
+		packages, err := opts.Pick(ctx, suite)
+		if err != nil {
+			return nil, err
+		}
+		if len(packages) == 0 {
+			return nil, errors.New(app.TagInstallNothingPicked, "x", "module", suite.Module)
+		}
+		var results []app.InstallResult
+		for _, p := range packages {
+			for _, c := range suite.Choices {
+				if c.Package == p {
+					results = append(results, app.InstallResult{Name: c.Program, After: suite.Version, Menu: c.App})
+				}
+			}
+		}
+		return results, nil
+	}
 	progress(app.Stage{Subject: args[0], Stage: app.Building})
 	progress(app.Output{Subject: args[0], Line: "go: downloading github.com/someone/app v1.4.2"})
 	return []app.InstallResult{
@@ -269,6 +297,13 @@ func TestCommandsGolden(t *testing.T) {
 		{"install", &fakeApp{}, []string{"install", "github.com/someone/app/cmd/app", "example.com/tool@v0.3.0"}},
 		{"install-quiet", &fakeApp{}, []string{"--quiet", "install", "github.com/someone/app/cmd/app"}},
 		{"install-failed", &fakeApp{failWith: failure}, []string{"install", "example.com/broken"}},
+		{"install-pick", &fakeApp{terminal: true, answers: []string{"1, 3"}}, []string{"install", "github.com/someone/suite"}},
+		{"install-pick-all", &fakeApp{}, []string{"install", "--all", "github.com/someone/suite"}},
+		{"install-pick-app", &fakeApp{}, []string{"install", "--app", "notes-sync", "--app", "io.github.someone.notes", "github.com/someone/suite"}},
+		{"install-pick-app-unknown", &fakeApp{}, []string{"install", "--app", "nobody", "github.com/someone/suite"}},
+		{"install-pick-invalid", &fakeApp{terminal: true, answers: []string{"7"}}, []string{"install", "github.com/someone/suite"}},
+		{"install-pick-nothing", &fakeApp{terminal: true, answers: []string{""}}, []string{"install", "github.com/someone/suite"}},
+		{"install-pick-no-terminal", &fakeApp{}, []string{"install", "github.com/someone/suite"}},
 		{"update-check", &fakeApp{failWith: failure}, []string{"update", "--check"}},
 		{"update", &fakeApp{}, []string{"update"}},
 		{"list", &fakeApp{}, []string{"list"}},

@@ -15,7 +15,8 @@ soft remove viewer
 - Soft remembers what it installed and the version you asked for (`latest`, `v1`, a branch), and `soft update` asks the Go command what that means now. An exact version such as `@v1.4.2` pins a program.
 - Give it a repository and pick among its programs: the desktop applications first, with their names and logos, then the command-line programs. A package path works as with `go install`.
 - It opens what it installed when you ask, a command-line program in a terminal window.
-- Discover lists Soft's featured applications and searches GitHub for more: the repositories with the topic `soft-app`, or all Go repositories. Each result says which desktop applications its `soft.toml` gives, and installs, or is reviewed, from there.
+- Discover lists the applications of the GitHub users and organizations you add as profiles (Soft's author at first), private ones too when a profile has a token, and searches GitHub for more: the repositories with the topic `soft-app`, or all Go repositories. Each result says which desktop applications its `soft.toml` gives, and installs, or is reviewed, from there.
+- Soft updates itself like any program it installed (`soft update --self`, or "Update Soft"), and any failure can be copied to the clipboard for a bug report.
 - It needs no root: everything it writes is in your own folders.
 - An application whose `soft.toml` lists `android` among its platforms also goes onto an Android phone connected by USB: Soft builds it with the application's own Android tool (Glutter's `glutter-android`, or `gomobile`), signs it with your key and installs, updates, opens and removes it there through `adb`.
 - When you ask, Claude reviews an installed program's code for vulnerabilities and risky behavior, or finds out about the program and its developer. You choose the model, your API key stays in the desktop's keyring, and Soft says what it will send and asks before anything leaves your computer.
@@ -46,12 +47,13 @@ The first line installs the command line; with it, Soft installs its own desktop
 | Command | What it does |
 |---|---|
 | `soft install [--no-desktop] [--app <name>]... [--all] <path>[@<version>]...` | Build and install a repository's programs (it asks which) or packages, with menu entries for desktop applications |
-| `soft update [--check] [<name>...]` | Install what is outdated; `--check` only looks |
+| `soft update [--check] [--self] [<name>...]` | Install what is outdated; `--check` only looks; `--self` updates Soft's own programs |
 | `soft list [--json]` | The installed programs and what the last check found |
 | `soft info <name>` | Everything Soft knows of one program, its menu files among it |
 | `soft remove <name>...` | Take programs, their menu entries and their icons away |
 | `soft open <name>` | Start an installed program; one without a window opens in a terminal |
-| `soft search [--all] [--json] [<words>...]` | Soft's featured repositories, or GitHub's search of `soft-app` repositories (`--all`: all Go ones) |
+| `soft search [--all] [--json] [<words>...]` | The `soft-app` repositories of your profiles, or GitHub's search of `soft-app` repositories (`--all`: all Go ones) |
+| `soft profile [add [--token] <login> \| edit [--login <new>] [--token \| --no-token] <login> \| remove <login>]` | The GitHub users and organizations Discover lists; a token also lists their private repositories |
 | `soft github key [set \| remove]` | Store or remove a GitHub token in the keyring (optional: more searches a minute) |
 | `soft android devices` | The phones `adb` sees, and whether each is ready |
 | `soft android install [--device <serial>] [--app <name>]... [--all] [--yes] <path>[@<version>]...` | Build an application for the phone, sign it with your key and install it there (asks first) |
@@ -92,7 +94,7 @@ Give your repository the topic `soft-app` on GitHub, so that Discover finds it.
 
 ## Security
 
-Soft treats every module as written by a stranger: a module never chooses what is run or where a file goes, everything it reads is bounded, and no text of a module, or of GitHub's answers, reaches your terminal or a menu entry unchecked. Soft opens no web address. Your GitHub token stays in the keyring, as your Claude key and your Android signing key do, and goes to `api.github.com` only. An app for a phone is built by Glutter's or Go's own tool, never by code of the module, and Soft never touches an app on a phone that it did not install there. [docs/SECURITY.md](docs/SECURITY.md) has each rule and the tests that prove it.
+Soft treats every module as written by a stranger: a module never chooses what is run or where a file goes, everything it reads is bounded, and no text of a module, or of GitHub's answers, reaches your terminal or a menu entry unchecked. Soft opens no web address. Your GitHub tokens stay in the keyring, as your Claude key and your Android signing key do, and go to `api.github.com` only; a private module is fetched by git with your own access, never with them. An app for a phone is built by Glutter's or Go's own tool, never by code of the module, and Soft never touches an app on a phone that it did not install there. [docs/SECURITY.md](docs/SECURITY.md) has each rule and the tests that prove it.
 
 ## License
 

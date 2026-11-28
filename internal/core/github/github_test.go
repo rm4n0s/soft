@@ -444,6 +444,11 @@ func TestRedirectsAreNotFollowed(t *testing.T) {
 	errtest.Route(t, err, "Client.Search.GitHubRefused")
 	_, _, err = c.Raw(context.Background(), "someone", "notes", "main", "soft.toml")
 	errtest.Route(t, err, "Client.Raw.GitHubRawRefused")
+	f.contents = func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, other.URL+"/contents", http.StatusFound)
+	}
+	_, _, err = c.Contents(context.Background(), "acme", "secret", "main", "soft.toml")
+	errtest.Route(t, err, "Client.Contents.GitHubContentsRefused")
 	mu.Lock()
 	defer mu.Unlock()
 	if len(reached) != 0 {

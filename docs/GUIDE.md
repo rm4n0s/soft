@@ -112,11 +112,16 @@ soft list                 # name, version, query, menu entry, and what the last 
 soft update --check       # look for updates; changes nothing
 soft update               # install every update
 soft update viewer        # only this one
+soft update --self        # update Soft's own programs
 soft info viewer          # everything Soft knows of it, its files among it
 soft remove viewer        # the program, its menu entry and its icons
 soft open viewer          # start it; a command-line program opens in a terminal
 
-soft search               # Soft's featured repositories
+soft search               # the soft-app repositories of your profiles
+soft profile              # the GitHub users and organizations Discover lists
+soft profile add acme     # add one; --token also reads a token for its private repositories
+soft profile edit --token acme      # set or replace its token (--no-token removes it, --login renames)
+soft profile remove acme  # remove it and its token
 soft search image viewer  # GitHub's repositories with the topic soft-app that match the words
 soft search --all viewer  # all Go repositories that match
 soft github key set       # store a GitHub token in the desktop's keyring (optional)
@@ -176,14 +181,36 @@ soft android key import --replace ~/other.pem   # replace the stored key (asks: 
 
 ### Discover: finding applications on GitHub
 
-Discover lists **Soft's featured applications** (the repositories of Soft's author with the topic `soft-app`) and **searches GitHub** for more: among the repositories with the topic `soft-app`, or among all Go repositories (`--all`, `Tab` in `tsoft`, the chip "All Go repositories" in `gsoft`). Each result shows its stars, its last update, its license, whether it is archived, its address (shown, never opened) and, for the first 20, what Soft read from its default branch: the desktop applications of its `soft.toml` and their platforms, "no soft.toml" (it installs as command-line programs), or why its `soft.toml` is refused, and its module path when it is not the repository's. From a result:
+Discover lists **the applications of your profiles** (the repositories with the topic `soft-app` of the GitHub users and organizations you added; a new Soft has `rm4n0s`, Soft's author, which you may remove) and **searches GitHub** for more: among the repositories with the topic `soft-app`, or among all Go repositories (`--all`, `Tab` in `tsoft`, the chip "All Go repositories" in `gsoft`). Each result shows its stars, its last update, its license, whether it is archived, its address (shown, never opened) and, for the first 20, what Soft read from its default branch: the desktop applications of its `soft.toml` and their platforms, "no soft.toml" (it installs as command-line programs), or why its `soft.toml` is refused, and its module path when it is not the repository's. From a result:
 
 - **Install** installs its module, at its latest version, through the same choice of programs as `soft install` of a repository; `soft install <module>` does the same from the command line.
 - **Review…** and **About…** ask Claude about the module before you install it (`soft review <module>`, `soft about <module>`), as for an installed program; the reports are kept by module.
 
-Only the words you typed (256 characters at most) go to GitHub, with the topic or the language added, when you search; never as you type. The topic `soft-app` is set by each repository's author, so a result is a stranger's code like any module: read what its `soft.toml` says and ask for a review when in doubt.
+Only the words you typed (256 characters at most) and the logins of your profiles go to GitHub, with the topic or the language added, when you search; never as you type. The topic `soft-app` is set by each repository's author, so a result is a stranger's code like any module: read what its `soft.toml` says and ask for a review when in doubt.
 
 **A GitHub token** is optional. Without one, GitHub allows 10 searches a minute; when the limit is reached, Soft says until when. With a token, GitHub allows 30. Make a fine-grained token on GitHub (Settings, Developer settings, Personal access tokens) with the access "Public repositories" and no permission: Soft only searches public repositories. Store it with `soft github key set`, or paste it into the settings of `tsoft` or `gsoft`; it is kept in the desktop's keyring and sent to `api.github.com` only. `soft github key remove` removes it.
+
+### Profiles: your own and private applications
+
+A **profile** is a GitHub user or organization whose repositories with the topic `soft-app` Discover lists first. Add, edit and remove profiles with `soft profile`, with `Ctrl+P` on Discover in `tsoft`, or with the chips of Discover in `gsoft` (tap one to edit it, its × removes it, "Add profile…" adds one); 20 at most.
+
+**Private repositories.** Give a profile a token, and Discover lists the private repositories that the token can read too, and reads their `soft.toml` and `go.mod` through GitHub's API with it. Make a fine-grained token on GitHub (Settings, Developer settings, Personal access tokens) for that user or organization, with read access to "Contents" and "Metadata" of the repositories you want listed. It is kept in the desktop's keyring, one item per profile, and sent to `api.github.com` only; the database keeps only whether a profile has one. Removing the profile removes its token.
+
+**Installing a private module** is the Go command's work, with your own git access, as `go install` of a private module is: Soft gives the Go command `GOPRIVATE` with your own value followed by `github.com/<login>/*` of each profile with a token, so that those modules are fetched from their repository and their names go to no proxy or checksum database. Git then needs access to the repository: an SSH key on GitHub and
+
+```sh
+git config --global url."git@github.com:".insteadOf "https://github.com/"
+```
+
+or a credential helper that knows a token (`gh auth setup-git` does it). Soft never gives a profile's token to git. When git has no access, the install fails with the Go command's output, which says why.
+
+### Copying an error
+
+When something fails, you can copy what failed, to paste it into a bug report: `y` in `tsoft` (`Ctrl+Y` where `y` would be typed into a field), "Copy" in `gsoft`'s failure dialog and beside Discover's failure. The text is the sentence Soft showed, the Tag and route of each error, and the output of the operation that failed. It holds no key or token: no error of Soft ever does.
+
+### Updating Soft
+
+`soft update --self`, the row "Soft" at the end of `tsoft`'s settings (`Enter`), and "Update Soft" in `gsoft`'s settings update Soft's own programs (`soft`, `tsoft` and `gsoft`, those that Soft installed) like any other program: to what their version query means now. When a check found a newer Soft, `gsoft` shows a banner on Programs with "Update Soft". A program that runs keeps running as it was: the new version runs from its next start. Soft programs installed with `go install` only are not Soft's to update: install them with `soft install github.com/rm4n0s/soft` (it asks which) to update them from Soft.
 
 ### Reviews and about: asking Claude
 
@@ -219,8 +246,9 @@ The last review and the last about of each program are kept: `soft info` shows t
 | `o` | Open the selected program; one that needs a terminal opens in a new terminal window |
 | `l` | The whole output of the last install, check, update or remove |
 | `p` | Phones: the phones (`Tab` chooses one) and the apps Soft installed on the chosen phone, with `i`, `c`, `u`, `U`, `d` and `o` as on the list; `p` again asks `adb` again; before each build a page says what will be built and asks (`y` builds) |
-| `/` | Discover: type words and `Enter` searches, `Tab` switches between `soft-app` and all Go repositories, `↓` goes into the results; there `Enter` installs the selected one, `r` and `a` review it or find out about it, and `/` goes back to the field |
-| `s` | The settings: `Enter` or `Space` changes the selected one, and opens a field for the terminal; `Enter` on the key's or the GitHub token's row asks for it, drawn as `•` |
+| `/` | Discover: your profiles above the results; type words and `Enter` searches, `Tab` switches between `soft-app` and all Go repositories, `↓` goes into the results; there `Enter` installs the selected one, `r` and `a` review it or find out about it, and `/` goes back to the field. `Ctrl+P` opens the profiles: `a` adds, `e` edits (the login, the token drawn as `•`, a switch that removes a stored token), `d` removes |
+| `y`, `Ctrl+Y` | Copy the failure shown to the clipboard |
+| `s` | The settings: `Enter` or `Space` changes the selected one, and opens a field for the terminal; `Enter` on the key's or the GitHub token's row asks for it, drawn as `•`; `Enter` on the last row, "Soft", updates Soft |
 | `?` | Every key |
 | `Esc` | Back |
 | `q`, `Ctrl+C` | Quit; asks while something runs, and quitting cancels it |
@@ -229,7 +257,7 @@ One install, check, update or remove runs at a time; while it runs, the lower pa
 
 ### The desktop app: `gsoft`
 
-`gsoft` has four pages. **Programs** lists your programs with their icons, versions and states, with Update, Open and Remove on each row, and Install…, Check for updates and Update all above the list; a click on a row shows its details beside it, with Open, "Review the code…" and "About…" and the reports kept. Installing a repository of several programs asks which in a dialog with a checkbox, an icon, a name, an id and a comment for each. While an operation runs, a progress bar shows its stage, the Go command's output can be opened, and Cancel stops it. **Discover** has a search field, the chip "All Go repositories" and Refresh, and a card for each result with Install, Review… and About…; it shows the featured applications when it is first opened. **Phones** asks `adb` for the phones when it is shown and on Refresh, has a menu to choose one when there are several, and lists the apps Soft installed on the chosen phone with Update, Open and Remove, and "Install on phone…" and "Check for updates" above them; before each build a dialog says what will be built and asks. **Settings** has every setting below, the terminal (a field and Save), the Claude API key and the GitHub token (each a field that hides what you type, Save and Remove), the Android signing key (whether it is stored, Export… and Import…), the folders and the version.
+`gsoft` has four pages. **Programs** lists your programs with their icons, versions and states, with Update, Open and Remove on each row, and Install…, Check for updates and Update all above the list; a click on a row shows its details beside it, with Open, "Review the code…" and "About…" and the reports kept. Installing a repository of several programs asks which in a dialog with a checkbox, an icon, a name, an id and a comment for each. While an operation runs, a progress bar shows its stage, the Go command's output can be opened, and Cancel stops it. **Discover** has a search field, the chip "All Go repositories" and Refresh, a chip for each profile and "Add profile…", and a card for each result with Install, Review… and About…; it shows your profiles' applications when it is first opened. **Phones** asks `adb` for the phones when it is shown and on Refresh, has a menu to choose one when there are several, and lists the apps Soft installed on the chosen phone with Update, Open and Remove, and "Install on phone…" and "Check for updates" above them; before each build a dialog says what will be built and asks. **Settings** has every setting below, the terminal (a field and Save), the Claude API key and the GitHub token (each a field that hides what you type, Save and Remove), the Android signing key (whether it is stored, Export… and Import…), the folders, and the version with "Update Soft". A failure is shown in a dialog with Copy and Details.
 
 - **The tray.** With the setting `tray.enabled` and a desktop that shows tray icons (KDE Plasma, Xfce, and GNOME with the AppIndicator extension), `gsoft` keeps an icon in the tray. It gets a dot when updates are available; its menu has Show, Check for updates, Update all and Quit. The window's close button then hides the window, and Quit of the menu ends `gsoft`.
 - **Checks by itself.** With `updates.check`, `gsoft` looks for updates when it starts and at the interval you chose, also while it is hidden, and with `notify.updates` shows a notification when it found some. It never installs an update without you.

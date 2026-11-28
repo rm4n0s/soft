@@ -242,14 +242,17 @@ Go command and the picker, as `soft install` of that path is.
 ## The words sent to GitHub
 
 GitHub's search gets the words the user typed, at most 256 characters on one line, with the topic
-`soft-app` or the language Go added, and nothing else of the user: no program they installed, no
-setting, no file. A search is sent when the user asks for it (`soft search`; Enter or Tab in the TUI; Enter,
-Refresh or the chip "All Go repositories" in the desktop app), never as they type, and the Discover page reads the featured
-list once while a program runs.
+`soft-app` or the language Go added, and the logins of the profiles the user added, and nothing
+else of the user: no program they installed, no setting, no file. A login is checked before it
+goes into a query (1 to 39 letters, digits and `-`), so it cannot add a qualifier of its own. A
+search is sent when the user asks for it (`soft search`; Enter or Tab in the TUI; Enter, Refresh
+or the chip "All Go repositories" in the desktop app), never as they type, and the Discover page
+reads the profiles' list once while a program runs, and again when the profiles change.
 
 - [`TestFeaturedAndSearch`](../internal/app/discover_test.go): the query is the words and the qualifier; words too long or with a control character are refused before anything is sent.
 - [`TestSearchFailures`](../internal/core/github/github_test.go): an empty query, one too long or one on two lines is refused, by its route.
-- [`TestDiscoverReadsTheProfilesListOnce`](../internal/gui/discover_test.go) and [`TestDiscoverGolden`](../internal/tui/discover_test.go): the featured list is asked for once, and again only on Refresh.
+- [`TestDiscoverReadsTheProfilesListOnce`](../internal/gui/discover_test.go) and [`TestDiscoverGolden`](../internal/tui/discover_test.go): the profiles' list is asked for once, and again only on Refresh.
+- [`TestValidLogin`](../internal/core/github/github_test.go), [`TestProfilesThatAreRefused`](../internal/app/profiles_test.go) and [`TestTheProfilesSearches`](../internal/app/profiles_test.go): a login with a space, a qualifier, a `-` at an end or too long is refused before it is kept; the queries hold the logins and the topic only, and no profile asks GitHub nothing.
 
 ## The GitHub token is in the keyring only and goes to api.github.com only
 
@@ -268,6 +271,46 @@ keyring that cannot be read searches without a token.
 - [`TestGitHubToken`](../internal/app/discover_test.go) and [`TestAKeyringThatFailsSearchesWithoutAToken`](../internal/app/discover_test.go): the log says that a token was stored, never the token; a keyring that fails sends no token.
 - [`TestTheGitHubTokenIsNeverPrinted`](../cmd/soft/search_test.go): `soft github key`, `soft github key set` and `soft github key remove` print the token nowhere, and `set` stores it as it was typed.
 - [`TestTheTokenField`](../internal/tui/discover_test.go) and [`TestTheGitHubToken`](../internal/gui/discover_test.go): the TUI draws a `•` for each character and the desktop app shows the token in no text; both forget it once it is stored.
+
+## The tokens of the profiles are in the keyring only and go to api.github.com only
+
+A profile may have a token so that Discover lists and reads its private repositories. The token
+is an item of its own in the Secret Service, found by the profile's login; the database keeps
+only whether there is one. It is read when a search of that profile is made, or when a private
+result that it found is read, and sent in the `Authorization` header to `https://api.github.com`
+only: the search, and the files of a private repository through the API's contents endpoint. A
+public result's files come from the raw files, without any token; no redirect is followed. The
+token never reaches git, the Go command, the database, the log, an error, a setting, a file or
+the screen; a rename moves it to the new login's item, and removing the profile removes it.
+
+- [`TestProfilesTokensApart`](../internal/core/keyring/keyring_test.go): each profile's token is an item apart, found by its login in any case, beside the GitHub token; removing one keeps the others.
+- [`TestTheProfiles`](../internal/core/store/profiles_test.go): the table `profiles` keeps the login and whether there is a token, never the token.
+- [`TestContents`](../internal/core/github/github_test.go) and [`TestRedirectsAreNotFollowed`](../internal/core/github/github_test.go): a private file goes to the API with the token, never to the raw server, and a redirect is refused.
+- [`TestAProfilesTokenIsInTheKeyringOnly`](../internal/app/profiles_test.go): the token goes to its profile's search and its private files only; the Go command, the database and the log never get it, and a refused token is in no error.
+- [`TestTheProfilesOfDiscover`](../internal/app/profiles_test.go): a rename moves the token, removing the token or the profile removes its item.
+- [`TestAProfilesTokenIsNeverPrinted`](../cmd/soft/search_test.go), [`TestProfilesGolden`](../internal/tui/profiles_test.go) and [`TestTheProfilesButtons`](../internal/gui/profiles_test.go): `soft profile` prints the token nowhere, the TUI draws a `•` for each character, and the desktop app shows the token in no text after Save.
+
+## A private module is fetched with the user's own git access
+
+Installing, checking and updating a private module is the Go command's, as for any module: it
+fetches the module from its repository with git, with the user's own SSH key or credential
+helper. Soft gives the Go command `GOPRIVATE`, the user's own value followed by
+`github.com/<login>/*` of each profile with a token, so that those modules go to no proxy and
+their names to no checksum database. The tokens of the profiles are not given to git or the Go
+command.
+
+- [`TestTheGoCommandGetsTheProfilesAsPrivate`](../internal/app/profiles_test.go): no profile with a token gives no `GOPRIVATE`; with them, it is the user's own value and the profiles' patterns.
+- [`TestEnvWithAFakeGo`](../internal/core/gotool/gotool_test.go): the variable reaches the Go command and the tool it was made from keeps its environment.
+
+## A copied error holds no secret
+
+The UIs copy a failure to the clipboard when the user asks (`y` or `Ctrl+Y` in the TUI, "Copy" in
+the desktop app): its sentence, the Tag and route of each error, and the output of the operation
+that failed. An error never holds a key, a token or a secret, so neither does the copy.
+
+- [`TestErrorText`](../internal/app/profiles_test.go): the text is the sentence, the Tags, the routes and the output made safe.
+- [`TestAProfilesTokenIsInTheKeyringOnly`](../internal/app/profiles_test.go): the text of a refused token's error does not hold the token.
+- [`TestTheErrorShownIsCopied`](../internal/tui/profiles_test.go), [`TestAFailedOperation`](../internal/gui/operations_test.go) and [`TestDiscoversFailureIsCopied`](../internal/gui/profiles_test.go): what the UIs put on the clipboard.
 
 ## The model's answer is hostile text
 
@@ -311,8 +354,10 @@ the screen; the UIs hide what is typed and empty their field as soon as the key 
 - What the Claude API does with the source it was sent: that is Anthropic's, under the user's own
   account.
 - Whether a repository with the topic `soft-app` is what it says: anybody can give a repository
-  that topic. Only the featured list is chosen (the repositories of Soft's own author); a review
-  before the install is there for the others.
+  that topic, and the profiles' lists are the profiles' owners' (the user chose whom to add,
+  `rm4n0s`, Soft's author, at first); a review before the install is there for any of them.
+- What a private repository holds, and what git does with the user's SSH key or credential
+  helper when the Go command fetches it: that is the user's own setup.
 - What the Android tools do: `glutter-android` and `gomobile` are Glutter's and Go's own code,
   at the version the module requires, and Soft trusts them as it trusts the Go command. What a
   module's C files do at build time is the NDK's compiler's business; nothing of the module runs.

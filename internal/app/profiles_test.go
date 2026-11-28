@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"os"
 	"reflect"
 	"slices"
 	"strings"
@@ -267,5 +268,71 @@ func TestErrorText(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestAProfilesTokenIsInTheKeyringOnly(t *testing.T) {
+	const token = "ghp_profile_secret_token"
+	ctx := context.Background()
+	g := newFakeGitHub(t)
+	g.repoWith("acme", "secret", "A private app", 3, true)
+	g.repoWith("acme", "tool", "A public tool", 9, false)
+	g.private["acme/secret"] = "Bearer " + token
+	g.files["acme/secret/go.mod"] = "module github.com/acme/secret\n"
+	g.files["acme/tool/go.mod"] = "module github.com/acme/tool\n"
+	f := newFixture(t)
+	f.notesModule(t)
+	a := f.open(t, func(o *Options) { g.options(o); o.GitHubKeyring = &fakeKeyring{} })
+	if err := a.AddProfile(ctx, "acme", token); err != nil {
+		t.Fatal(err)
+	}
+	found, err := a.FromProfiles(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inspected := a.Inspect(ctx, found.Results)
+	for _, r := range inspected {
+		if r.Err != nil || r.Module == "" {
+			t.Errorf("%s: %+v", r.FullName(), r)
+		}
+	}
+	if _, err := a.Install(ctx, []string{"github.com/someone/notes/cmd/notes-sync@v1.3.0"}, InstallOptions{}, nil); err != nil {
+		t.Fatal(err)
+	}
+	// Refused tokens are in no error, and so in no copied text.
+	refused := []error{a.AddProfile(ctx, "other", token+" two"), a.EditProfile(ctx, "acme", ProfileEdit{Token: token + "\x1b"})}
+	for _, err := range refused {
+		if err == nil || strings.Contains(ErrorText(err, nil), token) {
+			t.Errorf("a refused token is in the error: %v", ErrorText(err, nil))
+		}
+	}
+	// The token went to the API's search and its private files, in Authorization, and nowhere else.
+	for i, q := range g.queries {
+		mine := q == "topic:soft-app user:acme"
+		if mine != (g.tokens[i] == "Bearer "+token) {
+			t.Errorf("the search %q went with %q", q, g.tokens[i])
+		}
+	}
+	for _, c := range g.contents {
+		if !strings.HasPrefix(c, "acme/secret/") {
+			t.Errorf("the token read another repository's file through the API: %q", c)
+		}
+	}
+	for _, c := range f.go_.calls {
+		if strings.Contains(c, token) {
+			t.Errorf("the Go command got the token: %q", c)
+		}
+	}
+	if !slices.Contains(f.go_.calls, "with GOPRIVATE=github.com/acme/*") {
+		t.Errorf("the Go command did not get GOPRIVATE: %q", f.go_.calls)
+	}
+	for _, file := range []string{f.iso.Dirs.DatabaseFile(), f.iso.Dirs.LogFile()} {
+		data, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(data), token) {
+			t.Errorf("%s holds the token", file)
+		}
 	}
 }

@@ -644,3 +644,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: `docs/implemented-proof-images/11.5-update-soft.png` (golden)
 - **Manual checks**: none
 - **Glutter issues**: none
+
+## Step 11.6: The security pass of profiles, and the guide
+- **Date**: 2026-11-28
+- **Branch**: feat/step-11.6-security
+- **Summary**: `docs/SECURITY.md` has three new rules with the tests of their refusal: "The tokens of the profiles are in the keyring only and go to api.github.com only", "A private module is fetched with the user's own git access" and "A copied error holds no secret"; "The words sent to GitHub" names the logins and their check, and "What Soft does not check" says what the profiles' lists and a private repository's git access are. New tests: `TestAProfilesTokenIsInTheKeyringOnly` (the token goes to its profile's search and private files only; the Go command, the database and the log never get it; a refused token is in no error) and a redirect of the contents endpoint refused (`TestRedirectsAreNotFollowed`). Every place that reads or sends a profile's token was read again: `profileClient` (the keyring, then a client of the API), `Inspect` (a private result's files through `Contents` only), `goTool` (`GOPRIVATE` from the profiles' logins, never a token). The README and the guide describe profiles, private repositories and what git needs for them, copying a failure and updating Soft; the commands, the keys of `tsoft` and the pages of `gsoft` say what is new. A manual check of a real private repository and of Update Soft is in docs/MANUAL-CHECKS.md.
+- **Decisions**: none beyond the spec.
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests as a release build, error tags).
+- **Tests**: `TestAProfilesTokenIsInTheKeyringOnly` (app), `TestRedirectsAreNotFollowed` (github); `TestSecurityNamesRealTests` over the new sections.
+- **Proof**: none (the step has no proof item)
+- **Manual checks**: pending, see docs/MANUAL-CHECKS.md (a private repository of a real profile listed, read and installed; Update Soft)
+- **Glutter issues**: none

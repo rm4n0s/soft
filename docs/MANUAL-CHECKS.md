@@ -61,3 +61,29 @@ Say whether each line did what it says, whether the app's name and icon on the p
 your `soft.toml`, and the exact words of any failure. Optionally, the same in `go run ./cmd/tsoft`
 (`p`) and `go run -tags debug_mode ./cmd/gsoft` (the Phones page), with `SOFT_STATE_DIR` set the same way.
 Afterwards, remove "Soft: Android signing key" from your keyring if you do not keep it.
+
+## Step 11.6: a private repository of a real profile, and updating Soft
+
+What only a real GitHub account, a real token and your own git access can show: a private
+repository listed, read and installed. You need a private repository of yours with the topic
+`soft-app`, a `soft.toml` and a `go.mod`, a fine-grained token that can read its contents and
+metadata, and git access to it (an SSH key with `url."git@github.com:".insteadOf`, or
+`gh auth setup-git`). The token is stored in your session's keyring as
+"Soft: GitHub token of <login>"; the list is kept in a folder of its own:
+
+```sh
+go build -o /tmp/soft ./cmd/soft
+export SOFT_STATE_DIR=$(mktemp -d)                 # Soft's list for this check only
+/tmp/soft profile add --token <your login>         # paste the token; "added profile <login> (with a token)"
+/tmp/soft profile                                  # rm4n0s "no", <login> "yes (private repositories too)"
+/tmp/soft search                                   # your private repository is listed, with its apps from soft.toml
+/tmp/soft install github.com/<login>/<repository>  # git fetches it with your own access; it installs
+go env GOPRIVATE                                   # unchanged: Soft gives GOPRIVATE to its own runs only
+/tmp/soft profile remove <login>                   # the keyring item is gone ("seahorse" or "kwalletmanager")
+rm -r "$SOFT_STATE_DIR"
+```
+
+Then Update Soft: with Soft's programs installed by Soft (`soft install github.com/rm4n0s/soft`,
+`all`), run `soft update --check`, and when it finds a newer Soft, open `gsoft`: the banner on
+Programs says so, and "Update Soft" updates `soft`, `tsoft` and `gsoft`. Say whether each line
+did what it says, and paste the text of any failure as "Copy" put it on the clipboard.

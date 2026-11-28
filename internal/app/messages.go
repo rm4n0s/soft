@@ -194,6 +194,7 @@ var messages = map[string]string{
 	"ClaudeNotConfirmed":        "Soft cannot ask without a terminal, so nothing was sent. Give --yes to send without asking.",
 	"ReviewDeclined":            "Nothing was sent.",
 	"TUIQuestionCancelled":      "The question was cancelled, so nothing was sent.",
+	"GUIQuestionCancelled":      "The question was cancelled, so nothing was sent.",
 	"AboutDeclined":             "Nothing was sent.",
 	"ReviewNothingToSend":       "Nothing of the source of {program} can be sent: it has no text file Soft sends.",
 	"AboutNothingToSend":        "Nothing of the source of {program} can be sent: it has no text file Soft sends.",

@@ -50,7 +50,7 @@ func TestSettingsGolden(t *testing.T) {
 			if err := fake.SetLastCheck(context.Background(), apptest.Now.Add(-3*time.Hour)); err != nil {
 				t.Fatal(err)
 			}
-			tester := testutil.New(t, 900, 900)
+			tester := testutil.New(t, 900, 1600) // the whole page
 			if dark {
 				testutil.Dark(tester)
 			}
@@ -172,7 +172,7 @@ func TestSettingsThatCannotBeRead(t *testing.T) {
 }
 
 func TestTheFoldersAndTheVersion(t *testing.T) {
-	tester := testutil.New(t, 900, 900)
+	tester := testutil.New(t, 900, 1600)
 	s := pump(t, tester, apptest.NewFake(nil))
 	openSettings(t, tester, s)
 	for _, text := range []string{"/home/user/go/bin", "/home/user/.local/share", "/home/user/.local/state/soft", "Soft " + testVersion} {

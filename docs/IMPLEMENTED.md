@@ -380,3 +380,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: [7.2-review.txt](implemented-proof-images/7.2-review.txt), [7.2-key.txt](implemented-proof-images/7.2-key.txt) (goldens)
 - **Manual checks**: none
 - **Glutter issues**: none
+
+## Step 7.3: The desktop app
+- **Date**: 2026-11-28
+- **Branch**: feat/step-7.3-gui
+- **Summary**: the details of a program have "Review the code…" and "About…", disabled while an operation runs. The question comes from the operation's goroutine to the UI thread as a dialog that says what will be sent (Send or Cancel; a tap beside it is a no). The review or about runs as the one operation, with its progress line and Cancel. Its report is kept and shown in the details: the verdict in a colour of its own, the summary, the findings by severity with file and line, what to do, and the advice that a review is no guarantee; about shows what it found and the developer with the sources, all selectable. The reports of a program are read when its row is selected, or the details say why they cannot be. Settings has a Language model group: the model as radio choices with what each is good at, and the Claude API key with whether one is stored, a field that hides what is typed, Save (which empties the field before the key is stored) and Remove.
+- **Decisions**: a no is known to the window itself, which says "Nothing was sent." in a snack bar instead of a failure dialog. A question that waits when its operation is cancelled ends with `GUIQuestionCancelled`. The settings goldens are now 1600 pixels high, so that they show the whole page.
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests as a release build, error tags).
+- **Tests**: PNG goldens of the question dialog, of a review in the details (light and dark), of about in the details, and of Settings with the Language model group (light and dark); Send keeps and shows the report; Cancel keeps nothing and shows no failure; the buttons disabled while an update runs; a question cancelled with its operation, by its route; a review that fails; a hostile review (escape sequences, a bidi override, a bell) shown without any of them; reports that cannot be read; the model chosen once; the key saved, the field emptied, the key in no text, removed; a keyring that fails.
+- **Proof**: [7.3-review.png](implemented-proof-images/7.3-review.png), [7.3-settings.png](implemented-proof-images/7.3-settings.png) (goldens)
+- **Manual checks**: none
+- **Glutter issues**: none

@@ -29,6 +29,12 @@ type Application interface {
 	SetLastCheck(ctx context.Context, t time.Time) error
 	Dirs() storage.Dirs
 	ProgramsDir(ctx context.Context) (string, error)
+	Review(ctx context.Context, name string, confirm app.Confirm, progress app.Progress) (app.Report, error)
+	About(ctx context.Context, name string, confirm app.Confirm, progress app.Progress) (app.Report, error)
+	Reports(ctx context.Context, name string) ([]app.Report, error)
+	KeyStatus(ctx context.Context) (bool, error)
+	SetKey(ctx context.Context, key string) error
+	RemoveKey(ctx context.Context) (bool, error)
 }
 
 // Options are what the desktop UI is made with.
@@ -148,6 +154,17 @@ type softState struct {
 	// trayIcon and trayMarked are the tray's icons, made once.
 	trayIcon, trayMarked ui.WindowIcon
 	trayIconsMade        bool
+
+	// reports are the reports kept of the programs whose details were shown, by name;
+	// reportsFailure the sentence of why a program's reports could not be read.
+	reports        map[string][]app.Report
+	reportsFailure map[string]string
+	// keyController is the key field's text; it is cleared as soon as the key is saved.
+	// keyKnown says that the keyring was asked whether a key is stored, keyStored is its
+	// answer, keyFailure the sentence of why it could not answer.
+	keyController       *m.TextEditingController
+	keyKnown, keyStored bool
+	keyFailure          string
 }
 
 // InitState reads the list and the settings; the settings are read again whenever the window
@@ -155,6 +172,9 @@ type softState struct {
 func (s *softState) InitState() {
 	w := s.Widget()
 	s.trayAvailable = true
+	s.reports, s.reportsFailure = map[string][]app.Report{}, map[string]string{}
+	s.keyController = m.NewTextEditingController()
+	s.keyController.AddListener(func() { s.SetState(func() {}) }) // Save follows the text
 	s.binding = m.WidgetsBindingOf(s.Context())
 	s.lifecycle = m.NewAppLifecycleListener(s.binding, m.AppLifecycleListenerOpts{
 		OnResume:        func() { s.loadSettings(nil) },
@@ -208,6 +228,7 @@ func listenTo[T any](s *softState, ch <-chan T, f func()) {
 // Dispose stops listening to the window.
 func (s *softState) Dispose() {
 	s.lifecycle.Dispose()
+	s.keyController.Dispose()
 }
 
 // load reads the list and the icons on a goroutine and shows them.
@@ -281,6 +302,7 @@ func (s *softState) buildHome(bc m.BuildContext) m.Widget {
 					if page(i) == pageSettings {
 						s.loadSettings(nil)
 						s.loadProgramsDir()
+						s.loadKeyStatus()
 					}
 				},
 			}),

@@ -207,6 +207,9 @@ func (s *softState) programRow(bc m.BuildContext, p listed) m.Widget {
 					s.selected = name
 				}
 			})
+			if s.selected == name {
+				s.loadReports(name)
+			}
 		},
 	})
 }

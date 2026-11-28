@@ -12,8 +12,8 @@ import (
 // are bounded already, and this makes them safe.
 const maxReportValue = 2000
 
-// reportText makes a text of a report safe to show.
-func reportText(s string) string {
+// ReportText makes a text of a report safe to show.
+func ReportText(s string) string {
 	return sanitize.Display(s, maxReportValue)
 }
 
@@ -76,7 +76,7 @@ func VerdictWords(verdict string) string {
 	case VerdictDangerous:
 		return "dangerous"
 	}
-	return reportText(verdict)
+	return ReportText(verdict)
 }
 
 // ReviewAdvice is what the UIs say under every review: what it cannot promise (docs/SPEC.md §17).
@@ -98,25 +98,25 @@ func ReportHeader(r Report, installed, when string) string {
 
 // ReviewLines are the lines of a review: the verdict, the summary, and the findings by severity.
 func ReviewLines(r Review) []string {
-	lines := []string{"Verdict: " + VerdictWords(r.Verdict), reportText(r.Summary)}
+	lines := []string{"Verdict: " + VerdictWords(r.Verdict), ReportText(r.Summary)}
 	if len(r.Findings) == 0 {
 		lines = append(lines, "No findings.")
 	}
 	for _, f := range r.Findings {
-		where := reportText(f.File)
+		where := ReportText(f.File)
 		if f.Line > 0 {
 			where += fmt.Sprintf(":%d", f.Line)
 		}
-		head := strings.ToUpper(reportText(f.Severity)) + "  " + reportText(f.Title)
+		head := strings.ToUpper(ReportText(f.Severity)) + "  " + ReportText(f.Title)
 		if where != "" {
 			head += "  (" + where + ")"
 		}
 		lines = append(lines, "", head)
 		if f.What != "" {
-			lines = append(lines, "  "+reportText(f.What))
+			lines = append(lines, "  "+ReportText(f.What))
 		}
 		if f.Fix != "" {
-			lines = append(lines, "  What to do: "+reportText(f.Fix))
+			lines = append(lines, "  What to do: "+ReportText(f.Fix))
 		}
 	}
 	return lines
@@ -128,22 +128,22 @@ func AboutLines(a About) []string {
 		if value == "" {
 			value = "not known"
 		}
-		return label + ": " + reportText(value)
+		return label + ": " + ReportText(value)
 	}
 	d := a.Developer
-	lines := []string{reportText(a.Summary), "", field("License", a.License), field("Platforms", a.Platforms), field("Needs", a.Needs), "",
+	lines := []string{ReportText(a.Summary), "", field("License", a.License), field("Platforms", a.Platforms), field("Needs", a.Needs), "",
 		field("Developer", d.Name) + kindWords(d.Kind), field("Profile", d.Profile), field("Activity", d.Activity)}
 	if len(d.OtherProjects) > 0 {
 		names := make([]string, 0, len(d.OtherProjects))
 		for _, p := range d.OtherProjects {
-			names = append(names, reportText(p))
+			names = append(names, ReportText(p))
 		}
 		lines = append(lines, "Other projects: "+strings.Join(names, ", "))
 	}
 	if len(a.Sources) > 0 {
 		lines = append(lines, "", "Sources:")
 		for _, s := range a.Sources {
-			lines = append(lines, "  "+reportText(s))
+			lines = append(lines, "  "+ReportText(s))
 		}
 	}
 	return lines

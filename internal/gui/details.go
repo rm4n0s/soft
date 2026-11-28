@@ -71,6 +71,7 @@ func (s *softState) buildDetails(bc m.BuildContext) m.Widget {
 			rows = append(rows, m.NewText(safe(f), m.TextOpts{Style: t.TextTheme.BodySmall}))
 		}
 	}
+	rows = append(rows, s.buildReports(bc, *p)...)
 	return m.NewSizedBox(m.NewSelectionArea(m.NewSingleChildScrollView(m.NewPadding(m.NewEdgeInsetsAll(16),
 		m.NewColumn(rows, m.ColumnOpts{CrossAxisAlignment: m.CrossAxisAlignmentStart})))),
 		m.SizedBoxOpts{Width: m.Some(detailsWidth)})

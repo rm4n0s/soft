@@ -71,7 +71,7 @@ func (s *softState) autoCheck() {
 	w := s.Widget()
 	now := w.opts.Now()
 	found := 0
-	op := s.start(s.home, "A check", "Looking for updates", func(ctx context.Context, progress app.Progress) ([]string, error) {
+	op := s.start(s.home, "A check", "Looking for updates", func(ctx context.Context, progress app.Progress, _ app.Confirm) ([]string, error) {
 		if err := w.app.SetLastCheck(ctx, now); err != nil {
 			return nil, err
 		}
@@ -170,7 +170,9 @@ func (s *softState) buildSettings(bc m.BuildContext) m.Widget {
 			s.settingSwitch(bc, settings.NotifyUpdates),
 			section("Appearance"),
 			s.settingChoice(bc, settings.UITheme),
+			section("Language model"),
 		)
+		children = append(children, s.buildLanguageModel(bc)...)
 	}
 	dirs := s.Widget().app.Dirs()
 	folder := func(label, path string) m.Widget {

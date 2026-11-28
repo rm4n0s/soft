@@ -1,0 +1,30 @@
+{
+  "info": {
+    "arguments": [
+      "devicectl",
+      "device",
+      "info",
+      "apps",
+      "--device",
+      "00008101-000A1B2C3D4E001E",
+      "--bundle-id",
+      "io.example.none",
+      "--json-output",
+      "/tmp/answer.json"
+    ],
+    "commandType": "devicectl.device.info.apps",
+    "environment": {},
+    "jsonVersion": 5,
+    "outcome": "success",
+    "version": "651.32"
+  },
+  "result": {
+    "apps": [],
+    "defaultAppsIncluded": false,
+    "deviceIdentifier": "11111111-2222-4333-8444-555555555555",
+    "hiddenAppsIncluded": false,
+    "internalAppsIncluded": false,
+    "matchingBundleIdentifier": "io.example.none",
+    "removableAppsIncluded": true
+  }
+}

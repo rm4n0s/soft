@@ -86,7 +86,7 @@ func TestCheckBoundariesReportsEachRule(t *testing.T) {
 		"rule 11 internal/core/bus/bus.go: github.com/godbus/dbus/v5 is imported; only internal/core/keyring may import it",
 		"rule 11 internal/core/bus/bus.go: github.com/anthropics/anthropic-sdk-go/v2/option is imported; only internal/core/claude may import it",
 		// rule 6: not in the test file, not in gotool
-		"rule 6 internal/core/runner/runner.go: os/exec is imported; only internal/core/gotool starts the Go command, internal/core/android the Android SDK's programs, internal/core/launch an installed program and internal/core/keyring/keyring_darwin.go the keychain's tool",
+		"rule 6 internal/core/runner/runner.go: os/exec is imported; only internal/core/gotool starts the Go command, internal/core/android the Android SDK's programs, internal/core/ios Xcode's programs, internal/core/launch an installed program and internal/core/keyring/keyring_darwin.go the keychain's tool",
 		// rule 3
 		"rule 3 internal/gui/bad.go: Bubble Tea and Lip Gloss may be imported only under internal/tui and cmd/tsoft, not charm.land/bubbletea/v2 here",
 		"rule 3 internal/gui/bad.go: only internal/tui and cmd/tsoft may import github.com/rm4n0s/soft/internal/tui",

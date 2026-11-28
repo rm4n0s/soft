@@ -1,0 +1,67 @@
+{
+  "error": {
+    "code": 10002,
+    "domain": "com.apple.dt.CoreDeviceError",
+    "userInfo": {
+      "BundleIdentifier": {
+        "string": "io.example.hello"
+      },
+      "NSLocalizedDescription": {
+        "string": "The application failed to launch."
+      },
+      "NSUnderlyingError": {
+        "error": {
+          "code": 1,
+          "domain": "FBSOpenApplicationServiceErrorDomain",
+          "userInfo": {
+            "BSErrorCodeDescription": {
+              "string": "RequestDenied"
+            },
+            "FBSOpenApplicationRequestID": {
+              "string": "0x1"
+            },
+            "NSLocalizedDescription": {
+              "string": "The request to open \"io.example.hello\" failed."
+            },
+            "NSLocalizedFailureReason": {
+              "string": "The request was denied by service delegate (SBMainWorkspace) for reason: Security (\"Unable to launch io.example.hello because it has an invalid code signature, inadequate entitlements or its profile has not been explicitly trusted by the user\")."
+            },
+            "NSUnderlyingError": {
+              "error": {
+                "code": 3,
+                "domain": "FBSOpenApplicationErrorDomain",
+                "userInfo": {
+                  "BSErrorCodeDescription": {
+                    "string": "Security"
+                  },
+                  "NSLocalizedFailureReason": {
+                    "string": "Unable to launch io.example.hello because it has an invalid code signature, inadequate entitlements or its profile has not been explicitly trusted by the user."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "errorSignature": "(com.apple.dt.CoreDeviceError 10002 (FBSOpenApplicationServiceErrorDomain 1 (FBSOpenApplicationErrorDomain 3)))",
+  "info": {
+    "arguments": [
+      "devicectl",
+      "device",
+      "process",
+      "launch",
+      "--device",
+      "00008101-000A1B2C3D4E001E",
+      "io.example.hello",
+      "--json-output",
+      "/tmp/answer.json"
+    ],
+    "commandType": "devicectl.device.process.launch",
+    "environment": {},
+    "jsonVersion": 5,
+    "outcome": "failed",
+    "version": "651.32"
+  }
+}

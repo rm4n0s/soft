@@ -280,22 +280,22 @@ The **review** asks for: a verdict (`no-concerns`, `concerns`, `dangerous`), a s
 
 ### 7.7 Xcode (`internal/core/ios`)
 
-Run like the Go command (§7.1): only this package starts Xcode's programs, `/usr/bin/security` for the certificates and profiles, and `/usr/bin/open` for the Simulator app; with a `ctx`, killing the process group when the `ctx` ends; in the build's work folder or `<state>/work`; output passed on line by line, cut and made safe, its tail kept for errors. Arguments that come from a module or the user never start with `-`. A JSON answer is read within 4 MiB.
+Run like the Go command (§7.1): only this package starts Xcode's programs, `/usr/bin/security` for the certificates and profiles, and `/usr/bin/open` for the Simulator app; with a `ctx`, killing the process group when the `ctx` ends; in the build's work folder or `<state>/work`; output passed on line by line, cut and made safe, its tail kept for errors. Arguments that come from a module or the user never start with `-`. Every `devicectl` command is given `--json-output <file>`, a new file in the work folder, removed after it is read; a JSON answer is read within 4 MiB (`IOSAnswerTooLarge`, `IOSAnswerInvalid`). The words of a refusal are those of the answer's error and the errors under it (`NSLocalizedDescription`, `NSLocalizedFailureReason`, `NSLocalizedRecoverySuggestion`, 8 deep at most), else the last line the tool printed, made safe and cut to 300 characters.
 
 | Function | Command | Result |
 |---|---|---|
-| `Find(env)` | `xcode-select -p`, `xcrun --find devicectl simctl xcodebuild` | the paths, or `IOSXcodeMissing` |
+| `Find` | `xcode-select -p`, then `xcrun --find <tool>` for `devicectl`, `simctl` and `xcodebuild` | the developer folder; `IOSXcodeMissing` (none selected), `IOSXcodeNotApp` (only the command-line tools), `IOSXcodeToolMissing` |
 | `Devices` | `xcrun devicectl list devices --json-output <file>` and `xcrun simctl list devices available --json` | §23.2 |
 | `Boot(udid)` | `xcrun simctl boot <udid>`, `xcrun simctl bootstatus <udid> -b` | a booted Simulator (one already booted is no error) |
-| `AppInstalled(device, id)` | device: `xcrun devicectl device info apps --device <udid> --bundle-id <id> --json-output <file>`; Simulator: `xcrun simctl get_app_container <udid> <id>` | whether an app of that identifier is there |
-| `Install(device, app)` | `xcrun devicectl device install app --device <udid> <app>`; `xcrun simctl install <udid> <app>` | `IOSInstallRefused` with the tool's words |
-| `Uninstall(device, id)` | `xcrun devicectl device uninstall app --device <udid> <id>`; `xcrun simctl uninstall <udid> <id>` | |
-| `Launch(device, id)` | `xcrun devicectl device process launch --device <udid> <id>`; `open -a Simulator --args -CurrentDeviceUDID <udid>`, `xcrun simctl launch <udid> <id>` | |
+| `AppInstalled(device, id)` | device: `xcrun devicectl device info apps --device <udid> --bundle-id <id> --json-output <file>`; Simulator: `xcrun simctl get_app_container <udid> <id>` | whether an app of that identifier is there; on a Simulator, exit status 2 with `NSPOSIXErrorDomain, code=2` means it is not (`IOSSimInstalledFailed`, `IOSInstalledFailed` otherwise) |
+| `Install(device, app)` | `xcrun devicectl device install app --device <udid> <app> --json-output <file>`; `xcrun simctl install <udid> <app>` | `IOSInstallRefused` with the tool's words |
+| `Uninstall(device, id)` | `xcrun devicectl device uninstall app --device <udid> <id> --json-output <file>`; `xcrun simctl uninstall <udid> <id>` | `IOSUninstallRefused`. The caller makes sure the app is there first: `simctl uninstall` of an app that is not there never ends |
+| `Launch(device, id)` | `xcrun devicectl device process launch --device <udid> <id> --json-output <file>`; `open -a Simulator --args -CurrentDeviceUDID <udid>`, `xcrun simctl launch <udid> <id>` | `IOSLaunchUntrusted` when an error of the answer is `FBSOpenApplicationErrorDomain` code 3 (the user has not trusted the developer, §23.3); `IOSLaunchRefused`, `IOSSimulatorOpenFailed`, `IOSSimLaunchRefused` |
 | `Teams` | `security find-certificate -a -c "Apple Development" -p` | the teams of the certificates that have not expired (§23.3) |
 | `Provision(work, team, id, udid)` | `xcodebuild … -allowProvisioningUpdates -allowProvisioningDeviceRegistration … build` on the stub project (§23.3) | the profile's file |
-| `ReadProfile(file)` | `security cms -D -i <file>` | team, end, application identifier, devices (§23.3) |
+| `ReadProfile(file)` | `security cms -D -i <file>` (an absolute path to a regular file of at most 256 KiB, not a link) | team, end, application identifier, devices (§23.3); `Profile.Check(team, id, udid, now)` gives `IOSProfileWrong` with what does not fit: `team`, `identifier`, `device` or `ended` |
 
-The property lists of a profile are read by a reader of Soft's own (`encoding/xml`): `dict`, `array`, `string`, `integer`, `real`, `true`, `false`, `date`, `data`; 256 KiB, 10 000 values and a depth of 16 at most; anything else is `IOSProfileInvalid`.
+The property lists of a profile are read by a reader of Soft's own (`encoding/xml`): `dict`, `array`, `string`, `integer`, `real`, `true`, `false`, `date`, `data`; 256 KiB, 10 000 values and a depth of 16 at most, no entity of its own; each way a document breaks these has its own `IOSPlist…` Tag. A profile that does not say its team, its end and an application identifier of its team is `IOSProfileInvalid`.
 
 ## 8. What a module says about its applications
 

@@ -4,13 +4,14 @@ Keys
   PgUp PgDn   move a page
   Home End    go to the first or the last program
   Enter       details of the selected program
-  i           install: type <package>[@<version>], then Enter
+  i           install: type <package>[@<version>] or a repository, then Enter
   c           look for updates
   u           update the selected program
   U           update every program
   d           remove the selected program, its menu entry and icons (asks)
   r           review the selected program's code with Claude (asks)
   a           find out about the selected program and its developer (asks)
+  o           open the selected program (in a new terminal when it needs one)
   l           the whole output of the last install, check, update or remove
   s           settings
   ?           these keys
@@ -19,6 +20,5 @@ Keys
 
   One install, check, update or remove runs at a time.
   Soft never installs an update by itself; see s for when it looks for them.
-
 
 ↑↓ scroll  esc back  q quit

@@ -424,3 +424,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: none (the step has no proof item)
 - **Manual checks**: none
 - **Glutter issues**: none
+
+## Step 8.3: The TUI
+- **Date**: 2026-11-28
+- **Branch**: feat/step-8.3-tui
+- **Summary**: installing a module of several programs opens the picker page: the module and version, then a checkbox for each program (its application's name, `id` and comment, or that it is a command-line program), apps first. `↑↓`/`j`/`k`/`PgUp`/`PgDn`/`Home`/`End` move, `Space` (or `x`) ticks, `Enter` installs the ticked ones, `Esc` installs nothing. The question comes from the install's goroutine in order with its progress and waits for the answer or the end of its context (`TUIPickCancelled`), like a review's question. `o` opens the selected program from the list or its details; it is no operation, so it works while one runs, and the lower part says "opened X" or "opened X in a terminal", or why not. On the settings page, `Enter` on a text setting (`terminal.command`) opens a field with its value: `Enter` keeps it, an empty field goes back to the default, `Esc` changes nothing; the field takes one line of at most 200 characters, and its end is shown when it is wider than the screen. The keys page names `o` and that `i` takes a repository; the details' footer names `o`. `apptest.Fake` picks from a module that `SetModule` gives (`apptest.Notes()` is a fixed one) and opens.
+- **Decisions**: nothing ticked is what the user chose, so the TUI says "Nothing was picked, so nothing was installed." as a notice, not as a failure (as with a review that was not sent). The picker starts with nothing ticked.
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests as a release build, error tags).
+- **Tests**: text goldens of the picker, the picker with two ticks, the list after the install, the text field and the setting after it; every key of the picker; nothing ticked, Esc, and ticked then unticked install nothing; quitting while the picker waits; a pick cancelled by its context, by its route; a pick of an operation that ended; a picker of 40 programs at 60×16 that scrolls; a hostile picker made safe; `o` on an app, on a command-line program and from the details; `o` while a check runs; an Open that fails; `o` on an empty list; the text field's keys, its cursor, a paste of several lines with escape and bidi characters cut to 200, a value the application refuses; `settingWords`. The fake's picking and Open with their routes.
+- **Proof**: [8.3-pick.txt](implemented-proof-images/8.3-pick.txt) (golden)
+- **Manual checks**: none
+- **Glutter issues**: none

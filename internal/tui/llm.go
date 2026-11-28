@@ -65,7 +65,7 @@ func (m *Model) receiveQuestion(msg questionMsg) tea.Cmd {
 func (m *Model) answer(yes bool) {
 	m.question.answer <- yes
 	if !yes && m.op != nil {
-		m.op.declined = true
+		m.op.declined = "Nothing was sent."
 	}
 	m.question = nil
 	m.mode = modeList
@@ -79,8 +79,8 @@ func (m *Model) startAsk(name, kind string) tea.Cmd {
 		title, run = "finding out about "+name, m.app.About
 	}
 	var report app.Report
-	cmd := m.start(title, func(ctx context.Context, progress app.Progress, ask app.Confirm) ([]string, error) {
-		r, err := run(ctx, name, ask, progress)
+	cmd := m.start(title, func(ctx context.Context, progress app.Progress, ask asks) ([]string, error) {
+		r, err := run(ctx, name, ask.confirm, progress)
 		if err != nil {
 			return nil, err
 		}

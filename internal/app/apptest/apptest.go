@@ -92,6 +92,8 @@ type Fake struct {
 	// OnKeyStatus and OnSetKey, when set, run in place of the fake's own KeyStatus and SetKey.
 	OnKeyStatus func(ctx context.Context) (bool, error)
 	OnSetKey    func(ctx context.Context, key string) error
+	// OnOpen, when set, runs in place of the fake's own Open.
+	OnOpen func(ctx context.Context, name string) (app.Opened, error)
 
 	mu          sync.Mutex
 	programs    []app.Program
@@ -102,6 +104,7 @@ type Fake struct {
 	icons       map[string]app.Icon
 	reports     []app.Report
 	key         string
+	modules     map[string]app.PickQuestion
 }
 
 // NewFake returns a fake application that lists programs, with the default settings.
@@ -263,8 +266,8 @@ func emit(progress app.Progress, e app.Event) {
 }
 
 // Install installs every argument as a program named after the last element of its package, at
-// v1.0.0, without a menu entry. It reports building, a line of the Go command, installing and
-// done for each.
+// v1.0.0, without a menu entry; a module that SetModule gave is picked from first. It reports
+// building, a line of the Go command, installing and done for each.
 func (f *Fake) Install(ctx context.Context, args []string, opts app.InstallOptions, progress app.Progress) ([]app.InstallResult, error) {
 	call := "Install"
 	if opts.NoDesktop {
@@ -273,6 +276,13 @@ func (f *Fake) Install(ctx context.Context, args []string, opts app.InstallOptio
 	hold := f.record(call, args)
 	if f.OnInstall != nil {
 		return f.OnInstall(ctx, args, opts, progress)
+	}
+	args, picked, err := f.expand(ctx, args, opts.Pick)
+	if err != nil {
+		return nil, err
+	}
+	if picked {
+		f.record("Picked", args)
 	}
 	for _, arg := range args {
 		emit(progress, app.Stage{Subject: arg, Stage: app.Building})

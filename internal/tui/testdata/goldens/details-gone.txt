@@ -17,4 +17,4 @@ Details
 
 
 
-↑↓ scroll  r review  a about  esc back  q quit
+↑↓ scroll  o open  r review  a about  esc back  q quit

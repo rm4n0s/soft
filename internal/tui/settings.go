@@ -9,6 +9,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/rm4n0s/errors"
 	"github.com/rm4n0s/soft/internal/app"
+	"github.com/rm4n0s/soft/internal/core/sanitize"
 	"github.com/rm4n0s/soft/internal/core/settings"
 )
 
@@ -82,7 +83,7 @@ func (m *Model) receiveSettings(msg settingsMsg) tea.Cmd {
 // startAutoCheck starts a check that updates.check asked for, recording its time first.
 func (m *Model) startAutoCheck() tea.Cmd {
 	now := m.now()
-	return m.start("looking for updates, as the settings say", func(ctx context.Context, progress app.Progress, _ app.Confirm) ([]string, error) {
+	return m.start("looking for updates, as the settings say", func(ctx context.Context, progress app.Progress, _ asks) ([]string, error) {
 		if err := m.app.SetLastCheck(ctx, now); err != nil {
 			return nil, err
 		}
@@ -123,16 +124,19 @@ func (m *Model) settingsKey(k string) tea.Cmd {
 			return nil
 		}
 		def := defs[m.settingSel]
+		if def.Kind == settings.KindText {
+			current, _ := m.settings.Value(def.Key).(string)
+			m.mode, m.textKey, m.textField = modeText, def.Key, []rune(current)
+			return nil
+		}
 		return m.set(def.Key, nextValue(def, m.settings.Value(def.Key)))
 	}
 	return nil
 }
 
-// nextValue is what Enter makes of a setting: a switch flips, a choice goes to the next.
+// nextValue is what Enter makes of a switch or a choice: a switch flips, a choice goes to the
+// next. A text opens a field instead.
 func nextValue(def settings.Def, current any) any {
-	if def.Kind == settings.KindText {
-		return current // TODO(step 8.3): a text opens a field
-	}
 	if def.Kind == settings.KindBool {
 		b, _ := current.(bool)
 		return !b
@@ -160,7 +164,7 @@ func (m *Model) receiveSet(msg setMsg) tea.Cmd {
 	return m.loadSettings(forPage)
 }
 
-// valueWords is how the settings page says a value.
+// valueWords is how the settings page says a value of a switch or a choice.
 func valueWords(value any) string {
 	switch v := value.(type) {
 	case bool:
@@ -169,12 +173,79 @@ func valueWords(value any) string {
 		}
 		return "off"
 	case string:
-		if v == "" {
-			return "found by Soft"
-		}
 		return app.ChoiceWords(v)
 	}
 	return ""
+}
+
+// settingWords is how the settings page says the value of def: a text as it is, made safe, and
+// an empty one as what Soft does without it.
+func settingWords(def settings.Def, value any) string {
+	if def.Kind != settings.KindText {
+		return valueWords(value)
+	}
+	text, _ := value.(string)
+	if text == "" {
+		return "found by Soft"
+	}
+	return sanitize.Display(text, maxCell)
+}
+
+// textKeyPress handles a key in the field of a text setting: Enter keeps what it holds, and an
+// empty field goes back to the setting's default.
+func (m *Model) textKeyPress(msg tea.KeyPressMsg) tea.Cmd {
+	switch msg.String() {
+	case "esc":
+		m.mode, m.textField = modeSettings, nil
+	case "enter":
+		value := strings.TrimSpace(string(m.textField))
+		key := m.textKey
+		m.mode, m.textField = modeSettings, nil
+		if value == "" {
+			def, _ := settings.Lookup(key)
+			value, _ = def.Default.(string)
+		}
+		return m.set(key, value)
+	case "backspace":
+		if len(m.textField) > 0 {
+			m.textField = m.textField[:len(m.textField)-1]
+		}
+	case "ctrl+u":
+		m.textField = nil
+	default:
+		if msg.Text != "" && msg.Mod&^tea.ModShift == 0 {
+			m.typeSetting(msg.Text)
+		}
+	}
+	return nil
+}
+
+// typeSetting adds text to the field of a text setting, leaving out what is not printable on one
+// line; the field takes as many characters as the setting does.
+func (m *Model) typeSetting(text string) {
+	for _, r := range text {
+		if len(m.textField) >= settings.MaxTextRunes {
+			return
+		}
+		if r == '\n' || r == '\t' {
+			r = ' '
+		}
+		if isPrintable(r) {
+			m.textField = append(m.textField, r)
+		}
+	}
+}
+
+// textFieldText is the field of the text setting as drawn, its end shown when it is wider than
+// the screen.
+func (m *Model) textFieldText() string {
+	label, _ := app.SettingText(m.textKey)
+	room := m.width - lenCells(label+": ") - 1
+	text := m.textField
+	for lenCells(string(text)) > room && len(text) > 0 {
+		text = text[1:]
+	}
+	return string(text)
 }
 
 // settingsPage draws the settings page.
@@ -217,7 +288,7 @@ func (m *Model) settingsPage() string {
 			if def.DesktopOnly {
 				more = []string{"desktop app"}
 			}
-			block := row(i, label, valueWords(m.settings.Value(def.Key)), explanation, more...)
+			block := row(i, label, settingWords(def, m.settings.Value(def.Key)), explanation, more...)
 			if def.Key == settings.UpdatesCheck && !lastCheck.IsZero() {
 				block = append(block, m.styles.dim.Render(cut("    It last looked "+app.Ago(lastCheck, m.now())+".", m.width)))
 			}
@@ -243,6 +314,13 @@ func (m *Model) settingsPage() string {
 			m.styles.dim.Render(cut("Type or paste the key; Enter stores it, an empty field removes the stored one.", m.width)))
 		keys = [][2]string{{"enter", "store"}, {"esc", "cancel"}}
 	}
+	if m.mode == modeText {
+		label, _ := app.SettingText(m.textKey)
+		lines = append(lines,
+			m.styles.key.Render(label+": ")+m.textFieldText(),
+			m.styles.dim.Render(cut("Enter keeps it; an empty field goes back to the default.", m.width)))
+		keys = [][2]string{{"enter", "keep"}, {"esc", "cancel"}}
+	}
 	lines = append(lines, notice...)
 	lines = append(lines, m.keys(keys))
 	return strings.Join(lines, "\n")
@@ -250,7 +328,7 @@ func (m *Model) settingsPage() string {
 
 // keyFieldLines is the number of lines the key field takes under the settings.
 func (m *Model) keyFieldLines() int {
-	if m.mode == modeKey {
+	if m.mode == modeKey || m.mode == modeText {
 		return 2
 	}
 	return 0

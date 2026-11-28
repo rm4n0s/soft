@@ -67,11 +67,13 @@ func (m *Model) render() string {
 	case modeOutput:
 		return m.drawPage(m.outputPage(), m.outputOffset, pageKeys)
 	case modeDetails:
-		return m.drawPage(m.detailsPage(), m.detailsOffset, [][2]string{{"↑↓", "scroll"}, {"r", "review"}, {"a", "about"}, {"esc", "back"}, {"q", "quit"}})
+		return m.drawPage(m.detailsPage(), m.detailsOffset, [][2]string{{"↑↓", "scroll"}, {"o", "open"}, {"r", "review"}, {"a", "about"}, {"esc", "back"}, {"q", "quit"}})
 	case modeHelp:
 		return m.drawPage(helpPage(), m.helpOffset, pageKeys)
-	case modeSettings, modeKey:
+	case modeSettings, modeKey, modeText:
 		return m.settingsPage()
+	case modePick:
+		return m.pickPage()
 	case modeAsk:
 		return m.drawPage(m.questionPage(), 0, [][2]string{{"y", "send"}, {"n", "send nothing"}})
 	case modeReport:
@@ -332,6 +334,10 @@ func (m *Model) cursor() (x, y int, ok bool) {
 	if m.mode == modeKey {
 		return len("Key: ") + lenCells(m.keyFieldText()), m.height - footerLines - len(m.pageNotice()) - 2, true
 	}
+	if m.mode == modeText {
+		label, _ := app.SettingText(m.textKey)
+		return lenCells(label+": ") + lenCells(m.textFieldText()), m.height - footerLines - len(m.pageNotice()) - 2, true
+	}
 	if m.mode != modeInstall {
 		return 0, 0, false
 	}
@@ -363,6 +369,7 @@ var listKeys = [][2]string{
 	{"d", "remove"},
 	{"r", "review"},
 	{"a", "about"},
+	{"o", "open"},
 	{"enter", "details"},
 	{"s", "settings"},
 	{"l", "output"},

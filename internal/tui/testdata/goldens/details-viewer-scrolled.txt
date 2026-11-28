@@ -13,4 +13,4 @@ Details  viewer
     /home/user/.local/share/icons/hicolor/scalable/apps/vie…
 
   No report kept: r reviews the code, a finds out about it.
-↑↓ scroll  r review  a about  esc back  q quit
+↑↓ scroll  o open  r review  a about  esc back  q quit

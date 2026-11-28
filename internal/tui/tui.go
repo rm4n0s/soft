@@ -37,6 +37,7 @@ type Application interface {
 	KeyStatus(ctx context.Context) (bool, error)
 	SetKey(ctx context.Context, key string) error
 	RemoveKey(ctx context.Context) (bool, error)
+	Open(ctx context.Context, name string) (app.Opened, error)
 }
 
 // Options are what a Model is made with.
@@ -75,6 +76,10 @@ const (
 	modeReport
 	// modeKey: the field that asks for the Claude API key, on the settings page.
 	modeKey
+	// modePick: the picker, which asks which programs of a module to install.
+	modePick
+	// modeText: the field of a text setting, on the settings page.
+	modeText
 )
 
 // Model is the TUI's state, a tea.Model.
@@ -141,6 +146,12 @@ type Model struct {
 	// keyFailure the sentence of why it could not answer.
 	keyKnown, keyStored bool
 	keyFailure          string
+
+	// picking is the picker that waits for its answer, nil when none.
+	picking *picking
+	// textField is what the field of the text setting textKey holds.
+	textField []rune
+	textKey   string
 }
 
 // noticeLine is a line of the notice.
@@ -205,6 +216,10 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.receiveSet(msg)
 	case questionMsg:
 		return m, m.receiveQuestion(msg)
+	case pickMsg:
+		return m, m.receivePick(msg)
+	case openedMsg:
+		m.receiveOpened(msg)
 	case reportsMsg:
 		m.receiveReports(msg)
 	case keyStatusMsg:
@@ -221,6 +236,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.typeText(msg.Content)
 		case modeKey:
 			m.typeKey(msg.Content)
+		case modeText:
+			m.typeSetting(msg.Content)
 		}
 	case tea.KeyPressMsg:
 		return m, m.key(msg)
@@ -279,6 +296,10 @@ func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
 		return m.installKey(msg)
 	case modeKey:
 		return m.keyKey(msg)
+	case modeText:
+		return m.textKeyPress(msg)
+	case modePick:
+		return m.pickKey(k)
 	case modeAsk:
 		m.answer(k == "y")
 		return nil
@@ -293,8 +314,11 @@ func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
 		if k == "y" || k == "ctrl+c" {
 			return m.cancelAndQuit()
 		}
-		if m.question != nil {
+		switch {
+		case m.question != nil:
 			m.mode = modeAsk // the question still waits for its answer
+		case m.picking != nil:
+			m.mode = modePick
 		}
 		return nil
 	}
@@ -305,6 +329,9 @@ func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
 	case modeDetails:
 		if k == "r" || k == "a" {
 			return m.operationKey(k)
+		}
+		if k == "o" {
+			return m.open(m.details)
 		}
 		return m.pageKey(k, &m.detailsOffset, len(m.detailsPage().lines), false)
 	case modeReport:
@@ -341,6 +368,10 @@ func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
 		}
 	case "s":
 		return m.openSettings()
+	case "o":
+		if m.selected < len(m.programs) {
+			return m.open(m.programs[m.selected].Name)
+		}
 	case "?":
 		m.mode, m.helpOffset = modeHelp, 0
 	case "i", "c", "u", "U", "d", "r", "a":

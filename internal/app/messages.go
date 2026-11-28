@@ -213,6 +213,7 @@ var messages = map[string]string{
 	"GoPackagesCancelled":          "Listing the programs of the module was cancelled.",
 	"ReviewDeclined":               "Nothing was sent.",
 	"TUIQuestionCancelled":         "The question was cancelled, so nothing was sent.",
+	"TUIPickCancelled":             "The question which programs to install went away with its install.",
 	"GUIQuestionCancelled":         "The question was cancelled, so nothing was sent.",
 	"AboutDeclined":                "Nothing was sent.",
 	"ReviewNothingToSend":          "Nothing of the source of {program} can be sent: it has no text file Soft sends.",

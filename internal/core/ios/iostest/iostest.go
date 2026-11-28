@@ -77,8 +77,10 @@ type Fake struct {
 	fails     map[string]fail
 	answers   map[string]string
 	xcode     string
-	calls     []string
-	launched  []string
+	// noSimulatorApp is an Xcode without the Simulator app (Xcode 27).
+	noSimulatorApp bool
+	calls          []string
+	launched       []string
 	// profileEnd is the end of the profiles xcodebuild makes.
 	profileEnd time.Time
 }
@@ -94,6 +96,14 @@ func (f *Fake) SetXcode(dir string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.xcode = dir
+}
+
+// WithoutSimulatorApp makes Xcode one without the Simulator app, as Xcode 27 is: open does not
+// find it, and finds DeviceHub.
+func (f *Fake) WithoutSimulatorApp() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.noSimulatorApp = true
 }
 
 // SetDevices replaces the devices.
@@ -292,6 +302,10 @@ func (f *Fake) Run(ctx context.Context, c ios.Command, out ios.Output) ios.Resul
 	case ios.Security:
 		return f.security(args)
 	case ios.Open:
+		if f.noSimulatorApp && slices.Contains(args, ios.SimulatorAppID) {
+			return ios.Result{Tail: "LSCopyApplicationURLsForBundleIdentifier() failed while trying to determine the application with bundle identifier " +
+				ios.SimulatorAppID + ".", ExitErr: errExit, ExitCode: 1}
+		}
 		return ios.Result{}
 	case ios.Xcrun:
 		if len(args) == 2 && args[0] == "--find" {

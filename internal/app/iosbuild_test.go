@@ -151,7 +151,7 @@ func TestAnIOSBuildForTheSimulator(t *testing.T) {
 		t.Fatal(err)
 	}
 	line, work := f.loggedLine(t)
-	want := "glutter-ios dir=" + work + "/module build -o " + work + "/app/Notes.app -id io.example.notes -name Notes -version 1.4.2 -icon " +
+	want := "glutter-ios dir=" + work + "/module build -o=" + work + "/app/Notes.app -id=io.example.notes -name=Notes -version=1.4.2 -icon=" +
 		work + "/icon.png -sim ./cmd/notes"
 	if line != want || filepath.Dir(work) != f.iso.Dirs.State {
 		t.Errorf("the tool ran as\n%s\nwant\n%s", line, want)
@@ -182,8 +182,8 @@ func TestAnIOSBuildForADevice(t *testing.T) {
 		t.Fatal(err)
 	}
 	line, work := f.loggedLine(t)
-	want := "glutter-ios dir=" + work + "/module build -o " + work + "/app/Notes.app -id io.example.notes -name Notes -version 1.4.2 -icon " +
-		work + "/icon.png -team " + testTeam + " -profile " + work + "/profile.mobileprovision ./cmd/notes"
+	want := "glutter-ios dir=" + work + "/module build -o=" + work + "/app/Notes.app -id=io.example.notes -name=Notes -version=1.4.2 -icon=" +
+		work + "/icon.png -team=" + testTeam + " -profile=" + work + "/profile.mobileprovision ./cmd/notes"
 	if line != want {
 		t.Errorf("the tool ran as\n%s\nwant\n%s", line, want)
 	}
@@ -222,6 +222,29 @@ func TestAnIOSAppWithoutABigIcon(t *testing.T) {
 	}
 	if line, _ := f.loggedLine(t); strings.Contains(line, "-icon") {
 		t.Errorf("the tool ran as %s", line)
+	}
+}
+
+// A name of the module's soft.toml that looks like a flag reaches glutter-ios as the value of
+// -name, never as a flag of its own (docs/SPEC.md §17).
+func TestAnIOSAppWhoseNameIsAFlag(t *testing.T) {
+	f := newIOSFixture(t, gotooltest.GlutterIOSApp("example.com/notes", gotooltest.GlutterVersion, map[string]string{
+		"soft.toml": "[[app]]\ncmd = \"./cmd/notes\"\nname = \"-sim\"\nid = \"io.example.notes\"\nicon = \"packaging/notes-180.png\"\nplatforms = [\"ios\"]\n",
+	}), nil)
+	var plist, signed string
+	_, _, err := f.build(context.Background(), t, testPhone, func(b string, _ ios.Profile) error {
+		plist, signed = bundleText(t, b)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	line, work := f.loggedLine(t)
+	if !strings.Contains(line, " -o="+work+"/app/-sim.app -id=io.example.notes -name=-sim -version=1.4.2 ") || strings.Contains(line, " -sim ") {
+		t.Errorf("the tool ran as %s", line)
+	}
+	if !strings.Contains(plist, "<key>CFBundleName</key><string>-sim</string>") || !strings.HasPrefix(signed, "team "+testTeam) {
+		t.Errorf("the app holds %q, signed %q", plist, signed)
 	}
 }
 

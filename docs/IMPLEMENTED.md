@@ -884,3 +884,19 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: [17.6-phones.png](implemented-proof-images/17.6-phones.png) (golden of an iPhone's apps)
 - **Manual checks**: none
 - **Glutter issues**: none
+
+## Step 17.7: The security pass of iOS, the guide, and a real Simulator
+- **Date**: 2026-11-29
+- **Branch**: feat/step-17.7-security-guide
+- **Summary**:
+  - Security pass: every value Soft gives `glutter-ios` now comes after `=` (`-o=…`, `-id=…`, `-name=…`, `-version=…`, `-icon=…`, `-team=…`, `-profile=…`), so that an app whose name is `-sim` is never read as a flag (`TestAnIOSAppWhoseNameIsAFlag`). docs/SPEC.md §17 covers the iOS tools and Xcode's programs (arguments, the build and its stub, the device's apps, a new "iOS signing" rule, the network), and §23.4 has the `=` form.
+  - Found on the real Simulator: Xcode 27.2 has no Simulator app, so `open -a Simulator` failed. `Launch` now opens the Simulator app by its bundle identifier (`open -b com.apple.iphonesimulator …`), and when it is missing, Xcode 27's DeviceHub (`open -b com.apple.dt.Devices`), never an app by a name another app could have (§23.5 and the Launch table changed; `TestTheRefusalsOfASimulator` "Xcode 27, without the Simulator app, opens DeviceHub"). Whether an app is on a Simulator is asked quietly: simctl's usual "No such file or directory" is no longer printed during an install.
+  - Also found: an app that ran since a Simulator booted comes back if the Simulator is shut down within a few seconds of its removal. The guide says so and how to remove it; the proof waits before shutting down.
+  - docs/SECURITY.md: the arguments section covers the iOS tools and Xcode's programs, and four new sections (an iOS build runs a tool, never the module; Xcode's text is a device's text; an iOS device's apps are its owner's; iOS signing is Xcode's and a profile is hostile text), each with its tests. docs/GUIDE.md and README.md have the iOS section and the `soft ios` commands.
+  - The proof: the fixture module `example.com/hello` (cmd/soft/testdata/proxy/ios, a Glutter app whose `soft.toml` lists `ios`) and `scripts/ios-sim-proof.sh`, which installs, lists, opens, takes the picture, removes and lists again with the real `soft` in `scripts/isolated.sh` on the iPhone 17 Simulator, and puts the Simulator and DeviceHub back as they were. It passed twice in a row.
+- **Decisions**: the `=` flags and opening by bundle identifier with DeviceHub as fallback, both written into docs/SPEC.md (§17, §23.4, §23.5).
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests as a release build, error tags).
+- **Tests**: `TestAnIOSAppWhoseNameIsAFlag`; `TestAnIOSBuildForADevice` and `TestAnIOSBuildForTheSimulator` with the `=` form; `TestAnAppOnASimulator` (the bundle identifier) and `TestTheRefusalsOfASimulator` (DeviceHub when the Simulator app is missing; neither opens); `TestSecurityNamesRealTests` over the new sections.
+- **Proof**: [17.7-simulator.png](implemented-proof-images/17.7-simulator.png) (`xcrun simctl io screenshot` of Hello, installed and opened by `soft` on the iPhone 17 Simulator)
+- **Manual checks**: pending, see docs/MANUAL-CHECKS.md (a real iPhone or iPad with a real Apple ID)
+- **Glutter issues**: none

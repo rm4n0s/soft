@@ -1,0 +1,8 @@
+# A Glutter application for the proof of step 17.7: installed on a real iOS Simulator.
+[[app]]
+cmd       = "./cmd/hello"
+name      = "Hello"
+comment   = "Says hello"
+id        = "io.example.hello"
+icons     = ["packaging/hello-256.png"]
+platforms = ["macos", "ios"]

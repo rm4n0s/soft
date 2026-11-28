@@ -116,3 +116,27 @@ func TestProgramName(t *testing.T) {
 		}
 	}
 }
+
+func TestIsRepository(t *testing.T) {
+	tests := []struct {
+		pkg  string
+		want bool
+	}{
+		{"github.com/someone/viewer", true},
+		{"github.com/someone/viewer/v2", true},
+		{"gitlab.com/someone/viewer", true},
+		{"codeberg.org/someone/viewer", true},
+		{"github.com/someone/viewer/cmd/viewer", false},
+		{"github.com/someone/viewer/tools", false},
+		{"github.com/someone", false},
+		{"example.com/someone/viewer", false},
+		{"golang.org/x/tools", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.pkg, func(t *testing.T) {
+			if got := IsRepository(tt.pkg); got != tt.want {
+				t.Errorf("IsRepository(%q) = %v, want %v", tt.pkg, got, tt.want)
+			}
+		})
+	}
+}

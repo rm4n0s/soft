@@ -5,6 +5,7 @@ package pkgarg
 import (
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/rm4n0s/errors"
@@ -85,6 +86,20 @@ func IsPinned(query string) bool {
 // IsPattern says whether the package is a pattern ("/..."), which may build several programs.
 func (a Arg) IsPattern() bool {
 	return strings.HasSuffix(a.Package, "/...")
+}
+
+// repositoryHosts are the hosts whose repositories are at host/owner/name.
+var repositoryHosts = []string{"github.com", "gitlab.com", "bitbucket.org", "codeberg.org"}
+
+// IsRepository says whether pkg is the root of a repository of a known host
+// ("github.com/someone/viewer", or ".../viewer/v2"): a path that is always a module's, so that a
+// failure to find the module there is not a package's to explain.
+func IsRepository(pkg string) bool {
+	parts := strings.Split(pkg, "/")
+	if len(parts) == 4 && majorSuffix.MatchString(parts[3]) {
+		parts = parts[:3]
+	}
+	return len(parts) == 3 && slices.Contains(repositoryHosts, parts[0]) && parts[1] != "" && parts[2] != ""
 }
 
 // ProgramName is the name of the program file that go install makes for a package: its last

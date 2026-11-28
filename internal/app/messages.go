@@ -78,7 +78,7 @@ var messages = map[string]string{
 	"GoInstallCancelled":      "Building {arg} was cancelled.",
 	"GoResolveArgInvalid":     "{module}@{query} cannot be given to the Go command.",
 	"GoResolveStartFailed":    "The Go command ({path}) cannot be started: {cause}.",
-	"GoResolveFailed":         "The Go command cannot say which version {query} of {module} is.",
+	"GoResolveFailed":         "The Go command cannot say which version {query} of {module} is: the repository may not exist or be private, or the network may be down. Its output says why.",
 	"GoResolveAnswerInvalid":  "The Go command's answer about {module}@{query} cannot be read: {cause}.",
 	"GoResolveVersionMissing": "The Go command named no version for {module}@{query}.",
 	"GoResolveCancelled":      "Looking for updates of {module} was cancelled or took too long.",

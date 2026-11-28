@@ -157,6 +157,28 @@ func TestAPackageIsInstalledAsBefore(t *testing.T) {
 	}
 }
 
+func TestARepositoryTheGoCommandCannotFindSaysWhy(t *testing.T) {
+	f := newFixture(t)
+	f.notesModule(t)
+	f.go_.failResolve["github.com/someone/missing"] = true
+	f.go_.failResolve["github.com/someone/notes/cmd/notes-sync"] = true
+	a := f.open(t, nil)
+	asked := false
+	pick := func(context.Context, PickQuestion) ([]string, error) { asked = true; return nil, nil }
+	_, err := a.Install(context.Background(), []string{"github.com/someone/missing"}, InstallOptions{Pick: pick}, nil)
+	errtest.Route(t, err, "App.Install->App.expand->fakeGo.Resolve.FakeGoResolveFailed")
+	if asked || slices.ContainsFunc(f.go_.calls, func(c string) bool { return strings.HasPrefix(c, "install") }) {
+		t.Errorf("a repository that cannot be found was asked about (%v) or built: %v", asked, f.go_.calls)
+	}
+	// A package of a module is no module: it is installed as a package, as go install does.
+	if _, err := a.Install(context.Background(), []string{"github.com/someone/notes/cmd/notes-sync@v1.3.0"}, InstallOptions{Pick: pick}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := names(a, t); !slices.Equal(got, []string{"notes-sync v1.3.0 v1.3.0"}) {
+		t.Errorf("installed %q", got)
+	}
+}
+
 func TestPickingRefusals(t *testing.T) {
 	ctx := context.Background()
 	tests := []struct {

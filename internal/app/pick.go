@@ -67,8 +67,13 @@ func (a *App) expand(ctx context.Context, tool GoTool, args []pkgarg.Arg, pick P
 		// A module is what the Go command knows at the path; anything else is a package, and go
 		// install says what is wrong with it. The question prints nothing to the user.
 		v, err := tool.Resolve(ctx, arg.Package, arg.Query, nil)
+		if err != nil && pkgarg.IsRepository(arg.Package) {
+			// A repository is always a module: installing it as a package would only hide why the
+			// Go command cannot find it.
+			return nil, err
+		}
 		if err != nil {
-			a.log.Debug("the argument is no module; it is installed as a package", "arg", arg.String(), "err", err)
+			a.log.Info("the argument is no module; it is installed as a package", "arg", arg.String(), "err", err)
 			out = append(out, picked{arg: arg.String(), query: arg.Query})
 			continue
 		}

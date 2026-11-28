@@ -1,0 +1,504 @@
+$ soft android devices
+--- exit status 0
+--- standard output
+SERIAL   MODEL          ANDROID      STATE
+PIXEL1   Pixel 9        15 (API 35)  ready
+R58M123                              not allowed yet: accept the prompt on the phone
+OLD1     Old �[2Jphone  9 (API 28)   32-bit: not supported
+--- standard error
+
+$ soft android devices
+--- exit status 0
+--- standard output
+No phone is connected. Connect one by USB and turn on USB debugging in its developer options.
+--- standard error
+
+$ soft android devices
+--- exit status 1
+--- standard output
+--- standard error
+soft: The Android SDK in /home/someone/Android/Sdk lacks adb. Install with Android Studio's SDK Manager or sdkmanager: platform-tools.
+
+$ soft android install example.com/notes/cmd/notes
+--- exit status 0
+--- standard output
+installed notes v1.0.0 on Pixel 9
+--- standard error
+Soft will build notes v1.0.0 for Android with glutter-android v1.17.16 (run with go run, from github.com/rm4n0s/glutter at that version), sign it with your Android key and install it on Pixel 9 (PIXEL1). It asks for: android.permission.INTERNET.
+Build and install it? [y/N] 
+warning: Soft made your Android signing key and stored it in the keyring. Back it up with: soft android key export <file>. Without it, the apps cannot be updated.
+
+$ soft android install --yes --device PIXEL1 example.com/notes/cmd/notes
+--- exit status 0
+--- standard output
+installed notes v1.0.0 on Pixel 9
+--- standard error
+warning: Soft made your Android signing key and stored it in the keyring. Back it up with: soft android key export <file>. Without it, the apps cannot be updated.
+
+$ soft android install example.com/notes/cmd/notes
+--- exit status 1
+--- standard output
+notes was not installed on Pixel 9
+--- standard error
+Soft will build notes v1.0.0 for Android with glutter-android v1.17.16 (run with go run, from github.com/rm4n0s/glutter at that version), sign it with your Android key and install it on Pixel 9 (PIXEL1). It asks for: android.permission.INTERNET.
+Build and install it? [y/N] 
+soft: Nothing was built.
+
+$ soft android install example.com/notes/cmd/notes
+--- exit status 1
+--- standard output
+--- standard error
+soft: Soft asks before it builds notes for a phone, and nothing can ask here. Answer with --yes.
+
+$ soft android install --yes --app sync example.com/pair
+--- exit status 0
+--- standard output
+installed sync v1.0.0 on Pixel 9
+--- standard error
+warning: Soft made your Android signing key and stored it in the keyring. Back it up with: soft android key export <file>. Without it, the apps cannot be updated.
+
+$ soft android install --yes example.com/pair
+--- exit status 1
+--- standard output
+--- standard error
+soft: example.com/pair has several applications for android: notes, sync. Name them with --app, or take them all with --all.
+
+$ soft android install --yes example.com/notes
+--- exit status 1
+--- standard output
+--- standard error
+soft: No phone is connected. Connect it by USB and turn on USB debugging in its developer options.
+
+$ soft android list
+--- exit status 0
+--- standard output
+Pixel 9 (PIXEL1)
+NAME    VERSION  QUERY   LABEL   ID                 STATE
+notes   v1.0.0   latest  Notes   io.example.notes   update available (v1.1.0)
+viewer  v2.0.0   latest  Viewer  io.example.viewer  missing
+--- standard error
+
+$ soft android list --json --device PIXEL1
+--- exit status 0
+--- standard output
+[
+  {
+    "device": "PIXEL1",
+    "app_id": "io.example.notes",
+    "name": "notes",
+    "label": "Notes",
+    "model": "Pixel 9",
+    "package": "example.com/notes/cmd/notes",
+    "module": "example.com/notes",
+    "version": "v1.0.0",
+    "query": "latest",
+    "toolchain": "go1.27.4",
+    "tool": "glutter-android v1.17.16",
+    "installed_at": "2026-11-27T10:00:00Z",
+    "updated_at": "2026-11-27T10:00:00Z",
+    "available_version": "v1.1.0",
+    "checked_at": "2026-11-27T10:00:00Z",
+    "missing": false
+  },
+  {
+    "device": "PIXEL1",
+    "app_id": "io.example.viewer",
+    "name": "viewer",
+    "label": "Viewer",
+    "model": "Pixel 9",
+    "package": "example.com/viewer/cmd/viewer",
+    "module": "example.com/viewer",
+    "version": "v2.0.0",
+    "query": "latest",
+    "toolchain": "go1.27.4",
+    "tool": "glutter-android v1.17.16",
+    "installed_at": "2026-11-27T10:00:00Z",
+    "updated_at": "2026-11-27T10:00:00Z",
+    "available_version": null,
+    "checked_at": "2026-11-27T10:00:00Z",
+    "missing": true
+  }
+]
+--- standard error
+
+$ soft android list
+--- exit status 0
+--- standard output
+Soft installed no app on this phone.
+--- standard error
+
+$ soft android update --check --device PIXEL1
+--- exit status 0
+--- standard output
+NAME    INSTALLED  FOUND   STATE
+notes   v1.0.0     v1.1.0  update available
+viewer  v2.0.0     v2.0.0  missing
+--- standard error
+
+$ soft android update --yes
+--- exit status 0
+--- standard output
+updated notes v1.0.0 -> v1.1.0 on Pixel 9
+installed viewer v2.0.0 again on Pixel 9
+pinned v0.1.0 is pinned
+--- standard error
+
+$ soft android remove notes viewer
+--- exit status 0
+--- standard output
+removed notes
+removed viewer
+--- standard error
+
+$ soft android open notes
+--- exit status 0
+--- standard output
+started notes on the phone
+--- standard error
+
+$ soft android key
+--- exit status 0
+--- standard output
+An Android signing key is stored in the keyring. Back it up with: soft android key export <file>.
+--- standard error
+
+$ soft android key
+--- exit status 0
+--- standard output
+No Android signing key is stored yet: Soft makes one at the first install on a phone.
+--- standard error
+
+$ soft android key export /backup/soft-key.pem
+--- exit status 0
+--- standard output
+The Android signing key was written to /backup/soft-key.pem. Keep it safe: whoever has it can sign updates of your apps.
+--- standard error
+
+$ soft android key export /backup/soft-key.pem
+--- exit status 1
+--- standard output
+--- standard error
+soft: /backup/soft-key.pem is there already; Soft does not write over it. Name a new file.
+
+$ soft android key import /backup/soft-key.pem
+--- exit status 0
+--- standard output
+The Android signing key of /backup/soft-key.pem is stored in the keyring.
+--- standard error
+
+$ soft android key import /backup/soft-key.pem
+--- exit status 1
+--- standard output
+--- standard error
+soft: An Android signing key is stored already. Importing another one needs --replace: the apps signed with the stored key can then only be removed and installed again, which loses their data on the phone.
+
+$ soft android key import --replace /backup/soft-key.pem
+--- exit status 0
+--- standard output
+The Android signing key of /backup/soft-key.pem is stored in the keyring.
+--- standard error
+Replace the stored Android signing key? The apps signed with it can then only be removed from the phones and installed again, which loses their data.
+Replace it? [y/N] 
+
+$ soft android key import --replace /backup/soft-key.pem
+--- exit status 0
+--- standard output
+The stored key was kept.
+--- standard error
+Replace the stored Android signing key? The apps signed with it can then only be removed from the phones and installed again, which loses their data.
+Replace it? [y/N] 
+
+$ soft android key import --replace /backup/soft-key.pem
+--- exit status 1
+--- standard output
+--- standard error
+soft: replacing the signing key asks first; answer with --yes
+
+$ soft android key show x
+--- exit status 2
+--- standard output
+--- standard error
+soft: soft android key takes export <file> or import <file>
+
+Usage: soft [flags] <command> [command flags] [arguments]
+
+Commands:
+  install [--no-desktop] [--app <name>]... [--all] <path>[@<version>]...
+                                                    build and install a repository's programs (it
+                                                    asks which; --app names them, --all takes all)
+                                                    or packages, with menu entries
+  update [--check] [<name>...]                      install what is outdated; --check only looks
+  list [--json]                                     the installed programs
+  info <name>                                       everything Soft knows of one program
+  remove <name>...                                  take programs and their menu entries away
+  open <name>                                       start an installed program; one without a window
+                                                    opens in a terminal
+  search [--all] [--json] [<words>...]              Soft's featured repositories, or GitHub's search of
+                                                    soft-app repositories (--all: all Go ones)
+  github key [set | remove]                         whether a GitHub token is in the keyring; set
+                                                    reads one from standard input and stores it
+  settings [<key> [<value>]]                        show or change the settings
+  review [--yes] [--last] <name | module[@version]> send a program's or a module's source to Claude
+                                                    for a review of its code; --last prints the kept
+                                                    review
+  about [--yes] [--last] <name | module[@version]>  ask Claude what the program or module is and who
+                                                    develops it
+  key [set | remove]                                whether a Claude API key is in the keyring;
+                                                    set reads one from standard input and stores it
+  android devices                                   the phones adb sees
+  android install [--device <serial>] [--app <name>]... [--all] [--yes] <path>[@<version>]...
+                                                    build an application for a phone with its own
+                                                    Android tool, sign it with your key and install
+                                                    it there (it asks first; --yes answers)
+  android list [--device <serial>] [--json]         the apps Soft installed on a phone
+  android update [--device <serial>] [--check] [--yes] [<name>...]
+                                                    install the updates of a phone's apps; --check
+                                                    only looks, and needs no phone
+  android remove [--device <serial>] <name>...      remove apps from a phone
+  android open [--device <serial>] <name>           start an app on a phone
+  android key [export <file> | import [--replace] <file>]
+                                                    whether the Android signing key is in the
+                                                    keyring; export backs it up, import stores one
+  version                                           print the version
+
+Flags, before or after the command:
+  -android-sdk folder
+    	the folder of the Android SDK, for phones
+  -bin-dir folder
+    	the folder programs are installed into
+  -data-dir folder
+    	the data folder that menu entries and icons go below
+  -go command
+    	the Go command to build with
+  -log-level string
+    	what the log has: debug, info, warn or error (default "info")
+  -state-dir folder
+    	the folder of Soft's database, log and lock
+  -version
+    	print the version and exit
+  -quiet
+    	print no output of the Go command
+
+The folders, when neither a flag nor SOFT_STATE_DIR, SOFT_DATA_DIR and SOFT_BIN_DIR name them:
+  state     $XDG_STATE_HOME/soft, else ~/.local/state/soft
+  data      $XDG_DATA_HOME, else ~/.local/share
+  programs  what go install uses: GOBIN, else the first folder of GOPATH with /bin
+The Android SDK, when neither --android-sdk nor SOFT_ANDROID_SDK names it: $ANDROID_HOME, else
+$ANDROID_SDK_ROOT, else ~/Android/Sdk
+
+$ soft android
+--- exit status 2
+--- standard output
+--- standard error
+soft: soft android takes an action, such as soft android devices
+
+Usage: soft [flags] <command> [command flags] [arguments]
+
+Commands:
+  install [--no-desktop] [--app <name>]... [--all] <path>[@<version>]...
+                                                    build and install a repository's programs (it
+                                                    asks which; --app names them, --all takes all)
+                                                    or packages, with menu entries
+  update [--check] [<name>...]                      install what is outdated; --check only looks
+  list [--json]                                     the installed programs
+  info <name>                                       everything Soft knows of one program
+  remove <name>...                                  take programs and their menu entries away
+  open <name>                                       start an installed program; one without a window
+                                                    opens in a terminal
+  search [--all] [--json] [<words>...]              Soft's featured repositories, or GitHub's search of
+                                                    soft-app repositories (--all: all Go ones)
+  github key [set | remove]                         whether a GitHub token is in the keyring; set
+                                                    reads one from standard input and stores it
+  settings [<key> [<value>]]                        show or change the settings
+  review [--yes] [--last] <name | module[@version]> send a program's or a module's source to Claude
+                                                    for a review of its code; --last prints the kept
+                                                    review
+  about [--yes] [--last] <name | module[@version]>  ask Claude what the program or module is and who
+                                                    develops it
+  key [set | remove]                                whether a Claude API key is in the keyring;
+                                                    set reads one from standard input and stores it
+  android devices                                   the phones adb sees
+  android install [--device <serial>] [--app <name>]... [--all] [--yes] <path>[@<version>]...
+                                                    build an application for a phone with its own
+                                                    Android tool, sign it with your key and install
+                                                    it there (it asks first; --yes answers)
+  android list [--device <serial>] [--json]         the apps Soft installed on a phone
+  android update [--device <serial>] [--check] [--yes] [<name>...]
+                                                    install the updates of a phone's apps; --check
+                                                    only looks, and needs no phone
+  android remove [--device <serial>] <name>...      remove apps from a phone
+  android open [--device <serial>] <name>           start an app on a phone
+  android key [export <file> | import [--replace] <file>]
+                                                    whether the Android signing key is in the
+                                                    keyring; export backs it up, import stores one
+  version                                           print the version
+
+Flags, before or after the command:
+  -android-sdk folder
+    	the folder of the Android SDK, for phones
+  -bin-dir folder
+    	the folder programs are installed into
+  -data-dir folder
+    	the data folder that menu entries and icons go below
+  -go command
+    	the Go command to build with
+  -log-level string
+    	what the log has: debug, info, warn or error (default "info")
+  -state-dir folder
+    	the folder of Soft's database, log and lock
+  -version
+    	print the version and exit
+  -quiet
+    	print no output of the Go command
+
+The folders, when neither a flag nor SOFT_STATE_DIR, SOFT_DATA_DIR and SOFT_BIN_DIR name them:
+  state     $XDG_STATE_HOME/soft, else ~/.local/state/soft
+  data      $XDG_DATA_HOME, else ~/.local/share
+  programs  what go install uses: GOBIN, else the first folder of GOPATH with /bin
+The Android SDK, when neither --android-sdk nor SOFT_ANDROID_SDK names it: $ANDROID_HOME, else
+$ANDROID_SDK_ROOT, else ~/Android/Sdk
+
+$ soft android flash
+--- exit status 2
+--- standard output
+--- standard error
+soft: soft android takes devices, install, list, update, remove, open or key
+
+Usage: soft [flags] <command> [command flags] [arguments]
+
+Commands:
+  install [--no-desktop] [--app <name>]... [--all] <path>[@<version>]...
+                                                    build and install a repository's programs (it
+                                                    asks which; --app names them, --all takes all)
+                                                    or packages, with menu entries
+  update [--check] [<name>...]                      install what is outdated; --check only looks
+  list [--json]                                     the installed programs
+  info <name>                                       everything Soft knows of one program
+  remove <name>...                                  take programs and their menu entries away
+  open <name>                                       start an installed program; one without a window
+                                                    opens in a terminal
+  search [--all] [--json] [<words>...]              Soft's featured repositories, or GitHub's search of
+                                                    soft-app repositories (--all: all Go ones)
+  github key [set | remove]                         whether a GitHub token is in the keyring; set
+                                                    reads one from standard input and stores it
+  settings [<key> [<value>]]                        show or change the settings
+  review [--yes] [--last] <name | module[@version]> send a program's or a module's source to Claude
+                                                    for a review of its code; --last prints the kept
+                                                    review
+  about [--yes] [--last] <name | module[@version]>  ask Claude what the program or module is and who
+                                                    develops it
+  key [set | remove]                                whether a Claude API key is in the keyring;
+                                                    set reads one from standard input and stores it
+  android devices                                   the phones adb sees
+  android install [--device <serial>] [--app <name>]... [--all] [--yes] <path>[@<version>]...
+                                                    build an application for a phone with its own
+                                                    Android tool, sign it with your key and install
+                                                    it there (it asks first; --yes answers)
+  android list [--device <serial>] [--json]         the apps Soft installed on a phone
+  android update [--device <serial>] [--check] [--yes] [<name>...]
+                                                    install the updates of a phone's apps; --check
+                                                    only looks, and needs no phone
+  android remove [--device <serial>] <name>...      remove apps from a phone
+  android open [--device <serial>] <name>           start an app on a phone
+  android key [export <file> | import [--replace] <file>]
+                                                    whether the Android signing key is in the
+                                                    keyring; export backs it up, import stores one
+  version                                           print the version
+
+Flags, before or after the command:
+  -android-sdk folder
+    	the folder of the Android SDK, for phones
+  -bin-dir folder
+    	the folder programs are installed into
+  -data-dir folder
+    	the data folder that menu entries and icons go below
+  -go command
+    	the Go command to build with
+  -log-level string
+    	what the log has: debug, info, warn or error (default "info")
+  -state-dir folder
+    	the folder of Soft's database, log and lock
+  -version
+    	print the version and exit
+  -quiet
+    	print no output of the Go command
+
+The folders, when neither a flag nor SOFT_STATE_DIR, SOFT_DATA_DIR and SOFT_BIN_DIR name them:
+  state     $XDG_STATE_HOME/soft, else ~/.local/state/soft
+  data      $XDG_DATA_HOME, else ~/.local/share
+  programs  what go install uses: GOBIN, else the first folder of GOPATH with /bin
+The Android SDK, when neither --android-sdk nor SOFT_ANDROID_SDK names it: $ANDROID_HOME, else
+$ANDROID_SDK_ROOT, else ~/Android/Sdk
+
+$ soft android devices --yes
+--- exit status 2
+--- standard output
+--- standard error
+soft: The command line is not right: flag provided but not defined: -yes. Run with --help to see the flags.
+
+Usage: soft [flags] <command> [command flags] [arguments]
+
+Commands:
+  install [--no-desktop] [--app <name>]... [--all] <path>[@<version>]...
+                                                    build and install a repository's programs (it
+                                                    asks which; --app names them, --all takes all)
+                                                    or packages, with menu entries
+  update [--check] [<name>...]                      install what is outdated; --check only looks
+  list [--json]                                     the installed programs
+  info <name>                                       everything Soft knows of one program
+  remove <name>...                                  take programs and their menu entries away
+  open <name>                                       start an installed program; one without a window
+                                                    opens in a terminal
+  search [--all] [--json] [<words>...]              Soft's featured repositories, or GitHub's search of
+                                                    soft-app repositories (--all: all Go ones)
+  github key [set | remove]                         whether a GitHub token is in the keyring; set
+                                                    reads one from standard input and stores it
+  settings [<key> [<value>]]                        show or change the settings
+  review [--yes] [--last] <name | module[@version]> send a program's or a module's source to Claude
+                                                    for a review of its code; --last prints the kept
+                                                    review
+  about [--yes] [--last] <name | module[@version]>  ask Claude what the program or module is and who
+                                                    develops it
+  key [set | remove]                                whether a Claude API key is in the keyring;
+                                                    set reads one from standard input and stores it
+  android devices                                   the phones adb sees
+  android install [--device <serial>] [--app <name>]... [--all] [--yes] <path>[@<version>]...
+                                                    build an application for a phone with its own
+                                                    Android tool, sign it with your key and install
+                                                    it there (it asks first; --yes answers)
+  android list [--device <serial>] [--json]         the apps Soft installed on a phone
+  android update [--device <serial>] [--check] [--yes] [<name>...]
+                                                    install the updates of a phone's apps; --check
+                                                    only looks, and needs no phone
+  android remove [--device <serial>] <name>...      remove apps from a phone
+  android open [--device <serial>] <name>           start an app on a phone
+  android key [export <file> | import [--replace] <file>]
+                                                    whether the Android signing key is in the
+                                                    keyring; export backs it up, import stores one
+  version                                           print the version
+
+Flags, before or after the command:
+  -android-sdk folder
+    	the folder of the Android SDK, for phones
+  -bin-dir folder
+    	the folder programs are installed into
+  -data-dir folder
+    	the data folder that menu entries and icons go below
+  -go command
+    	the Go command to build with
+  -log-level string
+    	what the log has: debug, info, warn or error (default "info")
+  -state-dir folder
+    	the folder of Soft's database, log and lock
+  -version
+    	print the version and exit
+  -quiet
+    	print no output of the Go command
+
+The folders, when neither a flag nor SOFT_STATE_DIR, SOFT_DATA_DIR and SOFT_BIN_DIR name them:
+  state     $XDG_STATE_HOME/soft, else ~/.local/state/soft
+  data      $XDG_DATA_HOME, else ~/.local/share
+  programs  what go install uses: GOBIN, else the first folder of GOPATH with /bin
+The Android SDK, when neither --android-sdk nor SOFT_ANDROID_SDK names it: $ANDROID_HOME, else
+$ANDROID_SDK_ROOT, else ~/Android/Sdk
+

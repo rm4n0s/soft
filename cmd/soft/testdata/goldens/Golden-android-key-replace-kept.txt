@@ -1,0 +1,7 @@
+$ soft android key import --replace /backup/soft-key.pem
+--- exit status 0
+--- standard output
+The stored key was kept.
+--- standard error
+Replace the stored Android signing key? The apps signed with it can then only be removed from the phones and installed again, which loses their data.
+Replace it? [y/N] 

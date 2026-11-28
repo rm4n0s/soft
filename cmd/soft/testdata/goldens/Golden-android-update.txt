@@ -1,0 +1,7 @@
+$ soft android update --yes
+--- exit status 0
+--- standard output
+updated notes v1.0.0 -> v1.1.0 on Pixel 9
+installed viewer v2.0.0 again on Pixel 9
+pinned v0.1.0 is pinned
+--- standard error

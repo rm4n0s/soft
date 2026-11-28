@@ -36,3 +36,6 @@ Every error Tag has a test that asserts its route (CLAUDE.md "Definition of done
 - `AndroidKeyWriteFailed`: writing a file into the folder of mode 0700 that Soft just made fails only when the disk does
 - `AndroidKeyRemoveFailed`: removing files Soft wrote into its own folder of mode 0700 fails only when the disk does
 - `AndroidIconWriteFailed`: writing a file into the work folder Soft just made fails only when the disk does
+- `SigningKeyWriteFailed`: writing into the new file of mode 0600 that the export just made fails only when the disk does
+- `SoftAndroidJSONFailed`: `json.MarshalIndent` of a phone's list holds only strings, booleans and pointers to strings, which always encode
+- `SoftAndroidPathInvalid`: `filepath.Abs` of a relative path fails only when the working folder cannot be found, which a running program always has

@@ -1,0 +1,5 @@
+$ soft android key import --replace /backup/soft-key.pem
+--- exit status 1
+--- standard output
+--- standard error
+soft: replacing the signing key asks first; answer with --yes

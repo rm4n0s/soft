@@ -1,0 +1,5 @@
+$ soft android install --yes example.com/pair
+--- exit status 1
+--- standard output
+--- standard error
+soft: example.com/pair has several applications for android: notes, sync. Name them with --app, or take them all with --all.

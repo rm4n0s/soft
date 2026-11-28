@@ -329,7 +329,7 @@ func TestChooseTool(t *testing.T) {
 
 func TestBuildPieces(t *testing.T) {
 	_, err := goArch("armeabi-v7a")
-	errtest.Route(t, err, "goArch.AndroidABIUnsupported")
+	errtest.Route(t, err, "goArch.AndroidArchUnknown")
 	if a, err := goArch(android.ABIx8664); a != "amd64" || err != nil {
 		t.Errorf("goArch(x86_64) = %s, %v", a, err)
 	}

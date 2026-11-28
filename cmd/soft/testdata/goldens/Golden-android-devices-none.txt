@@ -1,0 +1,5 @@
+$ soft android devices
+--- exit status 0
+--- standard output
+No phone is connected. Connect one by USB and turn on USB debugging in its developer options.
+--- standard error

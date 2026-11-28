@@ -399,3 +399,25 @@ type answer struct{ stdout string }
 func (a answer) Run(context.Context, android.Command, android.Output) android.Result {
 	return android.Result{Stdout: []byte(a.stdout)}
 }
+
+func TestLaunch(t *testing.T) {
+	ctx := context.Background()
+	f := androidtest.New(androidtest.Pixel("PIXEL1"))
+	f.SetApps("PIXEL1", "io.example.notes")
+	tl := tool(t, f)
+	if err := tl.Launch(ctx, "PIXEL1", "io.example.notes", nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.Launched(); !slices.Equal(got, []string{"PIXEL1 io.example.notes"}) {
+		t.Errorf("launched %q", got)
+	}
+	if calls := f.Calls(); calls[0] != "adb -s PIXEL1 shell monkey -p io.example.notes -c android.intent.category.LAUNCHER 1" {
+		t.Errorf("calls %q", calls)
+	}
+	errtest.Route(t, tl.Launch(ctx, "PIXEL1", "io.example.gone", nil), "Tool.Launch.AndroidLaunchFailed")
+	errtest.Route(t, tl.Launch(ctx, "-s", "io.example.notes", nil), "Tool.Launch.AndroidLaunchArgInvalid")
+	errtest.Route(t, tl.Launch(ctx, "PIXEL1", "-p", nil), "Tool.Launch.AndroidLaunchArgInvalid")
+	errtest.Route(t, tl.Launch(errtest.Cancelled(), "PIXEL1", "io.example.notes", nil), "Tool.Launch.AndroidLaunchCancelled")
+	f.Break("adb monkey", androidtest.BreakStart)
+	errtest.Route(t, tl.Launch(ctx, "PIXEL1", "io.example.notes", nil), "Tool.Launch.AndroidLaunchStartFailed")
+}

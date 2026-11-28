@@ -26,6 +26,8 @@ type Flags struct {
 	StateDir, DataDir, BinDir string
 	// Go is --go: the Go command; "" when not given.
 	Go string
+	// AndroidSDK is --android-sdk: the Android SDK's folder; "" when not given.
+	AndroidSDK string
 	// LogLevel is --log-level; info when not given.
 	LogLevel slog.Level
 	// Version is --version: print the version and do nothing else.
@@ -41,6 +43,7 @@ func (f *Flags) Register(fs *flag.FlagSet) {
 	fs.StringVar(&f.DataDir, "data-dir", f.DataDir, "the data `folder` that menu entries and icons go below")
 	fs.StringVar(&f.BinDir, "bin-dir", f.BinDir, "the `folder` programs are installed into")
 	fs.StringVar(&f.Go, "go", f.Go, "the Go `command` to build with")
+	fs.StringVar(&f.AndroidSDK, "android-sdk", f.AndroidSDK, "the `folder` of the Android SDK, for phones")
 	if f.level == "" {
 		f.level = "info"
 	}
@@ -74,7 +77,7 @@ func (f *Flags) Finish() error {
 		return err
 	}
 	f.LogLevel = level
-	paths := []*string{&f.StateDir, &f.DataDir, &f.BinDir}
+	paths := []*string{&f.StateDir, &f.DataDir, &f.BinDir, &f.AndroidSDK}
 	if strings.Contains(f.Go, "/") {
 		paths = append(paths, &f.Go) // a path; a bare name is looked up in PATH
 	}
@@ -112,7 +115,7 @@ func ParseFlags(program string, args []string) (Flags, error) {
 // Options returns the options to open the application with these flags.
 func (f Flags) Options(program string, env storage.Env) Options {
 	return Options{
-		Program: program, Env: env, LogLevel: f.LogLevel, GoPath: f.Go,
+		Program: program, Env: env, LogLevel: f.LogLevel, GoPath: f.Go, AndroidSDK: f.AndroidSDK,
 		Dirs: storage.Options{StateDir: f.StateDir, DataDir: f.DataDir, BinDir: f.BinDir},
 	}
 }
@@ -133,7 +136,9 @@ func FoldersUsage() string {
 	return "The folders, when neither a flag nor SOFT_STATE_DIR, SOFT_DATA_DIR and SOFT_BIN_DIR name them:\n" +
 		"  state     $XDG_STATE_HOME/soft, else ~/.local/state/soft\n" +
 		"  data      $XDG_DATA_HOME, else ~/.local/share\n" +
-		"  programs  what go install uses: GOBIN, else the first folder of GOPATH with /bin\n"
+		"  programs  what go install uses: GOBIN, else the first folder of GOPATH with /bin\n" +
+		"The Android SDK, when neither --android-sdk nor SOFT_ANDROID_SDK names it: $ANDROID_HOME, else\n" +
+		"$ANDROID_SDK_ROOT, else ~/Android/Sdk\n"
 }
 
 // IsUsageError says whether err is a command line that cannot be used, for which the programs

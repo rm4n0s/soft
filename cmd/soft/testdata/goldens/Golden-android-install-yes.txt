@@ -1,0 +1,6 @@
+$ soft android install --yes --device PIXEL1 example.com/notes/cmd/notes
+--- exit status 0
+--- standard output
+installed notes v1.0.0 on Pixel 9
+--- standard error
+warning: Soft made your Android signing key and stored it in the keyring. Back it up with: soft android key export <file>. Without it, the apps cannot be updated.

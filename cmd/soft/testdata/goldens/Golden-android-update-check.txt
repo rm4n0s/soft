@@ -1,0 +1,7 @@
+$ soft android update --check --device PIXEL1
+--- exit status 0
+--- standard output
+NAME    INSTALLED  FOUND   STATE
+notes   v1.0.0     v1.1.0  update available
+viewer  v2.0.0     v2.0.0  missing
+--- standard error

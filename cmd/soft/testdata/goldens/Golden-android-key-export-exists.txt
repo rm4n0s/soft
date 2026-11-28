@@ -1,0 +1,5 @@
+$ soft android key export /backup/soft-key.pem
+--- exit status 1
+--- standard output
+--- standard error
+soft: /backup/soft-key.pem is there already; Soft does not write over it. Name a new file.

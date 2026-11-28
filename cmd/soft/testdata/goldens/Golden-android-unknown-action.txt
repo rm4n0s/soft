@@ -1,0 +1,71 @@
+$ soft android flash
+--- exit status 2
+--- standard output
+--- standard error
+soft: soft android takes devices, install, list, update, remove, open or key
+
+Usage: soft [flags] <command> [command flags] [arguments]
+
+Commands:
+  install [--no-desktop] [--app <name>]... [--all] <path>[@<version>]...
+                                                    build and install a repository's programs (it
+                                                    asks which; --app names them, --all takes all)
+                                                    or packages, with menu entries
+  update [--check] [<name>...]                      install what is outdated; --check only looks
+  list [--json]                                     the installed programs
+  info <name>                                       everything Soft knows of one program
+  remove <name>...                                  take programs and their menu entries away
+  open <name>                                       start an installed program; one without a window
+                                                    opens in a terminal
+  search [--all] [--json] [<words>...]              Soft's featured repositories, or GitHub's search of
+                                                    soft-app repositories (--all: all Go ones)
+  github key [set | remove]                         whether a GitHub token is in the keyring; set
+                                                    reads one from standard input and stores it
+  settings [<key> [<value>]]                        show or change the settings
+  review [--yes] [--last] <name | module[@version]> send a program's or a module's source to Claude
+                                                    for a review of its code; --last prints the kept
+                                                    review
+  about [--yes] [--last] <name | module[@version]>  ask Claude what the program or module is and who
+                                                    develops it
+  key [set | remove]                                whether a Claude API key is in the keyring;
+                                                    set reads one from standard input and stores it
+  android devices                                   the phones adb sees
+  android install [--device <serial>] [--app <name>]... [--all] [--yes] <path>[@<version>]...
+                                                    build an application for a phone with its own
+                                                    Android tool, sign it with your key and install
+                                                    it there (it asks first; --yes answers)
+  android list [--device <serial>] [--json]         the apps Soft installed on a phone
+  android update [--device <serial>] [--check] [--yes] [<name>...]
+                                                    install the updates of a phone's apps; --check
+                                                    only looks, and needs no phone
+  android remove [--device <serial>] <name>...      remove apps from a phone
+  android open [--device <serial>] <name>           start an app on a phone
+  android key [export <file> | import [--replace] <file>]
+                                                    whether the Android signing key is in the
+                                                    keyring; export backs it up, import stores one
+  version                                           print the version
+
+Flags, before or after the command:
+  -android-sdk folder
+    	the folder of the Android SDK, for phones
+  -bin-dir folder
+    	the folder programs are installed into
+  -data-dir folder
+    	the data folder that menu entries and icons go below
+  -go command
+    	the Go command to build with
+  -log-level string
+    	what the log has: debug, info, warn or error (default "info")
+  -state-dir folder
+    	the folder of Soft's database, log and lock
+  -version
+    	print the version and exit
+  -quiet
+    	print no output of the Go command
+
+The folders, when neither a flag nor SOFT_STATE_DIR, SOFT_DATA_DIR and SOFT_BIN_DIR name them:
+  state     $XDG_STATE_HOME/soft, else ~/.local/state/soft
+  data      $XDG_DATA_HOME, else ~/.local/share
+  programs  what go install uses: GOBIN, else the first folder of GOPATH with /bin
+The Android SDK, when neither --android-sdk nor SOFT_ANDROID_SDK names it: $ANDROID_HOME, else
+$ANDROID_SDK_ROOT, else ~/Android/Sdk

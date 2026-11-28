@@ -15,6 +15,7 @@ import (
 
 	"github.com/rm4n0s/errors"
 	"github.com/rm4n0s/soft/internal/app"
+	"github.com/rm4n0s/soft/internal/core/android"
 	"github.com/rm4n0s/soft/internal/core/settings"
 	"github.com/rm4n0s/soft/internal/core/storage"
 	"github.com/rm4n0s/soft/internal/core/store"
@@ -62,6 +63,16 @@ type application interface {
 	GitHubTokenStatus(ctx context.Context) (bool, error)
 	SetGitHubToken(ctx context.Context, token string) error
 	RemoveGitHubToken(ctx context.Context) (bool, error)
+	AndroidPhones(ctx context.Context) ([]android.Phone, error)
+	AndroidApps(ctx context.Context, device string) ([]app.AndroidApp, error)
+	AndroidInstall(ctx context.Context, device string, args []string, opts app.AndroidInstallOptions, progress app.Progress) ([]app.AndroidResult, error)
+	AndroidCheck(ctx context.Context, device string, names []string, progress app.Progress) ([]app.CheckResult, error)
+	AndroidUpdate(ctx context.Context, device string, names []string, confirm app.AndroidConfirm, progress app.Progress) ([]app.AndroidResult, error)
+	AndroidRemove(ctx context.Context, device string, names []string, progress app.Progress) ([]string, error)
+	AndroidOpen(ctx context.Context, device, name string) error
+	SigningKeyStatus(ctx context.Context) (bool, error)
+	ExportSigningKey(ctx context.Context, path string) error
+	ImportSigningKey(ctx context.Context, path string, replace bool) error
 	Close() error
 }
 
@@ -116,7 +127,8 @@ func isUsageError(err error) bool {
 	}
 	appErr, ok := errors.FromError(err)
 	return ok && (appErr.Tag == tagCommandMissing || appErr.Tag == tagCommandUnknown || appErr.Tag == tagArgumentCount || appErr.Tag == tagKeyActionUnknown ||
-		appErr.Tag == tagGitHubActionUnknown || appErr.Tag == tagGitHubKeyUnknown)
+		appErr.Tag == tagGitHubActionUnknown || appErr.Tag == tagGitHubKeyUnknown || appErr.Tag == tagAndroidActionMissing ||
+		appErr.Tag == tagAndroidActionUnknown || appErr.Tag == tagAndroidKeyActionUnknown)
 }
 
 // usage is the text of soft's help.
@@ -146,6 +158,20 @@ Commands:
                                                     develops it
   key [set | remove]                                whether a Claude API key is in the keyring;
                                                     set reads one from standard input and stores it
+  android devices                                   the phones adb sees
+  android install [--device <serial>] [--app <name>]... [--all] [--yes] <path>[@<version>]...
+                                                    build an application for a phone with its own
+                                                    Android tool, sign it with your key and install
+                                                    it there (it asks first; --yes answers)
+  android list [--device <serial>] [--json]         the apps Soft installed on a phone
+  android update [--device <serial>] [--check] [--yes] [<name>...]
+                                                    install the updates of a phone's apps; --check
+                                                    only looks, and needs no phone
+  android remove [--device <serial>] <name>...      remove apps from a phone
+  android open [--device <serial>] <name>           start an app on a phone
+  android key [export <file> | import [--replace] <file>]
+                                                    whether the Android signing key is in the
+                                                    keyring; export backs it up, import stores one
   version                                           print the version
 
 Flags, before or after the command:
@@ -187,7 +213,9 @@ func (c *cli) warnf(format string, args ...any) {
 
 // commandFlags are the flags of the commands; each command takes only its own.
 type commandFlags struct {
-	noDesktop, check, json, yes, last, all bool
+	noDesktop, check, json, yes, last, all, replace bool
+	// device is --device: the serial of a phone.
+	device string
 	// apps are the --app values: programs to pick from a module, by name or id.
 	apps listFlag
 }
@@ -259,6 +287,7 @@ func run(ctx context.Context, args []string, env storage.Env, in input, stdout, 
 	flags.Register(fs)
 	fs.BoolVar(&c.quiet, "quiet", c.quiet, "")
 	min, max := 0, 0
+	argsStart, action := 1, ""
 	switch command {
 	case "install":
 		fs.BoolVar(&cf.noDesktop, "no-desktop", false, "")
@@ -290,11 +319,20 @@ func run(ctx context.Context, args []string, env storage.Env, in input, stdout, 
 		fs.BoolVar(&cf.yes, "yes", false, "")
 		fs.BoolVar(&cf.last, "last", false, "")
 		min, max = 1, 1
+	case "android":
+		if global.NArg() < 2 {
+			return errors.New(tagAndroidActionMissing, "soft android takes an action, such as soft android devices")
+		}
+		action, argsStart = global.Arg(1), 2
+		var err error
+		if min, max, err = androidFlags(fs, action, &cf); err != nil {
+			return err
+		}
 	case "version", "help":
 	default:
 		return errors.New(tagCommandUnknown, "there is no command "+command, "command", command)
 	}
-	rest, err := parseArgs(fs, global.Args()[1:])
+	rest, err := parseArgs(fs, global.Args()[argsStart:])
 	if err != nil {
 		return err
 	}
@@ -325,7 +363,12 @@ func run(ctx context.Context, args []string, env storage.Env, in input, stdout, 
 	if err != nil {
 		return err
 	}
-	runErr := c.command(ctx, a, command, cf, rest)
+	var runErr error
+	if command == "android" {
+		runErr = c.android(ctx, a, cf, action, rest)
+	} else {
+		runErr = c.command(ctx, a, command, cf, rest)
+	}
 	closeErr := a.Close()
 	switch {
 	case runErr != nil:

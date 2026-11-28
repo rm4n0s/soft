@@ -1,0 +1,5 @@
+$ soft android key
+--- exit status 0
+--- standard output
+No Android signing key is stored yet: Soft makes one at the first install on a phone.
+--- standard error

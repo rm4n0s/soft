@@ -31,7 +31,7 @@ const (
 	TagAndroidManifestInvalid      = "AndroidManifestInvalid"
 	TagAndroidManifestPermission   = "AndroidManifestPermissionInvalid"
 	TagAndroidManifestPermissions  = "AndroidManifestTooManyPermissions"
-	TagAndroidABIUnsupported       = "AndroidABIUnsupported"
+	TagAndroidArchUnknown          = "AndroidArchUnknown"
 	TagAndroidWorkFailed           = "AndroidWorkFailed"
 	TagAndroidModuleTooLarge       = "AndroidModuleTooLarge"
 	TagAndroidModuleLink           = "AndroidModuleLink"
@@ -187,7 +187,7 @@ func goArch(abi string) (string, error) {
 	case android.ABIx8664:
 		return "amd64", nil
 	}
-	return "", errors.New(TagAndroidABIUnsupported, "the phone has no 64-bit ABI the Android tools build for", "abi", abi)
+	return "", errors.New(TagAndroidArchUnknown, "Soft knows no Go architecture for the ABI", "abi", abi)
 }
 
 // packageDir returns the folder of the application's package relative to the module's root, as a
@@ -297,6 +297,8 @@ type androidBuild struct {
 	app  manifest.App
 	tool androidTool
 	abi  string
+	// stage reports the stages of the build; it may be nil.
+	stage func(StageName)
 }
 
 // buildAPK builds the application into an APK signed with key, in a work folder of its own
@@ -364,6 +366,9 @@ func (a *App) buildAPK(ctx context.Context, tool GoTool, sdk android.Tool, b and
 		if err := tool.RunTool(ctx, moduleCopy, b.tool.command, b.tool.version, env, args, out); err != nil {
 			return nil, err
 		}
+		if b.stage != nil {
+			b.stage(Signing)
+		}
 		if err := sdk.Align(ctx, unsigned, apk, android.Output(out)); err != nil {
 			return nil, err
 		}
@@ -373,6 +378,9 @@ func (a *App) buildAPK(ctx context.Context, tool GoTool, sdk android.Tool, b and
 	}
 	if err := os.RemoveAll(keyDir); err != nil {
 		return nil, errors.NewErr(TagAndroidKeyRemoveFailed, err).SetMetadata("dir", keyDir)
+	}
+	if b.stage != nil && b.tool.glutter() {
+		b.stage(Signing) // glutter-android signed it; Soft checks the signature
 	}
 	signer, err := sdk.Signer(ctx, apk, android.Output(out))
 	if err != nil {

@@ -12,9 +12,11 @@ const (
 	Building   StageName = "building"
 	Reading    StageName = "reading"
 	Installing StageName = "installing"
-	Removing   StageName = "removing"
-	Done       StageName = "done"
-	Failed     StageName = "failed"
+	// Signing is an APK being signed with the Android key (docs/SPEC.md §21.4).
+	Signing  StageName = "signing"
+	Removing StageName = "removing"
+	Done     StageName = "done"
+	Failed   StageName = "failed"
 )
 
 // Stage says that an operation reached a stage for a subject: an argument or a program.

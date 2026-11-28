@@ -1,0 +1,5 @@
+$ soft android key import /backup/soft-key.pem
+--- exit status 1
+--- standard output
+--- standard error
+soft: An Android signing key is stored already. Importing another one needs --replace: the apps signed with the stored key can then only be removed and installed again, which loses their data on the phone.

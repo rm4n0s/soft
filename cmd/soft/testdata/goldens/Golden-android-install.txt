@@ -1,0 +1,8 @@
+$ soft android install example.com/notes/cmd/notes
+--- exit status 0
+--- standard output
+installed notes v1.0.0 on Pixel 9
+--- standard error
+Soft will build notes v1.0.0 for Android with glutter-android v1.17.16 (run with go run, from github.com/rm4n0s/glutter at that version), sign it with your Android key and install it on Pixel 9 (PIXEL1). It asks for: android.permission.INTERNET.
+Build and install it? [y/N] 
+warning: Soft made your Android signing key and stored it in the keyring. Back it up with: soft android key export <file>. Without it, the apps cannot be updated.

@@ -51,6 +51,14 @@ type Fake struct {
 	broken   map[string]string
 	calls    []string
 	devices  string
+	launched []string
+}
+
+// Launched returns the apps started on the phones, each as "<serial> <id>".
+func (f *Fake) Launched() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.launched)
 }
 
 // New returns a fake with the phones.
@@ -79,6 +87,13 @@ func (f *Fake) SetApps(serial string, ids ...string) {
 	for _, id := range ids {
 		f.app(serial)[id] = installed{signer: "someone-else"}
 	}
+}
+
+// Forget takes an app off a phone, as its owner removing it there would.
+func (f *Fake) Forget(serial, id string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	delete(f.apps[serial], id)
 }
 
 // app returns the apps of a phone. f.mu is held.
@@ -228,6 +243,13 @@ func (f *Fake) adb(serial string, args []string) android.Result {
 		return android.Result{Stdout: []byte(b.String())}
 	case len(args) == 3 && args[0] == "install" && args[1] == "-r":
 		return f.install(serial, args[2])
+	case len(args) == 7 && args[0] == "shell" && args[1] == "monkey" && args[2] == "-p" && args[4] == "-c" &&
+		args[5] == "android.intent.category.LAUNCHER" && args[6] == "1":
+		if _, ok := f.apps[serial][args[3]]; !ok {
+			return android.Result{Stdout: []byte("  bash arg: -p\n  bash arg: " + args[3] + "\n** No activities found to run, monkey aborted.\n"), ExitErr: errExit}
+		}
+		f.launched = append(f.launched, serial+" "+args[3])
+		return android.Result{Stdout: []byte("  bash arg: -p\nEvents injected: 1\n## Network stats: elapsed time=12ms\n")}
 	case len(args) == 2 && args[0] == "uninstall":
 		if _, ok := f.apps[serial][args[1]]; !ok {
 			return android.Result{Stdout: []byte("Failure [DELETE_FAILED_INTERNAL_ERROR]\n"), ExitErr: errExit}

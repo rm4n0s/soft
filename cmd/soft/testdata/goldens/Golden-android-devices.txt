@@ -1,0 +1,8 @@
+$ soft android devices
+--- exit status 0
+--- standard output
+SERIAL   MODEL          ANDROID      STATE
+PIXEL1   Pixel 9        15 (API 35)  ready
+R58M123                              not allowed yet: accept the prompt on the phone
+OLD1     Old �[2Jphone  9 (API 28)   32-bit: not supported
+--- standard error

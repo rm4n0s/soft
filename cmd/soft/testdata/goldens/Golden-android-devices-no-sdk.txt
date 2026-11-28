@@ -1,0 +1,5 @@
+$ soft android devices
+--- exit status 1
+--- standard output
+--- standard error
+soft: The Android SDK in /home/someone/Android/Sdk lacks adb. Install with Android Studio's SDK Manager or sdkmanager: platform-tools.

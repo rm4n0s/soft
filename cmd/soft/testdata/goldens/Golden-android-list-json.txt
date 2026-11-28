@@ -1,0 +1,42 @@
+$ soft android list --json --device PIXEL1
+--- exit status 0
+--- standard output
+[
+  {
+    "device": "PIXEL1",
+    "app_id": "io.example.notes",
+    "name": "notes",
+    "label": "Notes",
+    "model": "Pixel 9",
+    "package": "example.com/notes/cmd/notes",
+    "module": "example.com/notes",
+    "version": "v1.0.0",
+    "query": "latest",
+    "toolchain": "go1.27.4",
+    "tool": "glutter-android v1.17.16",
+    "installed_at": "2026-11-27T10:00:00Z",
+    "updated_at": "2026-11-27T10:00:00Z",
+    "available_version": "v1.1.0",
+    "checked_at": "2026-11-27T10:00:00Z",
+    "missing": false
+  },
+  {
+    "device": "PIXEL1",
+    "app_id": "io.example.viewer",
+    "name": "viewer",
+    "label": "Viewer",
+    "model": "Pixel 9",
+    "package": "example.com/viewer/cmd/viewer",
+    "module": "example.com/viewer",
+    "version": "v2.0.0",
+    "query": "latest",
+    "toolchain": "go1.27.4",
+    "tool": "glutter-android v1.17.16",
+    "installed_at": "2026-11-27T10:00:00Z",
+    "updated_at": "2026-11-27T10:00:00Z",
+    "available_version": null,
+    "checked_at": "2026-11-27T10:00:00Z",
+    "missing": true
+  }
+]
+--- standard error

@@ -1,0 +1,5 @@
+$ soft android install --yes example.com/notes
+--- exit status 1
+--- standard output
+--- standard error
+soft: No phone is connected. Connect it by USB and turn on USB debugging in its developer options.

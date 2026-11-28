@@ -1,0 +1,8 @@
+$ soft android list
+--- exit status 0
+--- standard output
+Pixel 9 (PIXEL1)
+NAME    VERSION  QUERY   LABEL   ID                 STATE
+notes   v1.0.0   latest  Notes   io.example.notes   update available (v1.1.0)
+viewer  v2.0.0   latest  Viewer  io.example.viewer  missing
+--- standard error

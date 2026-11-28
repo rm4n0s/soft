@@ -1,0 +1,5 @@
+$ soft android key import /backup/soft-key.pem
+--- exit status 0
+--- standard output
+The Android signing key of /backup/soft-key.pem is stored in the keyring.
+--- standard error

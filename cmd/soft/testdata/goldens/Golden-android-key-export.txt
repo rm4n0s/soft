@@ -1,0 +1,5 @@
+$ soft android key export /backup/soft-key.pem
+--- exit status 0
+--- standard output
+The Android signing key was written to /backup/soft-key.pem. Keep it safe: whoever has it can sign updates of your apps.
+--- standard error

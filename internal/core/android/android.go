@@ -57,6 +57,10 @@ const (
 	TagSignerFailed         = "AndroidSignerFailed"
 	TagSignerCancelled      = "AndroidSignerCancelled"
 	TagSignerMissing        = "AndroidSignerMissing"
+	TagLaunchArgInvalid     = "AndroidLaunchArgInvalid"
+	TagLaunchStartFailed    = "AndroidLaunchStartFailed"
+	TagLaunchFailed         = "AndroidLaunchFailed"
+	TagLaunchCancelled      = "AndroidLaunchCancelled"
 )
 
 // Limits of what is read of the SDK's programs and of a phone (docs/SPEC.md §7.4, §17).
@@ -598,4 +602,23 @@ func (t Tool) Signer(ctx context.Context, apk string, out Output) (string, error
 		return "", errors.New(TagSignerMissing, "apksigner named no signer of the APK", "apk", apk)
 	}
 	return string(m[1]), nil
+}
+
+// Launch starts the app of the ID on the phone, as its icon does (adb shell monkey with the
+// launcher's category and one event).
+func (t Tool) Launch(ctx context.Context, serial, id string, out Output) error {
+	if !ValidSerial(serial) || !validAppID.MatchString(id) {
+		return errors.New(TagLaunchArgInvalid, "the serial or the application ID is not one Soft gives to adb", "serial", serial, "id", id)
+	}
+	res := t.run(ctx, t.SDK.ADB, out, "-s", serial, "shell", "monkey", "-p", id, "-c", "android.intent.category.LAUNCHER", "1")
+	switch {
+	case ctx.Err() != nil:
+		return errors.NewErr(TagLaunchCancelled, ctx.Err()).SetMetadata("serial", serial, "id", id)
+	case res.StartErr != nil:
+		return errors.NewErr(TagLaunchStartFailed, res.StartErr).SetMetadata("path", t.SDK.ADB)
+	case res.ExitErr != nil || bytes.Contains(res.Stdout, []byte("monkey aborted")):
+		return errors.New(TagLaunchFailed, "the phone did not start the app", "serial", serial, "id", id,
+			"output", sanitize.Display(strings.TrimSpace(string(res.Stdout))+"\n"+res.Tail, maxReasonText))
+	}
+	return nil
 }

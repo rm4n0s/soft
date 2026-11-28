@@ -64,6 +64,8 @@ func StageWords(s StageName) string {
 		return "reading the module"
 	case Installing:
 		return "installing"
+	case Signing:
+		return "signing"
 	case Removing:
 		return "removing"
 	case Sending:

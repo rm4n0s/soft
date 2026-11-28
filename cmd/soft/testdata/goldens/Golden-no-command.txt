@@ -29,9 +29,25 @@ Commands:
                                                     develops it
   key [set | remove]                                whether a Claude API key is in the keyring;
                                                     set reads one from standard input and stores it
+  android devices                                   the phones adb sees
+  android install [--device <serial>] [--app <name>]... [--all] [--yes] <path>[@<version>]...
+                                                    build an application for a phone with its own
+                                                    Android tool, sign it with your key and install
+                                                    it there (it asks first; --yes answers)
+  android list [--device <serial>] [--json]         the apps Soft installed on a phone
+  android update [--device <serial>] [--check] [--yes] [<name>...]
+                                                    install the updates of a phone's apps; --check
+                                                    only looks, and needs no phone
+  android remove [--device <serial>] <name>...      remove apps from a phone
+  android open [--device <serial>] <name>           start an app on a phone
+  android key [export <file> | import [--replace] <file>]
+                                                    whether the Android signing key is in the
+                                                    keyring; export backs it up, import stores one
   version                                           print the version
 
 Flags, before or after the command:
+  -android-sdk folder
+    	the folder of the Android SDK, for phones
   -bin-dir folder
     	the folder programs are installed into
   -data-dir folder
@@ -51,3 +67,5 @@ The folders, when neither a flag nor SOFT_STATE_DIR, SOFT_DATA_DIR and SOFT_BIN_
   state     $XDG_STATE_HOME/soft, else ~/.local/state/soft
   data      $XDG_DATA_HOME, else ~/.local/share
   programs  what go install uses: GOBIN, else the first folder of GOPATH with /bin
+The Android SDK, when neither --android-sdk nor SOFT_ANDROID_SDK names it: $ANDROID_HOME, else
+$ANDROID_SDK_ROOT, else ~/Android/Sdk

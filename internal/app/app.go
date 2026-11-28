@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/rm4n0s/errors"
+	"github.com/rm4n0s/soft/internal/core/android"
 	"github.com/rm4n0s/soft/internal/core/binfo"
 	"github.com/rm4n0s/soft/internal/core/desktop"
 	"github.com/rm4n0s/soft/internal/core/gotool"
@@ -98,6 +99,14 @@ type Options struct {
 	// GitHubAPI and GitHubRaw are the addresses of GitHub's API and raw files; GitHub's own
 	// when empty. For tests, a fake server's.
 	GitHubAPI, GitHubRaw string
+	// AndroidSDK is the Android SDK's folder (--android-sdk); SOFT_ANDROID_SDK, ANDROID_HOME,
+	// ANDROID_SDK_ROOT or ~/Android/Sdk when empty (docs/SPEC.md §5.1).
+	AndroidSDK string
+	// AndroidRunner runs the Android SDK's programs; android.Exec over Env when nil. For tests,
+	// androidtest's fake.
+	AndroidRunner android.Runner
+	// SigningKeyring keeps the Android signing key; the Secret Service's item of it when nil.
+	SigningKeyring Keyring
 }
 
 // App is the application behind the three programs. Its methods are safe for concurrent use;
@@ -123,6 +132,11 @@ type App struct {
 	// empty for the real ones.
 	githubKeyring        Keyring
 	githubAPI, githubRaw string
+	// androidSDK is --android-sdk; androidRunner runs the SDK's programs; signingKeyring keeps
+	// the Android signing key.
+	androidSDK     string
+	androidRunner  android.Runner
+	signingKeyring Keyring
 
 	mu   sync.Mutex
 	dirs storage.Dirs
@@ -148,6 +162,13 @@ func Open(ctx context.Context, opts Options) (*App, error) {
 		desktop: opts.Desktop, keyring: opts.Keyring, claudeURL: opts.ClaudeURL, readInfo: opts.ReadInfo, dirs: dirs, tool: opts.Go, timeout: opts.CheckTimeout,
 		executable: opts.Executable, launcher: opts.Launcher,
 		githubKeyring: opts.GitHubKeyring, githubAPI: opts.GitHubAPI, githubRaw: opts.GitHubRaw,
+		androidSDK: opts.AndroidSDK, androidRunner: opts.AndroidRunner, signingKeyring: opts.SigningKeyring,
+	}
+	if a.androidRunner == nil {
+		a.androidRunner = android.Exec{Environ: opts.Env}
+	}
+	if a.signingKeyring == nil {
+		a.signingKeyring = keyring.New(opts.Env).For(keyring.AndroidSigning)
 	}
 	if a.launcher == nil {
 		a.launcher = launch.New(opts.Env)

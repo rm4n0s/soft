@@ -44,7 +44,7 @@ func (f *fakeApp) FromProfiles(context.Context) (app.Results, error) {
 	if f.failWith != nil {
 		return app.Results{}, f.failWith
 	}
-	return app.Results{Total: 1, Results: fakeResults()[:1], Cut: f.cut}, nil
+	return app.Results{Total: 1, Results: fakeResults()[:1], Cut: f.cut, Tokens: f.tokens}, nil
 }
 
 func (f *fakeApp) Profiles(context.Context) ([]app.Profile, error) {
@@ -215,6 +215,23 @@ func TestSearchSaysWhenTheProfilesListIsCut(t *testing.T) {
 				t.Errorf("the sentence on standard error: %v, want %v:\n%s", got, tt.stderr, stderr)
 			}
 		})
+	}
+}
+
+func TestSearchSaysWhatTheTokensRead(t *testing.T) {
+	tokens := []app.TokenFound{{Login: "acme", Results: 4, Private: 3}, {Login: "other", Results: 2}}
+	stdout, stderr, status := runOver(t, &fakeApp{tokens: tokens}, "search")
+	if status != 0 {
+		t.Fatalf("status %d, %s", status, stderr)
+	}
+	for _, f := range tokens {
+		if !strings.Contains(stdout, app.TokenFoundWords(f)) {
+			t.Errorf("standard output lacks %q:\n%s", app.TokenFoundWords(f), stdout)
+		}
+	}
+	_, stderr, _ = runOver(t, &fakeApp{tokens: tokens}, "search", "--json")
+	if !strings.Contains(stderr, app.TokenFoundWords(tokens[1])) {
+		t.Errorf("standard error of --json lacks the tokens: %s", stderr)
 	}
 }
 

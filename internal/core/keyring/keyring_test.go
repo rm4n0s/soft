@@ -205,6 +205,20 @@ func TestPrompts(t *testing.T) {
 		_, err := k.Get(ctx)
 		errtest.Route(t, err, "Keyring.Get->session.unlock->session.prompt.KeyringPromptCancelled")
 	})
+	t.Run("a prompt that is not answered in time is dismissed", func(t *testing.T) {
+		f, k := newFake(t)
+		f.put(t, testKey)
+		f.set(func(f *fakeSecrets) { f.locked = true; f.hang = true })
+		k.promptTimeout = 200 * time.Millisecond
+		err := k.Set(ctxFor(t), "ghp_new")
+		errtest.Route(t, err, "Keyring.Set->session.unlock->session.prompt.KeyringPromptTimedOut")
+		if !slices.Contains(f.callList(), "Dismiss") {
+			t.Errorf("the prompt was not dismissed: %q", f.callList())
+		}
+		if New(nil).promptTimeout != PromptTimeout {
+			t.Errorf("a keyring waits %v for a prompt", New(nil).promptTimeout)
+		}
+	})
 }
 
 func TestFailures(t *testing.T) {

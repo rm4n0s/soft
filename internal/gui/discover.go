@@ -25,12 +25,16 @@ type discoverState struct {
 	results []app.Result
 	total   int
 	cut     bool
+	// tokens are what the profiles' tokens read in the last profiles' list.
+	tokens []app.TokenFound
 	// failure is the sentence of why the last search failed.
 	failure string
 	// profiles are the profiles as last read; profilesLoaded says that they were read,
 	// profilesFailure why not.
-	profiles        []app.Profile
-	profilesLoaded  bool
+	profiles       []app.Profile
+	profilesLoaded bool
+	// saving is the title of a change of the profiles that runs, "" when none does.
+	saving          string
 	profilesFailure string
 }
 
@@ -68,6 +72,7 @@ func (s *softState) search() {
 	var results []app.Result
 	var total int
 	var cut bool
+	var tokens []app.TokenFound
 	s.GoErr(func(ctx context.Context) error {
 		var found app.Results
 		var err error
@@ -83,7 +88,7 @@ func (s *softState) search() {
 		if featured {
 			inspect = append(inspect, app.InspectOpts{All: true}) // the profiles' list, all of it
 		}
-		results, total, cut = w.app.Inspect(ctx, found.Results, inspect...), found.Total, found.Cut
+		results, total, cut, tokens = w.app.Inspect(ctx, found.Results, inspect...), found.Total, found.Cut, found.Tokens
 		return nil
 	}, func(err error) {
 		if seq != s.disc.seq {
@@ -94,10 +99,10 @@ func (s *softState) search() {
 			s.lastErr = err
 			if err != nil {
 				w.opts.Logger.Error("GitHub cannot be searched", "err", err)
-				s.disc.failure, s.disc.results, s.disc.total, s.disc.cut = app.Message(err), nil, 0, false
+				s.disc.failure, s.disc.results, s.disc.total, s.disc.cut, s.disc.tokens = app.Message(err), nil, 0, false, nil
 				return
 			}
-			s.disc.title, s.disc.results, s.disc.total, s.disc.cut = title, results, total, cut
+			s.disc.title, s.disc.results, s.disc.total, s.disc.cut, s.disc.tokens = title, results, total, cut, tokens
 		})
 	})
 }

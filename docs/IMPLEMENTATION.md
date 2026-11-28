@@ -480,3 +480,13 @@ The user, 2026-11-28: "actually remove the copy buttons and make the mouse to co
 - **Tasks**: `gsoft`: one `SelectionArea` over the page of the main window, over each dialog (`showDialog`) and over the report window's page, so that every text can be selected with the mouse and copied from the context menu of a right click ("Copy", "Select all"); the nested selection areas go. The Copy buttons go: the report window's "Copy" and "Copy all", the failure dialog's "Copy", Discover's failure "Copy"; the failure dialog's "Details" shows `app.ErrorText`. `app.FindingCopyText` goes with the part's Copy; `app.ReportCopyText` stays for `tsoft`'s `y`. The guide, the README and `docs/SECURITY.md` say how to copy.
 - **Tests**: a right click on a text of a page, of a dialog and of the report window shows "Copy", which puts the selected text on the clipboard; a selection dragged across texts is copied; no Copy button is left; the failure's Details show the Tags and routes; the goldens of the failure dialog and the report window; the sashes still drag.
 - **Finish**: the last step of M13: set `devVersion` to `0.15.0-dev`, publish `v0.14.0`.
+
+## M14: Tokens that show
+
+The user, 2026-11-28: "I have put a github token for rm4n0s profile and it doesn't have saved when I restarted Soft. Also it shows me only 7 repos from rm4n0s"; "it continues to show me 7 repositories after refreshing. also it doesn't tell me if it has a token or not !!". GitHub has 12 `soft-app` repositories of rm4n0s, 7 public: the profile was searched without its token. The desktop's keyring is `oo7-daemon`: against a private one, Soft keeps a profile's token across a restart, but while the keyring is locked Soft waits for its prompt with no end and says nothing. Decision D46.
+
+### Step 14.1: Say whether a profile has a token, and what it reads
+- **Read**: SPEC §7.6, §22.4, D46.
+- **Tasks**: `keyring`: a prompt is answered within `PromptTimeout` (2 minutes) or dismissed, `KeyringPromptTimedOut`. `app`: `Results.Tokens` (`TokenFound`: each token's results and private ones) and `TokenFoundWords`. `gsoft`: "· token" on a profile's chip, a line in its dialog that says whether a token is stored, a line while a change of the profiles runs, and what each token reads under the chips (a warning when none). `tsoft` and `soft search`: what each token reads. The guide says what a token needs.
+- **Tests**: the prompt's time limit (dismissed, by its route); `TokenFound` of the profiles' searches and its words; the goldens of the chips, the dialog and `tsoft`'s Discover; the line while a change runs; `soft search` with tokens.
+- **Finish**: the last step of M14: set `devVersion` to `0.16.0-dev`, publish `v0.15.0`.

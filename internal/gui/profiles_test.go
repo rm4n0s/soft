@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/rm4n0s/errors"
 	"github.com/rm4n0s/glutter/gluttertest"
@@ -56,7 +57,7 @@ func TestDiscoverProfilesGolden(t *testing.T) {
 			tap(tester, gluttertest.ByText("Add profile…"))
 			tester.MatchesGolden("profile-add" + suffix)
 			tap(tester, gluttertest.ByText("Cancel"))
-			tap(tester, gluttertest.ByText("someone"))
+			tap(tester, gluttertest.ByText("someone · token"))
 			tester.MatchesGolden("profile-edit" + suffix)
 		})
 	}
@@ -88,7 +89,7 @@ func TestTheProfilesButtons(t *testing.T) {
 	}
 	finds(t, tester, "The profile acme was added.")
 
-	tap(tester, gluttertest.ByText("someone"))
+	tap(tester, gluttertest.ByText("someone · token"))
 	tester.EnterText(gluttertest.First(fields(tester)), "other")
 	tap(tester, gluttertest.ByText("Remove the stored token"))
 	tap(tester, gluttertest.ByText("Save"))
@@ -196,4 +197,26 @@ func TestUpdateSoft(t *testing.T) {
 			t.Error("no failure is shown")
 		}
 	})
+}
+
+func TestSavingAProfileSaysSo(t *testing.T) {
+	fake := discoverFake(t)
+	tester := testutil.New(t, 900, 600)
+	s := pump(t, tester, fake)
+	openDiscoverPage(t, tester, s)
+	release := make(chan struct{})
+	s.changeProfiles(s.home, "Saving the profile", "The profile rm4n0s was changed.", func(ctx context.Context) error {
+		select {
+		case <-release: // the keyring answered
+		case <-ctx.Done():
+		}
+		return nil
+	})
+	tester.Pump(10 * time.Millisecond)
+	finds(t, tester, "Saving the profile… The keyring may ask for its password in a window of its own.")
+	close(release)
+	testutil.Settle(t, tester, func() bool { return s.disc.saving == "" })
+	if tester.Exists(gluttertest.ByTextContaining("The keyring may ask")) {
+		t.Error("the saving line stays after the save")
+	}
 }

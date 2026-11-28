@@ -87,3 +87,8 @@ Then Update Soft: with Soft's programs installed by Soft (`soft install github.c
 `all`), run `soft update --check`, and when it finds a newer Soft, open `gsoft`: the banner on
 Programs says so, and "Update Soft" updates `soft`, `tsoft` and `gsoft`. Say whether each line
 did what it says, and paste the text of any failure as "Copy" put it on the clipboard.
+
+## Step 14.1: the token of a profile on the real keyring
+- In `gsoft`, edit the profile rm4n0s, paste a new token and Save. Expect: a line "Saving the profile… The keyring may ask for its password" (and the keyring's password window if it is locked), then the chip "rm4n0s · token".
+- Under the chips, expect "rm4n0s: its token reads 5 private repositories" and 12 repositories listed. If it says the token reads none, give the token access to the private repositories (fine-grained: Repository access and Metadata: read; classic: the `repo` scope).
+- Quit and start `gsoft` again: the chip still says "· token". `soft profile` says `yes` for rm4n0s.

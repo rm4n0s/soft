@@ -27,8 +27,9 @@ var when = time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC)
 // fakeApp is an application with fixed content that records what it was asked.
 type fakeApp struct {
 	opts app.Options
-	// cut says that FromProfiles's list was cut by GitHub's limit.
-	cut bool
+	// cut says that FromProfiles's list was cut by GitHub's limit; tokens are what its tokens read.
+	cut    bool
+	tokens []app.TokenFound
 	// typed is what soft key set reads; keyStored says whether a key is stored.
 	typed     string
 	keyStored bool

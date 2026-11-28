@@ -29,6 +29,8 @@ type discover struct {
 	results []app.Result
 	total   int
 	cut     bool
+	// tokens are what the profiles' tokens read in the last profiles' list.
+	tokens []app.TokenFound
 	// failure is the sentence of why the last search failed.
 	failure string
 	// selected is the selected result; offset the first one drawn.
@@ -42,6 +44,7 @@ type discoverMsg struct {
 	results []app.Result
 	total   int
 	cut     bool
+	tokens  []app.TokenFound
 	err     error
 }
 
@@ -81,6 +84,7 @@ func (m *Model) runSearch() tea.Cmd {
 	var results []app.Result
 	var total int
 	var cutList bool
+	var tokens []app.TokenFound
 	run := errors.Async(func() error {
 		var found app.Results
 		var err error
@@ -96,12 +100,12 @@ func (m *Model) runSearch() tea.Cmd {
 		if featured {
 			inspect = append(inspect, app.InspectOpts{All: true}) // the profiles' list, all of it
 		}
-		results, total, cutList = m.app.Inspect(m.ctx, found.Results, inspect...), found.Total, found.Cut
+		results, total, cutList, tokens = m.app.Inspect(m.ctx, found.Results, inspect...), found.Total, found.Cut, found.Tokens
 		return nil
 	})
 	return func() tea.Msg {
 		err := run()
-		return discoverMsg{seq: seq, title: title, results: results, total: total, cut: cutList, err: err}
+		return discoverMsg{seq: seq, title: title, results: results, total: total, cut: cutList, tokens: tokens, err: err}
 	}
 }
 
@@ -114,11 +118,11 @@ func (m *Model) receiveDiscover(msg discoverMsg) {
 	m.disc.selected, m.disc.offset = 0, 0
 	if msg.err != nil {
 		m.lastErr, m.disc.failure = msg.err, app.Message(msg.err)
-		m.disc.results, m.disc.total, m.disc.cut = nil, 0, false
+		m.disc.results, m.disc.total, m.disc.cut, m.disc.tokens = nil, 0, false, nil
 		m.disc.inList = false
 		return
 	}
-	m.disc.title, m.disc.results, m.disc.total, m.disc.cut = msg.title, msg.results, msg.total, msg.cut
+	m.disc.title, m.disc.results, m.disc.total, m.disc.cut, m.disc.tokens = msg.title, msg.results, msg.total, msg.cut, msg.tokens
 	if len(m.disc.results) == 0 {
 		m.disc.inList = false
 	}
@@ -274,16 +278,27 @@ func (m *Model) resultRows() int {
 	return max(1, (m.height-discoverTop-len(m.cutLines())-footerLines-len(m.pageNotice()))/resultLines)
 }
 
-// cutLines are the lines that say that GitHub's limit cut the profiles' list, under the line
-// that says what the results are; none when it was not cut.
+// cutLines are the lines under the one that says what the results are: what each profile's
+// token reads, and that GitHub's limit cut the profiles' list.
 func (m *Model) cutLines() []string {
 	d := &m.disc
-	if !d.cut || d.loading || d.failure != "" || len(d.results) == 0 {
+	if d.loading || d.failure != "" {
 		return nil
 	}
 	var lines []string
-	for _, l := range wrapLines([]string{app.CutWords}, m.width) {
-		lines = append(lines, m.styles.dim.Render(cut(l, m.width)))
+	for _, f := range d.tokens {
+		style := m.styles.dim
+		if f.Private == 0 {
+			style = m.styles.failure
+		}
+		for _, l := range wrapLines([]string{app.TokenFoundWords(f)}, m.width) {
+			lines = append(lines, style.Render(cut(l, m.width)))
+		}
+	}
+	if d.cut && len(d.results) > 0 {
+		for _, l := range wrapLines([]string{app.CutWords}, m.width) {
+			lines = append(lines, m.styles.dim.Render(cut(l, m.width)))
+		}
 	}
 	return lines
 }

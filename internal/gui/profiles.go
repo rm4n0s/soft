@@ -98,11 +98,14 @@ func (s *softState) askRemoveProfile(bc m.BuildContext, p app.Profile) {
 	})
 }
 
-// changeProfiles runs a change of the profiles on a goroutine; then it says done, reads the
-// profiles again and, when Discover shows the profiles' repositories, those too.
+// changeProfiles runs a change of the profiles on a goroutine, saying meanwhile that it runs (the
+// keyring may ask for its password); then it says done, reads the profiles again and, when
+// Discover shows the profiles' repositories, those too.
 func (s *softState) changeProfiles(bc m.BuildContext, title, done string, change func(ctx context.Context) error) {
 	w := s.Widget()
+	s.SetState(func() { s.disc.saving = title })
 	s.GoErr(change, func(err error) {
+		s.SetState(func() { s.disc.saving = "" })
 		s.lastErr = err
 		if err != nil {
 			w.opts.Logger.Error("the profiles cannot be changed", "err", err)
@@ -117,8 +120,9 @@ func (s *softState) changeProfiles(bc m.BuildContext, title, done string, change
 	})
 }
 
-// buildProfiles is the row of the profiles on Discover: a chip for each (a key for one with a
-// token; tapping it edits, its × removes) and "Add profile…"; or why there is none.
+// buildProfiles is the row of the profiles on Discover: a chip for each (a key and "token" for
+// one with a token; tapping it edits, its × removes) and "Add profile…", or why there is none;
+// under it, a change of the profiles that runs, and what the tokens read.
 func (s *softState) buildProfiles(bc m.BuildContext) m.Widget {
 	t := m.ThemeOf(bc)
 	muted := t.TextTheme.BodyMedium.CopyWith(m.TextStyleOpts{Color: m.Some(t.ColorScheme.OnSurfaceVariant())})
@@ -140,16 +144,33 @@ func (s *softState) buildProfiles(bc m.BuildContext) m.Widget {
 			OnDeleted:  func() { s.askRemoveProfile(s.home, p) },
 			DeleteIcon: m.NewIcon(m.Icons.Close(), m.IconOpts{Size: m.Some(18.0)}),
 		}
+		label := safe(p.Login)
 		if p.HasToken {
 			chip.Avatar = m.NewIcon(m.Icons.Key(), m.IconOpts{Size: m.Some(16.0)})
+			label += " · token"
 		}
-		chips = append(chips, m.NewInputChip(m.NewText(safe(p.Login)), chip))
+		chips = append(chips, m.NewInputChip(m.NewText(label), chip))
 	}
 	chips = append(chips, m.NewActionChip(m.NewText("Add profile…"), m.ActionChipOpts{
 		Avatar:    m.NewIcon(m.Icons.Add(), m.IconOpts{Size: m.Some(16.0)}),
 		OnPressed: func() { s.askProfile(s.home, app.Profile{}) },
 	}))
-	return m.NewWrap(chips, m.WrapOpts{Spacing: 8, RunSpacing: 4, CrossAxisAlignment: m.WrapCrossAlignmentCenter})
+	rows := []m.Widget{m.NewWrap(chips, m.WrapOpts{Spacing: 8, RunSpacing: 4, CrossAxisAlignment: m.WrapCrossAlignmentCenter})}
+	if d.saving != "" {
+		rows = append(rows, m.NewPadding(m.NewEdgeInsetsFromLTRB(0, 6, 0, 0), m.NewRow([]m.Widget{
+			m.NewSizedBox(m.NewCircularProgressIndicator(m.CircularProgressIndicatorOpts{StrokeWidth: m.Some(2.0)}), m.SizedBoxOpts{Width: m.Some(14.0), Height: m.Some(14.0)}),
+			m.NewSizedBox(nil, m.SizedBoxOpts{Width: m.Some(8.0)}),
+			m.NewFlexible(m.NewText(d.saving+"… The keyring may ask for its password in a window of its own.", m.TextOpts{Style: muted})),
+		})))
+	}
+	for _, f := range d.tokens {
+		style := muted
+		if f.Private == 0 {
+			style = t.TextTheme.BodyMedium.CopyWith(m.TextStyleOpts{Color: m.Some(t.ColorScheme.Error())})
+		}
+		rows = append(rows, m.NewPadding(m.NewEdgeInsetsFromLTRB(0, 4, 0, 0), m.NewText(app.TokenFoundWords(f), m.TextOpts{Style: style})))
+	}
+	return m.NewColumn(rows, m.ColumnOpts{CrossAxisAlignment: m.CrossAxisAlignmentStart, MainAxisSize: m.MainAxisSizeMin})
 }
 
 // profileDialog asks for a profile's login and token, and for a profile with a token whether to
@@ -221,11 +242,23 @@ func (s *profileDialogState) Build(bc m.BuildContext) m.Widget {
 		HelperText:     m.Some(tokenHelper),
 		HelperMaxLines: m.Some(2),
 	})
-	fields := []m.Widget{
+	stored := "No token is stored: Discover lists its public repositories."
+	if p.HasToken {
+		stored = "A token is stored in the keyring. It is never shown: the field below stays empty."
+	}
+	var fields []m.Widget
+	if p.Login != "" {
+		fields = append(fields, m.NewRow([]m.Widget{
+			m.NewIcon(m.Icons.Key(), m.IconOpts{Size: m.Some(18.0)}),
+			m.NewSizedBox(nil, m.SizedBoxOpts{Width: m.Some(8.0)}),
+			m.NewFlexible(m.NewText(stored)),
+		}), m.NewSizedBox(nil, m.SizedBoxOpts{Height: m.Some(12.0)}))
+	}
+	fields = append(fields,
 		m.NewTextField(m.TextFieldOpts{Controller: s.login, Autofocus: true, Decoration: &loginDecoration, MaxLength: m.Some(39), OnSubmitted: func(string) { s.submit(bc) }}),
 		m.NewSizedBox(nil, m.SizedBoxOpts{Height: m.Some(8.0)}),
 		m.NewTextField(m.TextFieldOpts{Controller: s.token, ObscureText: true, Decoration: &tokenDecoration, OnSubmitted: func(string) { s.submit(bc) }}),
-	}
+	)
 	if p.HasToken {
 		fields = append(fields, m.NewSizedBox(nil, m.SizedBoxOpts{Height: m.Some(8.0)}),
 			m.NewSwitchListTile(s.removeToken, func(v bool) { s.SetState(func() { s.removeToken = v }) }, m.SwitchListTileOpts{

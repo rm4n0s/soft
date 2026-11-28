@@ -83,6 +83,28 @@ type Results struct {
 	Skipped int
 	// Cut says that GitHub's limit of 1000 results a search left some of the profiles' out.
 	Cut bool
+	// Tokens are what the search of each profile with a token found, in the profiles' order.
+	Tokens []TokenFound
+}
+
+// TokenFound is what the search of a profile with a token found: its results, and how many of
+// them are private, which only the token can read (docs/SPEC.md §22.4).
+type TokenFound struct {
+	Login            string
+	Results, Private int
+}
+
+// TokenFoundWords say what a profile's token reads: its private repositories, or none, with what
+// the token needs to read them.
+func TokenFoundWords(f TokenFound) string {
+	login := sanitize.Display(f.Login, 60)
+	switch f.Private {
+	case 0:
+		return login + ": its token reads no private repository. To list the private ones, give the token access to them (a fine-grained token: Repository access to them and Metadata: read; a classic token: the repo scope)."
+	case 1:
+		return login + ": its token reads 1 private repository."
+	}
+	return login + ": its token reads " + strconv.Itoa(f.Private) + " private repositories."
 }
 
 // Search returns a page of the repositories GitHub finds for the user's words: among those of

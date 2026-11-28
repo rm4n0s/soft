@@ -184,6 +184,7 @@ var messages = map[string]string{
 	"KeyringPromptWatchFailed":   "Soft cannot wait for the keyring's prompt: {cause}.",
 	"KeyringPromptFailed":        "The keyring cannot show its prompt: {cause}.",
 	"KeyringPromptCancelled":     "Soft stopped waiting for the keyring's prompt.",
+	"KeyringPromptTimedOut":      "The keyring is locked and its prompt was not answered in 2 minutes. Unlock the keyring (or look for its password window), then try again.",
 	"KeyringPromptAnswerInvalid": "The keyring's prompt answered something Soft cannot read.",
 	"KeyringDismissed":           "The keyring stayed locked: its prompt was dismissed.",
 	"KeyringGetSecretFailed":     "The key cannot be read from the keyring: {cause}.",

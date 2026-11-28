@@ -284,6 +284,11 @@ func (p fakePrompt) Prompt(string) *dbus.Error {
 	return nil
 }
 
+// Dismiss records that Soft dismissed the prompt.
+func (p fakePrompt) Dismiss() *dbus.Error {
+	return p.f.called("Dismiss")
+}
+
 // fakeCollectionObject is the collection.
 type fakeCollectionObject struct{ f *fakeSecrets }
 

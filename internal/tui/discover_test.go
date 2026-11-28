@@ -289,3 +289,16 @@ func TestTheProfilesListIsAllOfItInTheTUI(t *testing.T) {
 		t.Errorf("the last result is not reached:\n%s", h.screen())
 	}
 }
+
+func TestDiscoverSaysWhatTheTokensRead(t *testing.T) {
+	fake := discoverFake()
+	fake.OnFromProfiles = func(context.Context) (app.Results, error) {
+		return app.Results{Total: 1, Results: apptest.Results()[:1], Tokens: []app.TokenFound{{Login: "rm4n0s", Results: 7}}}, nil
+	}
+	h := newHarness(t, fake, 80, 24)
+	h.press("/")
+	if !strings.Contains(h.screen(), "rm4n0s: its token reads no private repository.") {
+		t.Errorf("the page does not say what the token reads:\n%s", h.screen())
+	}
+	golden(t, "discover-token-reads-none", h.screen())
+}

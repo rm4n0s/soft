@@ -167,6 +167,10 @@ func TestTheProfilesSearches(t *testing.T) {
 	if !slices.Equal(names, []string{"rm4n0s/soft", "acme/tool", "acme/secret"}) || !slices.Equal(by, []string{"acme", "acme", "acme"}) || found.Total != 3 {
 		t.Errorf("results %q found by %q, total %d", names, by, found.Total)
 	}
+	// The token of acme read its search's three results, one of them private.
+	if !reflect.DeepEqual(found.Tokens, []TokenFound{{Login: "acme", Results: 3, Private: 1}}) {
+		t.Errorf("tokens %+v", found.Tokens)
+	}
 	inspected := a.Inspect(ctx, found.Results)
 	secret := inspected[2]
 	if secret.Err != nil || !secret.HasManifest || len(secret.Apps) != 1 || secret.Apps[0].Name != "Secret" || secret.Module != "github.com/acme/secret" {
@@ -205,6 +209,23 @@ func TestTheProfilesSearches(t *testing.T) {
 		inspected := a.Inspect(ctx, []Result{{Repo: secret.Repo, FoundBy: "locked"}})
 		errtest.Route(t, inspected[0].Err, "TestKeyringLocked")
 	})
+}
+
+func TestTokenFoundWords(t *testing.T) {
+	tests := []struct {
+		f    TokenFound
+		want string
+	}{
+		{TokenFound{Login: "rm4n0s", Results: 12, Private: 5}, "rm4n0s: its token reads 5 private repositories."},
+		{TokenFound{Login: "rm4n0s", Results: 8, Private: 1}, "rm4n0s: its token reads 1 private repository."},
+		{TokenFound{Login: "rm4n0s", Results: 7}, "rm4n0s: its token reads no private repository. To list the private ones, give the token access to them (a fine-grained token: Repository access to them and Metadata: read; a classic token: the repo scope)."},
+		{TokenFound{Login: "evil\x1b[2J", Private: 2}, "evil\uFFFD[2J: its token reads 2 private repositories."},
+	}
+	for _, tt := range tests {
+		if got := TokenFoundWords(tt.f); got != tt.want {
+			t.Errorf("TokenFoundWords(%+v) = %q, want %q", tt.f, got, tt.want)
+		}
+	}
 }
 
 func TestTheProfilesListHasEveryPage(t *testing.T) {

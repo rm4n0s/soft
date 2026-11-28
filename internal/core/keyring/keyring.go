@@ -8,6 +8,7 @@ package keyring
 import (
 	"context"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/godbus/dbus/v5"
@@ -26,6 +27,7 @@ const (
 	TagPromptWatchFailed   = "KeyringPromptWatchFailed"
 	TagPromptFailed        = "KeyringPromptFailed"
 	TagPromptCancelled     = "KeyringPromptCancelled"
+	TagPromptTimedOut      = "KeyringPromptTimedOut"
 	TagPromptAnswerInvalid = "KeyringPromptAnswerInvalid"
 	TagDismissed           = "KeyringDismissed"
 	TagGetSecretFailed     = "KeyringGetSecretFailed"
@@ -114,16 +116,33 @@ type secret struct {
 	ContentType string
 }
 
+// errPromptTimeout is the cause of the end of a prompt's wait that PromptTimeout ended. A
+// standard error, not an *errors.Error: it is compared, never returned.
+var errPromptTimeout = stdErrorText("the keyring's prompt was not answered in time")
+
+// stdErrorText is an error that is only a text.
+type stdErrorText string
+
+// Error returns the text.
+func (e stdErrorText) Error() string { return string(e) }
+
+// PromptTimeout is how long Soft waits for the answer to a prompt of the keyring (its password,
+// when it is locked) before it gives up and dismisses the prompt: a prompt that the desktop does
+// not show must not leave an operation waiting for ever.
+const PromptTimeout = 2 * time.Minute
+
 // Keyring is one item of the Secret Service of one session bus.
 type Keyring struct {
 	address string
 	item    Item
+	// promptTimeout is PromptTimeout; tests make it shorter.
+	promptTimeout time.Duration
 }
 
 // New returns the Claude API key's item of the keyring of the session bus that the environment
 // names (DBUS_SESSION_BUS_ADDRESS); the process's own environment is not read.
 func New(env storage.Env) Keyring {
-	return Keyring{address: env["DBUS_SESSION_BUS_ADDRESS"], item: ClaudeKey}
+	return Keyring{address: env["DBUS_SESSION_BUS_ADDRESS"], item: ClaudeKey, promptTimeout: PromptTimeout}
 }
 
 // For returns the same keyring working on another item.
@@ -277,8 +296,9 @@ func (k Keyring) Remove(ctx context.Context) (bool, error) {
 
 // session is a connection to the bus with a session of the Secret Service.
 type session struct {
-	conn *dbus.Conn
-	path dbus.ObjectPath
+	conn          *dbus.Conn
+	path          dbus.ObjectPath
+	promptTimeout time.Duration
 }
 
 // open connects to the bus and opens a session with the plain algorithm: the bus is the user's
@@ -291,7 +311,7 @@ func (k Keyring) open(ctx context.Context) (*session, error) {
 	if err != nil {
 		return nil, errors.NewErr(TagConnectFailed, err)
 	}
-	s := &session{conn: conn}
+	s := &session{conn: conn, promptTimeout: k.promptTimeout}
 	var output dbus.Variant
 	err = s.service().CallWithContext(ctx, ifaceService+".OpenSession", 0, "plain", dbus.MakeVariant("")).Store(&output, &s.path)
 	if err != nil {
@@ -340,6 +360,8 @@ func (s *session) unlock(ctx context.Context, objects []dbus.ObjectPath) error {
 
 // prompt shows a prompt of the service (the desktop draws it) and waits until it is completed.
 func (s *session) prompt(ctx context.Context, path dbus.ObjectPath) error {
+	ctx, cancel := context.WithTimeoutCause(ctx, s.promptTimeout, errPromptTimeout)
+	defer cancel()
 	signals := make(chan *dbus.Signal, 8)
 	s.conn.Signal(signals)
 	defer s.conn.RemoveSignal(signals)
@@ -352,6 +374,11 @@ func (s *session) prompt(ctx context.Context, path dbus.ObjectPath) error {
 	for {
 		select {
 		case <-ctx.Done():
+			if context.Cause(ctx) == errPromptTimeout {
+				// The prompt goes, so that it does not wait on the desktop for an answer nobody reads.
+				_ = s.conn.Object(serviceName, path).Call(ifacePrompt+".Dismiss", 0).Err
+				return errors.New(TagPromptTimedOut, "the keyring's prompt was not answered in time", "prompt", string(path), "timeout", s.promptTimeout.String())
+			}
 			return errors.NewErr(TagPromptCancelled, ctx.Err()).SetMetadata("prompt", string(path))
 		case sig := <-signals:
 			if sig.Path != path || sig.Name != ifacePrompt+".Completed" {

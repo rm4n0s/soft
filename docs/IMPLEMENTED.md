@@ -710,3 +710,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: none (the step has no proof item)
 - **Manual checks**: none
 - **Glutter issues**: new entries in docs/GLUTTER-ISSUES.md: "A selection in a reversed scroll view" (worked around), "A right click after Select all" and "The text copied from several texts" (no workaround)
+
+## Step 14.1: Say whether a profile has a token, and what it reads
+- **Date**: 2026-11-28
+- **Branch**: feat/step-14.1-token-visible
+- **Summary**: the user's profile rm4n0s listed 7 of its 12 `soft-app` repositories, the public ones, and showed no token after a restart. Against a private `oo7-daemon` (the user's keyring), Soft sets, reads, replaces and keeps a profile's token across a restart of the keyring; with the keyring locked, Soft waited for its prompt with no end and nothing on screen, so the save never finished. Now: `keyring` dismisses a prompt that is not answered within `PromptTimeout` (2 minutes), `KeyringPromptTimedOut`, with its sentence. `app.FromProfiles` returns `Results.Tokens` (`TokenFound`: what each profile's token read, its private results counted), and `app.TokenFoundWords` says it, with the access a token needs when it read no private repository. `gsoft`: a profile's chip says "· token", its dialog says whether a token is stored (and that the field stays empty), a line with a spinner says that a change of the profiles runs and that the keyring may ask for its password, and what each token read is under the chips (in red when none). `tsoft` and `soft search` (standard error with `--json`) say what each token read. `apptest.Fake.FromProfiles` gives the tokens. The guide says how a token shows and what it needs.
+- **Decisions**: D46.
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests as a release build, error tags).
+- **Tests**: `TestPrompts` ("a prompt that is not answered in time is dismissed", by its route, with Dismiss called); `TestTheProfilesSearches` (the token's results and private one), `TestTokenFoundWords`; `TestSearchSaysWhatTheTokensRead` (soft); `TestDiscoverSaysWhatTheTokensRead` (tui, golden `discover-token-reads-none`); `TestSavingAProfileSaysSo` (gui); the goldens `discover-profiles`, `profile-add` and `profile-edit` (light and dark) and `tsoft`'s `discover-profiles` were looked at.
+- **Proof**: none (the step has no proof item)
+- **Manual checks**: pending, see docs/MANUAL-CHECKS.md (the token of rm4n0s on the real keyring)
+- **Glutter issues**: none

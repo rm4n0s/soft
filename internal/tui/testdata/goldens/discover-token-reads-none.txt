@@ -1,0 +1,24 @@
+Discover  GitHub, soft-app repositories
+
+Search:
+Enter searches; Tab: all Go repositories; ↓ the results
+Profiles: rm4n0s · ctrl+p edits
+
+From your profiles (1 repository)
+rm4n0s: its token reads no private repository. To list the private ones, give
+the token access to them (a fine-grained token: Repository access to them and
+Metadata: read; a classic token: the repo scope).
+  ★120  rm4n0s/soft  Installs Go applications, with their menu entries
+      Soft (linux)
+
+
+
+
+
+
+
+
+
+
+
+enter search  tab all Go  ↓ results  ctrl+p profiles  esc back

@@ -82,6 +82,9 @@ func (c *cli) search(ctx context.Context, a application, cf commandFlags, words 
 			return errors.NewErr(tagSearchJSONFailed, err)
 		}
 		c.printf("%s\n", safeJSON(data))
+		for _, f := range found.Tokens {
+			c.warnf("%s\n", app.TokenFoundWords(f))
+		}
 		if found.Cut {
 			c.warnf("%s\n", app.CutWords)
 		}
@@ -89,6 +92,9 @@ func (c *cli) search(ctx context.Context, a application, cf commandFlags, words 
 	}
 	if len(results) == 0 {
 		c.printf("GitHub found no repository.\n")
+		for _, f := range found.Tokens {
+			c.printf("%s\n", app.TokenFoundWords(f))
+		}
 		return nil
 	}
 	rows := make([][]string, 0, len(results))
@@ -105,6 +111,12 @@ func (c *cli) search(ctx context.Context, a application, cf commandFlags, words 
 	c.table([]string{"STARS", "REPOSITORY", "DESCRIPTION", "APPS"}, rows)
 	if more := found.Total - len(results); more > 0 && len(words)+boolCount(cf.all) > 0 {
 		c.printf("\n%d more on GitHub; add words to narrow the search.\n", more)
+	}
+	if len(found.Tokens) > 0 {
+		c.printf("\n")
+	}
+	for _, f := range found.Tokens {
+		c.printf("%s\n", app.TokenFoundWords(f))
 	}
 	if found.Cut {
 		c.printf("\n%s\n", app.CutWords)

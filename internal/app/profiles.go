@@ -233,6 +233,7 @@ func (a *App) FromProfiles(ctx context.Context) (Results, error) {
 		}
 		query := github.ProfilesQuery(s.logins)
 		total, read := 0, 0
+		found := TokenFound{Login: s.by}
 		for number := 1; ; number++ {
 			page, err := client.Search(ctx, query, number, github.SearchOpts{PerPage: github.MaxPerPage})
 			if err != nil {
@@ -244,6 +245,10 @@ func (a *App) FromProfiles(ctx context.Context) (Results, error) {
 			}
 			out.Skipped += page.Skipped
 			for _, repo := range page.Repos {
+				found.Results++
+				if repo.Private {
+					found.Private++
+				}
 				key := strings.ToLower(repo.FullName())
 				if i, ok := seen[key]; ok {
 					out.Total--
@@ -263,6 +268,9 @@ func (a *App) FromProfiles(ctx context.Context) (Results, error) {
 		}
 		if total > github.MaxResults {
 			out.Cut = true
+		}
+		if s.by != "" {
+			out.Tokens = append(out.Tokens, found)
 		}
 	}
 	sort.SliceStable(out.Results, func(i, j int) bool {

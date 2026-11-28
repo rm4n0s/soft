@@ -61,7 +61,24 @@ func (f *Fake) FromProfiles(ctx context.Context) (app.Results, error) {
 			out = append(out, r)
 		}
 	}
-	return app.Results{Total: len(out), Results: out}, nil
+	// What each profile's token reads: its results, and the private ones.
+	var tokens []app.TokenFound
+	for _, p := range profiles {
+		if !p.HasToken {
+			continue
+		}
+		found := app.TokenFound{Login: p.Login}
+		for _, r := range out {
+			if strings.EqualFold(p.Login, r.Owner) {
+				found.Results++
+				if r.Private {
+					found.Private++
+				}
+			}
+		}
+		tokens = append(tokens, found)
+	}
+	return app.Results{Total: len(out), Results: out, Tokens: tokens}, nil
 }
 
 // Search returns the results of SetResults whose name or description holds one of the words,

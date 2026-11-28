@@ -69,6 +69,9 @@ func (m *Model) answer(yes bool) {
 	}
 	m.question = nil
 	m.mode = modeList
+	if !yes && m.back == modeDiscover {
+		m.mode = modeDiscover
+	}
 }
 
 // startAsk starts a review (kind store.ReportReview) or about of the program name; when it ends,
@@ -88,6 +91,7 @@ func (m *Model) startAsk(name, kind string) tea.Cmd {
 		return nil, nil
 	})
 	m.op.onDone = func() { m.showReport(report) }
+	m.back = modeList
 	return cmd
 }
 

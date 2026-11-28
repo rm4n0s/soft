@@ -168,7 +168,7 @@ func TestTheKeyField(t *testing.T) {
 	const key = "sk-ant-api03-secret"
 	fake := apptest.NewFake(nil)
 	h := newHarness(t, fake, 80, 24)
-	h.press("s", "end")
+	h.press("s", "end", "up")
 	golden(t, "key-row", h.screen())
 	h.press("enter")
 	if h.m.mode != modeKey {
@@ -240,7 +240,7 @@ func TestAKeyringThatFails(t *testing.T) {
 		return errors.New(app.TagModelNotChosen, "refused")
 	}
 	h := newHarness(t, fake, 80, 24)
-	h.press("s", "end")
+	h.press("s", "end", "up")
 	if !strings.Contains(h.screen(), "cannot be read") {
 		t.Errorf("the key's row does not say it cannot be read:\n%s", h.screen())
 	}

@@ -98,7 +98,7 @@ func (m *Model) startAutoCheck() tea.Cmd {
 // openSettings shows the settings page, reading the settings again.
 func (m *Model) openSettings() tea.Cmd {
 	m.mode = modeSettings
-	return tea.Batch(m.loadSettings(forPage), m.loadKeyStatus())
+	return tea.Batch(m.loadSettings(forPage), m.loadKeyStatus(), m.loadTokenStatus())
 }
 
 // settingsKey handles a key on the settings page.
@@ -110,14 +110,17 @@ func (m *Model) settingsKey(k string) tea.Cmd {
 	case "up", "k":
 		m.settingSel = max(0, m.settingSel-1)
 	case "down", "j":
-		m.settingSel = min(len(defs), m.settingSel+1)
+		m.settingSel = min(len(defs)+1, m.settingSel+1)
 	case "home":
 		m.settingSel = 0
 	case "end":
-		m.settingSel = len(defs) // the key's row, after the settings
+		m.settingSel = len(defs) + 1 // the token's row, after the settings and the key's
 	case "enter", "space":
-		if m.settingSel == len(defs) {
-			m.mode, m.keyField = modeKey, nil
+		if m.settingSel >= len(defs) {
+			m.mode, m.keyField, m.secret = modeKey, nil, secretKey
+			if m.settingSel == len(defs)+1 {
+				m.secret = secretToken
+			}
 			return nil
 		}
 		if !m.settingsLoaded {
@@ -260,7 +263,7 @@ func (m *Model) settingsPage() string {
 		lines = append(lines, m.styles.dim.Render("  Reading the settings…"))
 	default:
 		lastCheck := m.settings.LastCheck()
-		labelWidth, valueWidth := lenCells(keyLabel), 0
+		labelWidth, valueWidth := max(lenCells(keyLabel), lenCells(tokenLabel)), 0
 		for _, def := range settings.Schema() {
 			label, _ := app.SettingText(def.Key)
 			labelWidth = max(labelWidth, lenCells(label))
@@ -299,6 +302,11 @@ func (m *Model) settingsPage() string {
 			key = append(key, m.styles.failure.Render(cut("    "+splitLines(m.keyFailure)[0], m.width)))
 		}
 		blocks = append(blocks, key)
+		token := row(len(blocks), tokenLabel, m.tokenWords(), tokenExplanation)
+		if m.tokenFailure != "" {
+			token = append(token, m.styles.failure.Render(cut("    "+splitLines(m.tokenFailure)[0], m.width)))
+		}
+		blocks = append(blocks, token)
 		lines = append(lines, visibleBlocks(blocks, m.settingSel, m.height-footerLines-len(m.pageNotice())-len(lines)-m.keyFieldLines())...)
 	}
 	notice := m.pageNotice()
@@ -309,9 +317,13 @@ func (m *Model) settingsPage() string {
 	lines = lines[:min(len(lines), room)]
 	keys := [][2]string{{"↑↓", "move"}, {"enter", "change"}, {"esc", "back"}}
 	if m.mode == modeKey {
+		what := "key"
+		if m.secret == secretToken {
+			what = "token"
+		}
 		lines = append(lines,
-			m.styles.key.Render("Key: ")+m.keyFieldText(),
-			m.styles.dim.Render(cut("Type or paste the key; Enter stores it, an empty field removes the stored one.", m.width)))
+			m.styles.key.Render(m.fieldLabel())+m.keyFieldText(),
+			m.styles.dim.Render(cut("Type or paste the "+what+"; Enter stores it, an empty field removes the stored one.", m.width)))
 		keys = [][2]string{{"enter", "store"}, {"esc", "cancel"}}
 	}
 	if m.mode == modeText {

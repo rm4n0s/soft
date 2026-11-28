@@ -479,3 +479,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: [9.2-search.txt](implemented-proof-images/9.2-search.txt) (golden)
 - **Manual checks**: none
 - **Glutter issues**: none
+
+## Step 9.3: The TUI
+- **Date**: 2026-11-28
+- **Branch**: feat/step-9.3-tui
+- **Summary**: `/` opens the Discover page. The first time, it reads the featured list (and the results' `soft.toml` and `go.mod`); it keeps its results while the TUI runs. The search field takes the keys: `Enter` searches (an empty field among soft-app repositories is the featured list again), `Tab` switches between soft-app repositories and all Go repositories and searches again, `↓` goes into the results. In the results, two lines each (stars, repository and description; then the apps and their platforms, "no soft.toml" or why it is refused, the module when it differs, archived), `↑↓`/`j`/`k`/`PgUp`/`PgDn`/`Home`/`End` move, `↑` at the top and `/` go back to the field, `Enter` installs the result's module through the picker, `r` reviews it and `a` finds out about it before it is installed, and their report page goes back to Discover (a no goes back there too). A result without a readable `go.mod` says so and installs nothing. A failure of GitHub, such as its rate limit, is said in the page, wrapped. An older search's answer is left out when a newer one was sent. The settings page has the GitHub token's row after the key's: `Enter` asks for it in the same hidden field (`Token:` and a `•` for each character), an empty field removes it. The keys page and the footer name `/`. `apptest.Fake` has fixed results (`apptest.Results()`), searches over them, reviews a module, and keeps a token.
+- **Decisions**: the searches are no operation: they run beside one, as Open does; installing, reviewing and about from a result are operations, one at a time.
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests as a release build, error tags).
+- **Tests**: text goldens of the featured list, the results with one selected, no results among all Go repositories, and a rate limit; the field's cursor; the featured list read once; Tab both ways; every key of the field and of the results; a paste on several lines with an escape; Esc and q; an install from a result through the picker; a result without a module (install and review refused by their route); a review and an about of a result, the way back to Discover after the report and after a no, and to the list after a review of an installed program; one operation at a time; an older search left out; the token's field (never drawn, stored, removed, nothing to remove), kept apart from the Claude key; the settings goldens with the token's row.
+- **Proof**: [9.3-discover.txt](implemented-proof-images/9.3-discover.txt) (golden)
+- **Manual checks**: none
+- **Glutter issues**: none

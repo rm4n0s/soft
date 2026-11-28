@@ -55,16 +55,23 @@ func About(name string) app.Report {
 	}
 }
 
-// askModel is the fake's review and about: it reports reading, asks the fixed question, reports
-// sending and waiting, waits for a Hold, and keeps and returns the fixed report.
-func (f *Fake) askModel(ctx context.Context, name, kind string, confirm app.Confirm, progress app.Progress) (app.Report, error) {
-	emit(progress, app.Stage{Subject: name, Stage: app.Reading})
-	yes, err := confirm(ctx, Question(name, kind))
+// askModel is the fake's review and about of the program name, or of a module when name is "":
+// it reports reading, asks the fixed question, reports sending and waiting, waits for a Hold, and
+// keeps and returns the fixed report.
+func (f *Fake) askModel(ctx context.Context, name, module, kind string, confirm app.Confirm, progress app.Progress) (app.Report, error) {
+	subject := name
+	if name == "" {
+		subject = module
+	}
+	emit(progress, app.Stage{Subject: subject, Stage: app.Reading})
+	q := Question(name, kind)
+	q.Module = module
+	yes, err := confirm(ctx, q)
 	if err != nil {
 		return app.Report{}, err
 	}
 	if !yes {
-		return app.Report{}, errors.New(TagDeclined, "the question was answered no", "program", name)
+		return app.Report{}, errors.New(TagDeclined, "the question was answered no", "program", subject)
 	}
 	f.mu.Lock()
 	hold := f.hold
@@ -74,15 +81,16 @@ func (f *Fake) askModel(ctx context.Context, name, kind string, confirm app.Conf
 	if err := wait(ctx, hold); err != nil {
 		return app.Report{}, err
 	}
-	r := Review(name)
+	r := Review(subject)
 	if kind == store.ReportAbout {
-		r = About(name)
+		r = About(subject)
 	}
+	r.Program, r.Module = name, module
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.reports = slices.DeleteFunc(f.reports, func(k app.Report) bool { return k.Program == name && k.Kind == kind })
+	f.reports = slices.DeleteFunc(f.reports, func(k app.Report) bool { return k.Program == name && k.Module == module && k.Kind == kind })
 	f.reports = append(f.reports, r)
-	emit(progress, app.Stage{Subject: name, Stage: app.Done})
+	emit(progress, app.Stage{Subject: subject, Stage: app.Done})
 	return r, nil
 }
 
@@ -92,7 +100,7 @@ func (f *Fake) Review(ctx context.Context, name string, confirm app.Confirm, pro
 	if f.OnReview != nil {
 		return f.OnReview(ctx, name, confirm, progress)
 	}
-	return f.askModel(ctx, name, store.ReportReview, confirm, progress)
+	return f.askModel(ctx, name, "", store.ReportReview, confirm, progress)
 }
 
 // About finds out about the program name: the fixed about, after the question.
@@ -101,7 +109,7 @@ func (f *Fake) About(ctx context.Context, name string, confirm app.Confirm, prog
 	if f.OnAbout != nil {
 		return f.OnAbout(ctx, name, confirm, progress)
 	}
-	return f.askModel(ctx, name, store.ReportAbout, confirm, progress)
+	return f.askModel(ctx, name, "", store.ReportAbout, confirm, progress)
 }
 
 // Reports returns the reports kept of the program name: those SetReports gave and those its
@@ -112,7 +120,7 @@ func (f *Fake) Reports(ctx context.Context, name string) ([]app.Report, error) {
 	defer f.mu.Unlock()
 	var out []app.Report
 	for _, r := range f.reports {
-		if r.Program == name {
+		if r.Program == name && name != "" {
 			out = append(out, r)
 		}
 	}

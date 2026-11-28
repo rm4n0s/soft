@@ -38,6 +38,14 @@ type Application interface {
 	SetKey(ctx context.Context, key string) error
 	RemoveKey(ctx context.Context) (bool, error)
 	Open(ctx context.Context, name string) (app.Opened, error)
+	Featured(ctx context.Context) (app.Results, error)
+	Search(ctx context.Context, words string, all bool, page int) (app.Results, error)
+	Inspect(ctx context.Context, results []app.Result) []app.Result
+	ReviewModule(ctx context.Context, module, version string, confirm app.Confirm, progress app.Progress) (app.Report, error)
+	AboutModule(ctx context.Context, module, version string, confirm app.Confirm, progress app.Progress) (app.Report, error)
+	GitHubTokenStatus(ctx context.Context) (bool, error)
+	SetGitHubToken(ctx context.Context, token string) error
+	RemoveGitHubToken(ctx context.Context) (bool, error)
 }
 
 // Options are what a Model is made with.
@@ -80,6 +88,8 @@ const (
 	modePick
 	// modeText: the field of a text setting, on the settings page.
 	modeText
+	// modeDiscover: the Discover page.
+	modeDiscover
 )
 
 // Model is the TUI's state, a tea.Model.
@@ -146,12 +156,21 @@ type Model struct {
 	// keyFailure the sentence of why it could not answer.
 	keyKnown, keyStored bool
 	keyFailure          string
+	// secret is what the hidden field asks for; tokenKnown, tokenStored and tokenFailure are
+	// the GitHub token's like the key's.
+	secret                  secret
+	tokenKnown, tokenStored bool
+	tokenFailure            string
 
 	// picking is the picker that waits for its answer, nil when none.
 	picking *picking
 	// textField is what the field of the text setting textKey holds.
 	textField []rune
 	textKey   string
+
+	// disc is the Discover page; back is the page a report's page goes back to.
+	disc discover
+	back mode
 }
 
 // noticeLine is a line of the notice.
@@ -220,10 +239,14 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.receivePick(msg)
 	case openedMsg:
 		m.receiveOpened(msg)
+	case discoverMsg:
+		m.receiveDiscover(msg)
 	case reportsMsg:
 		m.receiveReports(msg)
 	case keyStatusMsg:
 		m.receiveKeyStatus(msg)
+	case tokenStatusMsg:
+		m.receiveTokenStatus(msg)
 	case keyDoneMsg:
 		return m, m.receiveKeyDone(msg)
 	case tickMsg:
@@ -238,6 +261,10 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.typeKey(msg.Content)
 		case modeText:
 			m.typeSetting(msg.Content)
+		case modeDiscover:
+			if !m.disc.inList {
+				m.typeSearch(msg.Content)
+			}
 		}
 	case tea.KeyPressMsg:
 		return m, m.key(msg)
@@ -343,6 +370,8 @@ func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
 			return m.quit()
 		}
 		return m.settingsKey(k)
+	case modeDiscover:
+		return m.discoverKey(msg)
 	}
 	switch k {
 	case "q":
@@ -372,6 +401,8 @@ func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
 		if m.selected < len(m.programs) {
 			return m.open(m.programs[m.selected].Name)
 		}
+	case "/":
+		return m.openDiscover()
 	case "?":
 		m.mode, m.helpOffset = modeHelp, 0
 	case "i", "c", "u", "U", "d", "r", "a":
@@ -385,7 +416,11 @@ func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
 func (m *Model) pageKey(k string, offset *int, lines int, follow bool) tea.Cmd {
 	opener := map[mode]string{modeOutput: "l", modeHelp: "?", modeDetails: "enter"}
 	if k == "esc" || k == opener[m.mode] {
+		from := m.mode
 		m.mode = modeList
+		if from == modeReport && m.back == modeDiscover {
+			m.mode = modeDiscover // a report of a search's result goes back to the results
+		}
 		return nil
 	}
 	if k == "q" {

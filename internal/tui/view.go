@@ -74,6 +74,8 @@ func (m *Model) render() string {
 		return m.settingsPage()
 	case modePick:
 		return m.pickPage()
+	case modeDiscover:
+		return m.discoverPage()
 	case modeAsk:
 		return m.drawPage(m.questionPage(), 0, [][2]string{{"y", "send"}, {"n", "send nothing"}})
 	case modeReport:
@@ -332,7 +334,10 @@ func (m *Model) cursor() (x, y int, ok bool) {
 		return 0, 0, false
 	}
 	if m.mode == modeKey {
-		return len("Key: ") + lenCells(m.keyFieldText()), m.height - footerLines - len(m.pageNotice()) - 2, true
+		return len(m.fieldLabel()) + lenCells(m.keyFieldText()), m.height - footerLines - len(m.pageNotice()) - 2, true
+	}
+	if m.mode == modeDiscover && !m.disc.inList {
+		return len("Search: ") + lenCells(m.searchFieldText()), 2, true
 	}
 	if m.mode == modeText {
 		label, _ := app.SettingText(m.textKey)
@@ -370,6 +375,7 @@ var listKeys = [][2]string{
 	{"r", "review"},
 	{"a", "about"},
 	{"o", "open"},
+	{"/", "discover"},
 	{"enter", "details"},
 	{"s", "settings"},
 	{"l", "output"},

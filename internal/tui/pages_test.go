@@ -124,10 +124,11 @@ func TestChangingSettings(t *testing.T) {
 			name: "a choice cycles", keys: []string{"down", "down", "enter", "enter", "enter", "enter"},
 			want: []string{"Set updates.check onStart", "Set updates.check daily", "Set updates.check weekly", "Set updates.check never"},
 		},
-		{name: "the last setting", keys: []string{"end", "up", "enter"}, want: []string{"Set llm.model claude-opus-5-5"}},
-		{name: "the key's row comes last and sets nothing", keys: []string{"end", "enter"}},
+		{name: "the last setting", keys: []string{"end", "up", "up", "enter"}, want: []string{"Set llm.model claude-opus-5-5"}},
+		{name: "the token's row comes last and sets nothing", keys: []string{"end", "enter"}},
+		{name: "the key's row sets nothing", keys: []string{"end", "up", "enter"}},
 		{name: "up and home stop at the first", keys: []string{"up", "down", "home", "enter"}, want: []string{"Set tray.enabled true"}},
-		{name: "down stops at the last", keys: []string{"down", "down", "down", "down", "down", "down", "down", "down", "up", "enter"}, want: []string{"Set llm.model claude-opus-5-5"}},
+		{name: "down stops at the last", keys: []string{"down", "down", "down", "down", "down", "down", "down", "down", "down", "down", "up", "up", "enter"}, want: []string{"Set llm.model claude-opus-5-5"}},
 		{name: "a notification switch", keys: []string{"down", "down", "down", "enter"}, want: []string{"Set notify.updates false"}},
 	}
 	for _, tt := range tests {

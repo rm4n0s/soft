@@ -191,6 +191,7 @@ func helpPage() page {
 		{"r", "review the selected program's code with Claude (asks)"},
 		{"a", "find out about the selected program and its developer (asks)"},
 		{"o", "open the selected program (in a new terminal when it needs one)"},
+		{"/", "discover: Soft's featured applications, and a search of GitHub"},
 		{"l", "the whole output of the last install, check, update or remove"},
 		{"s", "settings"},
 		{"?", "these keys"},

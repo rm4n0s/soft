@@ -94,6 +94,9 @@ type Fake struct {
 	OnSetKey    func(ctx context.Context, key string) error
 	// OnOpen, when set, runs in place of the fake's own Open.
 	OnOpen func(ctx context.Context, name string) (app.Opened, error)
+	// OnFeatured and OnSearch, when set, run in place of the fake's own Featured and Search.
+	OnFeatured func(ctx context.Context) (app.Results, error)
+	OnSearch   func(ctx context.Context, words string, all bool, page int) (app.Results, error)
 
 	mu          sync.Mutex
 	programs    []app.Program
@@ -105,6 +108,8 @@ type Fake struct {
 	reports     []app.Report
 	key         string
 	modules     map[string]app.PickQuestion
+	results     []app.Result
+	token       string
 }
 
 // NewFake returns a fake application that lists programs, with the default settings.

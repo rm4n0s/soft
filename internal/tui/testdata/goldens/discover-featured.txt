@@ -1,0 +1,24 @@
+Discover  GitHub, soft-app repositories
+
+Search:
+Enter searches; Tab: all Go repositories; ↓ the results
+
+Featured (1 repository)
+  ★120  rm4n0s/soft  Installs Go applications, with their menu entries
+      Soft (linux)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+enter search  tab all Go  ↓ results  esc back

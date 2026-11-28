@@ -1,0 +1,24 @@
+Discover  GitHub, soft-app repositories
+
+Search: notes tool
+Enter searches; Tab: all Go repositories
+
+Results for "notes tool" (2 repositories of 42)
+  ★12  someone/notes  Writes notes
+      Notes (linux), Sync (linux) · module example.org/notes
+> ★3  someone/tool  A command-line tool
+      no soft.toml
+
+
+
+
+
+
+
+
+
+
+
+
+
+↑↓ move  enter install  r review  a about  / search  tab all Go  esc back

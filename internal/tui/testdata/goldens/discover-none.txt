@@ -1,0 +1,24 @@
+Discover  GitHub, all Go repositories
+
+Search: nothing-matches
+Enter searches; Tab: soft-app repositories
+
+Results for "nothing-matches": GitHub found no repository.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+enter search  tab soft-app  esc back

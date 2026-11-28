@@ -622,3 +622,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: `docs/implemented-proof-images/11.3-profiles.txt` (goldens)
 - **Manual checks**: none
 - **Glutter issues**: none
+
+## Step 11.4: The desktop app
+- **Date**: 2026-11-28
+- **Branch**: feat/step-11.4-gui
+- **Summary**: Discover reads the profiles with its first list and shows a chip for each under the search bar: a key on a profile with a token, a tap edits it, its × removes it after a question ("Keep" / "Remove", naming the token only when there is one), and "Add profile…"; without a profile, a sentence says how to add one and the first list is "From your profiles: none yet.". The profile dialog has the login (39 characters at most), the token in a field that hides it (emptied before the dialog closes and when it is disposed, so that no widget holds it after Save) and, for a profile with a token, "Remove the stored token"; Add or Save is enabled once there is a login. A change says what it did in a snack bar, reads the profiles again and, when Discover shows the profiles' repositories, those too; a refusal opens the failure dialog. Every failure dialog has "Copy" (it turns into "Copied") and Discover's failure has "Copy": both put `app.ErrorText` on the clipboard through the binding's `Clipboard().SetData`.
+- **Decisions**: none beyond the spec.
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests as a release build, error tags).
+- **Tests**: `TestDiscoverProfilesGolden` (light and dark), `TestTheProfilesButtons`, `TestDiscoverWithoutProfiles`, `TestAProfileRefusedShowsWhy`, `TestDiscoversFailureIsCopied`, `TestAFailedOperation` (Copy and the clipboard). New goldens `discover-profiles`, `profile-add`, `profile-edit` (light and dark), `discover-no-profile`, `discover-failure-copy`, `failure-copied`; the changed `discover-featured`, `discover-results` (the chips) and `failure`, `failure-details` (Copy) were looked at.
+- **Proof**: `docs/implemented-proof-images/11.4-profiles.png` (golden)
+- **Manual checks**: none
+- **Glutter issues**: none

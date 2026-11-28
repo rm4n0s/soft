@@ -38,6 +38,10 @@ type Application interface {
 	RemoveKey(ctx context.Context) (bool, error)
 	Open(ctx context.Context, name string) (app.Opened, error)
 	FromProfiles(ctx context.Context) (app.Results, error)
+	Profiles(ctx context.Context) ([]app.Profile, error)
+	AddProfile(ctx context.Context, login, token string) error
+	EditProfile(ctx context.Context, login string, edit app.ProfileEdit) error
+	RemoveProfile(ctx context.Context, login string) error
 	Search(ctx context.Context, words string, all bool, page int) (app.Results, error)
 	Inspect(ctx context.Context, results []app.Result) []app.Result
 	ReviewModule(ctx context.Context, module, version string, confirm app.Confirm, progress app.Progress) (app.Report, error)

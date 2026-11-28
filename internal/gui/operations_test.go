@@ -22,7 +22,7 @@ func calls(t *testing.T, fake *apptest.Fake, want ...string) {
 	t.Helper()
 	var got []string
 	for _, c := range fake.Calls() {
-		if c != "Programs" && c != "Settings" && c != "KeyStatus" && !strings.HasPrefix(c, "Reports ") { // reads
+		if c != "Programs" && c != "Settings" && c != "KeyStatus" && c != "Profiles" && !strings.HasPrefix(c, "Reports ") { // reads
 			got = append(got, c)
 		}
 	}
@@ -206,6 +206,15 @@ func TestAFailedOperation(t *testing.T) {
 	tap(tester, gluttertest.ByText("Details"))
 	finds(t, tester, "main.go:2:1: syntax error")
 	tester.MatchesGolden("failure-details")
+	tap(tester, gluttertest.ByText("Copy"))
+	copied, ok := tester.ClipboardText()
+	for _, want := range []string{"Tag: TestInstallFailed", "Route: ", "Output:", "main.go:2:1: syntax error"} {
+		if !ok || !strings.Contains(copied, want) {
+			t.Errorf("the clipboard holds %q, which lacks %q", copied, want)
+		}
+	}
+	finds(t, tester, "Copied")
+	tester.MatchesGolden("failure-copied")
 	tap(tester, gluttertest.ByText("Close"))
 	if tester.Exists(gluttertest.ByType[*m.AlertDialog]()) {
 		t.Error("the failure dialog is still open")

@@ -249,7 +249,7 @@ list once while a program runs.
 
 - [`TestFeaturedAndSearch`](../internal/app/discover_test.go): the query is the words and the qualifier; words too long or with a control character are refused before anything is sent.
 - [`TestSearchFailures`](../internal/core/github/github_test.go): an empty query, one too long or one on two lines is refused, by its route.
-- [`TestDiscoverReadsTheFeaturedListOnce`](../internal/gui/discover_test.go) and [`TestDiscoverGolden`](../internal/tui/discover_test.go): the featured list is asked for once, and again only on Refresh.
+- [`TestDiscoverReadsTheProfilesListOnce`](../internal/gui/discover_test.go) and [`TestDiscoverGolden`](../internal/tui/discover_test.go): the featured list is asked for once, and again only on Refresh.
 
 ## The GitHub token is in the keyring only and goes to api.github.com only
 

@@ -2,6 +2,7 @@ package gui
 
 import (
 	"context"
+	"github.com/rm4n0s/soft/internal/app"
 	"strings"
 
 	m "github.com/rm4n0s/glutter/material"
@@ -113,6 +114,9 @@ type failureDialog struct {
 	m.StatefulWidget
 	title, sentence string
 	output          []string
+	// text is what Copy puts on the clipboard; copyText does it.
+	text     string
+	copyText func(text string, done func(ok bool))
 }
 
 // CreateState makes the state of the dialog.
@@ -122,6 +126,8 @@ func (d *failureDialog) CreateState() m.State { return &failureDialogState{} }
 type failureDialogState struct {
 	m.StateOf[*failureDialog]
 	details bool
+	// copied says that Copy put the text on the clipboard.
+	copied bool
 }
 
 // Build builds the dialog.
@@ -146,11 +152,22 @@ func (s *failureDialogState) Build(bc m.BuildContext) m.Widget {
 	if s.details {
 		label = "Hide details"
 	}
+	copyLabel, copyIcon := "Copy", m.Icons.ContentCopy()
+	if s.copied {
+		copyLabel, copyIcon = "Copied", m.Icons.Check()
+	}
 	return m.NewAlertDialog(m.AlertDialogOpts{
 		Title: m.NewText(d.title + " failed"),
 		Content: m.NewSizedBox(m.NewColumn(content, m.ColumnOpts{MainAxisSize: m.MainAxisSizeMin, CrossAxisAlignment: m.CrossAxisAlignmentStretch}),
 			m.SizedBoxOpts{Width: m.Some(520.0)}),
 		Actions: []m.Widget{
+			m.NewTextButtonIcon(func() {
+				d.copyText(d.text, func(ok bool) {
+					if ok && s.Mounted() {
+						s.SetState(func() { s.copied = true })
+					}
+				})
+			}, m.NewText(copyLabel), m.TextButtonIconOpts{Icon: m.NewIcon(copyIcon)}),
 			m.NewTextButton(func() { s.SetState(func() { s.details = !s.details }) }, m.NewText(label)),
 			m.NewFilledButton(func() { m.NavigatorPop(bc) }, m.NewText("Close")),
 		},
@@ -160,8 +177,9 @@ func (s *failureDialogState) Build(bc m.BuildContext) m.Widget {
 // showFailure shows the failure of an operation in a dialog.
 func (s *softState) showFailure(bc m.BuildContext, title string, err error, output []string) {
 	sentence := strings.Join(failureLines(err), "\n")
+	text := app.ErrorText(err, output)
 	m.ShowDialog[any](bc, func(bc m.BuildContext) m.Widget {
-		return &failureDialog{StatefulWidget: m.NewStatefulWidgetBase(), title: title, sentence: sentence, output: output}
+		return &failureDialog{StatefulWidget: m.NewStatefulWidgetBase(), title: title, sentence: sentence, output: output, text: text, copyText: s.copyText}
 	})
 }
 

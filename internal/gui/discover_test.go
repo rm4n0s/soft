@@ -54,7 +54,7 @@ func TestDiscoverGolden(t *testing.T) {
 			}
 			s := pump(t, tester, discoverFake(t))
 			openDiscoverPage(t, tester, s)
-			finds(t, tester, "Featured (1 repository)")
+			finds(t, tester, "From your profiles (1 repository)")
 			tester.MatchesGolden("discover-featured" + suffix)
 
 			tester = testutil.New(t, 900, 1150) // the whole list
@@ -72,7 +72,7 @@ func TestDiscoverGolden(t *testing.T) {
 	}
 }
 
-func TestDiscoverReadsTheFeaturedListOnce(t *testing.T) {
+func TestDiscoverReadsTheProfilesListOnce(t *testing.T) {
 	fake := discoverFake(t)
 	tester := testutil.New(t, 900, 600)
 	s := pump(t, tester, fake)

@@ -15,7 +15,7 @@ type discoverState struct {
 	// field is the search field's text; all says that it searches all Go repositories.
 	field *m.TextEditingController
 	all   bool
-	// loaded says that the featured list was asked for once; loading that a search runs, seq
+	// loaded says that the profiles' list was asked for once; loading that a search runs, seq
 	// numbers the searches so that an older answer is left out.
 	loaded, loading bool
 	seq             int
@@ -25,26 +25,36 @@ type discoverState struct {
 	total   int
 	// failure is the sentence of why the last search failed.
 	failure string
+	// profiles are the profiles as last read; profilesLoaded says that they were read,
+	// profilesFailure why not.
+	profiles        []app.Profile
+	profilesLoaded  bool
+	profilesFailure string
 }
 
-// openDiscover is the Discover page shown: the featured list is read the first time.
+// profilesTitle is the title of the profiles' repositories.
+const profilesTitle = "From your profiles"
+
+// openDiscover is the Discover page shown: the profiles and their repositories are read the first
+// time.
 func (s *softState) openDiscover() {
 	if s.disc.loaded {
 		return
 	}
 	s.disc.loaded = true
+	s.loadProfiles()
 	s.search()
 }
 
 // search searches GitHub on a goroutine for what the field holds, among soft-app repositories or
 // all Go ones, and reads the results' soft.toml and go.mod; an empty field among soft-app
-// repositories is the featured list.
+// repositories is the profiles' list.
 func (s *softState) search() {
 	w := s.Widget()
 	s.disc.seq++
 	seq, words, all := s.disc.seq, strings.TrimSpace(s.disc.field.Text()), s.disc.all
 	featured := words == "" && !all
-	title := "Featured"
+	title := profilesTitle
 	switch {
 	case featured:
 	case words == "":
@@ -111,7 +121,7 @@ func (s *softState) buildDiscover(bc m.BuildContext) m.Widget {
 		m.NewSizedBox(nil, m.SizedBoxOpts{Width: m.Some(4.0)}),
 		m.NewIconButton(func() { s.search() }, m.NewIcon(m.Icons.Refresh()), m.IconButtonOpts{Tooltip: "Refresh"}),
 	}, m.RowOpts{CrossAxisAlignment: m.CrossAxisAlignmentStart})
-	kind := "Soft's featured applications and the repositories with the topic soft-app"
+	kind := "The apps of your GitHub profiles, and the repositories with the topic soft-app"
 	if s.disc.all {
 		kind = "All Go repositories on GitHub"
 	}
@@ -124,7 +134,20 @@ func (s *softState) buildDiscover(bc m.BuildContext) m.Widget {
 			m.NewText("Asking GitHub…", m.TextOpts{Style: muted}),
 		})
 	case s.disc.failure != "":
-		status = m.NewText(s.disc.failure, m.TextOpts{Style: t.TextTheme.BodyMedium.CopyWith(m.TextStyleOpts{Color: m.Some(t.ColorScheme.Error())})})
+		failed := s.lastErr
+		status = m.NewRow([]m.Widget{
+			m.NewFlexible(m.NewText(s.disc.failure, m.TextOpts{Style: t.TextTheme.BodyMedium.CopyWith(m.TextStyleOpts{Color: m.Some(t.ColorScheme.Error())})})),
+			m.NewSizedBox(nil, m.SizedBoxOpts{Width: m.Some(8.0)}),
+			m.NewTextButtonIcon(func() {
+				s.copyText(app.ErrorText(failed, nil), func(ok bool) {
+					if ok {
+						s.snack(s.home, "The error was copied to the clipboard.")
+					}
+				})
+			}, m.NewText("Copy"), m.TextButtonIconOpts{Icon: m.NewIcon(m.Icons.ContentCopy(), m.IconOpts{Size: m.Some(16.0)})}),
+		}, m.RowOpts{CrossAxisAlignment: m.CrossAxisAlignmentCenter})
+	case s.disc.title == profilesTitle && len(s.disc.results) == 0 && s.disc.profilesLoaded && len(s.disc.profiles) == 0:
+		status = m.NewText(s.disc.title+": none yet.", m.TextOpts{Style: muted})
 	case s.disc.title != "" && len(s.disc.results) == 0:
 		status = m.NewText(s.disc.title+": GitHub found no repository.", m.TextOpts{Style: muted})
 	case s.disc.title != "":
@@ -146,6 +169,7 @@ func (s *softState) buildDiscover(bc m.BuildContext) m.Widget {
 		m.NewPadding(m.NewEdgeInsetsFromLTRB(24, 20, 24, 0), m.NewText("Discover", m.TextOpts{Style: t.TextTheme.HeadlineSmall})),
 		m.NewPadding(m.NewEdgeInsetsFromLTRB(24, 4, 24, 0), m.NewText(kind, m.TextOpts{Style: muted})),
 		m.NewPadding(m.NewEdgeInsetsFromLTRB(24, 16, 24, 0), bar),
+		m.NewPadding(m.NewEdgeInsetsFromLTRB(24, 8, 24, 0), s.buildProfiles(bc)),
 		m.NewPadding(m.NewEdgeInsetsFromLTRB(24, 4, 24, 8), status),
 		m.NewExpanded(results),
 	}

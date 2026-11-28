@@ -78,6 +78,7 @@ func Fallback(ctx context.Context, moduleDir string, program Program) (*App, []W
 		Categories: desktopList(entry["Categories"]),
 		Keywords:   desktopList(entry["Keywords"]),
 		WMClass:    desktopString(entry["StartupWMClass"]),
+		Platforms:  []string{PlatformLinux}, // the packaging/ layout is for the computer only (docs/SPEC.md §8.4)
 	}
 	switch entry["Terminal"] {
 	case "", "false":
@@ -148,7 +149,7 @@ func fallbackIcons(moduleDir, name string) ([]string, error) {
 
 // For gives the desktop application of each program an install built from the module in
 // moduleDir: from its soft.toml when it has one, else from the packaging/ layout. A program
-// without an application is not in the map.
+// without an application, or whose application does not run on linux, is not in the map.
 func For(ctx context.Context, moduleDir, modulePath string, programs []Program) (map[string]App, []Warning, error) {
 	apps, warnings, found, err := Read(ctx, moduleDir, modulePath)
 	if err != nil {
@@ -158,7 +159,9 @@ func For(ctx context.Context, moduleDir, modulePath string, programs []Program) 
 	if found {
 		byPackage := map[string]App{}
 		for _, app := range apps {
-			byPackage[app.Package] = app
+			if app.RunsOn(PlatformLinux) {
+				byPackage[app.Package] = app
+			}
 		}
 		for _, p := range programs {
 			if app, ok := byPackage[p.Package]; ok {

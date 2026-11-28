@@ -180,9 +180,7 @@ func (a *App) inspect(ctx context.Context, client *github.Client, r *Result) err
 		return nil
 	}
 	for _, app := range apps {
-		// The platforms of an [[app]] come with the Android milestone (docs/SPEC.md §8.1); until
-		// then every application is for Linux.
-		r.Apps = append(r.Apps, ResultApp{Name: app.Name, ID: app.ID, Comment: app.Comment, Terminal: app.Terminal, Platforms: []string{"linux"}})
+		r.Apps = append(r.Apps, ResultApp{Name: app.Name, ID: app.ID, Comment: app.Comment, Terminal: app.Terminal, Platforms: app.Platforms})
 	}
 	return nil
 }
@@ -242,7 +240,11 @@ func ResultWords(r Result) string {
 	}
 	parts := make([]string, 0, len(r.Apps))
 	for _, app := range r.Apps {
-		parts = append(parts, sanitize.Display(app.Name, 80)+" ("+strings.Join(app.Platforms, ", ")+")")
+		platforms := strings.Join(app.Platforms, ", ")
+		if platforms == "" {
+			platforms = "no platform this Soft knows"
+		}
+		parts = append(parts, sanitize.Display(app.Name, 80)+" ("+platforms+")")
 	}
 	return strings.Join(parts, ", ")
 }

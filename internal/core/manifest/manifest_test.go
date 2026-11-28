@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -78,8 +79,9 @@ x = 1
 				filepath.Join(dir, "packaging/icons/app-16.png"), filepath.Join(dir, "packaging/icons/app-48.png"),
 				filepath.Join(dir, "packaging/logo.svg"),
 			},
+			Platforms: []string{PlatformLinux},
 		},
-		{Package: mod, ID: "app", Name: "Root", Terminal: true, Categories: nil, Keywords: nil},
+		{Package: mod, ID: "app", Name: "Root", Terminal: true, Categories: nil, Keywords: nil, Platforms: []string{PlatformLinux}},
 	}
 	if !reflect.DeepEqual(apps, want) {
 		t.Errorf("Read() =\n%#v\nwant\n%#v", apps, want)
@@ -125,6 +127,7 @@ func TestWarningsAreSafe(t *testing.T) {
 
 func TestReadRefuses(t *testing.T) {
 	long := strings.Repeat("x", 81)
+	const app = "[[app]]\ncmd = \".\"\nname = \"A\"\n"
 	tests := []struct {
 		name      string
 		manifest  string
@@ -176,6 +179,21 @@ func TestReadRefuses(t *testing.T) {
 		{"two apps with one cmd", "[[app]]\ncmd = \".\"\nname = \"A\"\n[[app]]\ncmd = \"./\"\nname = \"B\"\nid = \"b\"", nil, "Read->parse.ManifestCmdDuplicate"},
 		{"two apps with one id", "[[app]]\ncmd = \"./a\"\nname = \"A\"\nid = \"x\"\n[[app]]\ncmd = \"./b\"\nname = \"B\"\nid = \"x\"", nil, "Read->parse.ManifestIDDuplicate"},
 		{"a manifest too large", "# " + strings.Repeat("x", MaxManifestBytes), nil, "Read->ReadFile.FileTooLarge"},
+		{"platforms not a list", app + "platforms = \"linux\"", nil, "readApp->readPlatforms->listField.ManifestListTypeInvalid"},
+		{"a platform not a string", app + "platforms = [1]", nil, "readApp->readPlatforms->listField.ManifestListItemTypeInvalid"},
+		{"too many platforms", app + "platforms = [" + strings.Repeat("\"linux\",", MaxPlatforms+1) + "]", nil, "readApp->readPlatforms.ManifestTooManyPlatforms"},
+		{"android without an id", app + "platforms = [\"android\"]", nil, "readApp->readPlatforms.ManifestAndroidIDMissing"},
+		{"an Android ID of one part", app + "id = \"app\"\nplatforms = [\"android\"]", nil, "readApp->readPlatforms.ManifestAndroidIDInvalid"},
+		{"an Android ID part with a digit first", app + "id = \"io.1app\"\nplatforms = [\"android\"]", nil, "readApp->readPlatforms.ManifestAndroidIDInvalid"},
+		{"an Android ID with a -", app + "id = \"io.my-app\"\nplatforms = [\"android\"]", nil, "readApp->readPlatforms.ManifestAndroidIDInvalid"},
+		{"an Android ID with an empty part", app + "id = \"io..app\"\nplatforms = [\"android\"]", nil, "readApp->readPlatforms.ManifestAndroidIDInvalid"},
+		{"an Android ID ending in .", app + "id = \"io.app.\"\nplatforms = [\"android\"]", nil, "readApp->readPlatforms.ManifestAndroidIDInvalid"},
+		{"permissions not a list", app + "id = \"io.app\"\nplatforms = [\"android\"]\nandroid-permissions = \"x\"", nil, "readApp->readPlatforms->listField.ManifestListTypeInvalid"},
+		{"too many permissions", app + "id = \"io.app\"\nplatforms = [\"android\"]\nandroid-permissions = [" + strings.Repeat("\"p\",", MaxPermissions+1) + "]", nil, "readApp->readPlatforms.ManifestTooManyPermissions"},
+		{"an empty permission", app + "id = \"io.app\"\nplatforms = [\"android\"]\nandroid-permissions = [\"\"]", nil, "readApp->readPlatforms.ManifestPermissionInvalid"},
+		{"a permission with a space", app + "id = \"io.app\"\nplatforms = [\"android\"]\nandroid-permissions = [\"a b\"]", nil, "readApp->readPlatforms.ManifestPermissionInvalid"},
+		{"a permission with a /", app + "id = \"io.app\"\nplatforms = [\"android\"]\nandroid-permissions = [\"../x\"]", nil, "readApp->readPlatforms.ManifestPermissionInvalid"},
+		{"a long permission", app + "id = \"io.app\"\nplatforms = [\"android\"]\nandroid-permissions = [\"" + strings.Repeat("p", MaxPermissionRunes+1) + "\"]", nil, "readApp->readPlatforms.ManifestPermissionInvalid"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -316,6 +334,54 @@ func TestParse(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			_, _, err := Parse([]byte(tt.data), "example.com/notes")
 			errtest.Route(t, err, tt.route)
+		})
+	}
+}
+
+func TestPlatforms(t *testing.T) {
+	const app = "[[app]]\ncmd = \"./cmd/app\"\nname = \"App\"\n"
+	tests := []struct {
+		name        string
+		manifest    string
+		platforms   []string
+		permissions []string
+		warnings    []string
+	}{
+		{"none said", app, []string{PlatformLinux}, nil, nil},
+		{"linux and android", app + "id = \"io.github.someone.App_2\"\nplatforms = [\"linux\", \"android\"]\nandroid-permissions = [\"android.permission.INTERNET\", \"android.permission.CAMERA\"]",
+			[]string{PlatformLinux, PlatformAndroid}, []string{"android.permission.INTERNET", "android.permission.CAMERA"}, nil},
+		{"android only", app + "id = \"io.example.app\"\nplatforms = [\"android\"]", []string{PlatformAndroid}, nil, nil},
+		{"a platform of a newer Soft", app + "id = \"io.example.app\"\nplatforms = [\"linux\", \"windows\", \"android\", \"linux\"]",
+			[]string{PlatformLinux, PlatformAndroid}, nil, []string{`soft.toml: the platform "windows" of an [[app]] is not known to this Soft and is left out`}},
+		{"only platforms of a newer Soft", app + "platforms = [\"ios\"]", []string{},
+			nil, []string{`soft.toml: the platform "ios" of an [[app]] is not known to this Soft and is left out`}},
+		{"no platform", app + "platforms = []", []string{}, nil, nil},
+		{"permissions without android", app + "android-permissions = [\"android.permission.INTERNET\"]", []string{PlatformLinux},
+			nil, []string{`soft.toml: android-permissions is left out, since the [[app]] App is not for android`}},
+		{"a hostile platform", app + "platforms = [\"linux\", \"\\u001b[2J\"]", []string{PlatformLinux},
+			nil, []string{"soft.toml: the platform \"\ufffd[2J\" of an [[app]] is not known to this Soft and is left out"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			apps, warnings, err := Parse([]byte(tt.manifest), mod)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(apps) != 1 || !reflect.DeepEqual(apps[0].Platforms, tt.platforms) || !reflect.DeepEqual(apps[0].AndroidPermissions, tt.permissions) {
+				t.Fatalf("apps %+v", apps)
+			}
+			var texts []string
+			for _, w := range warnings {
+				texts = append(texts, w.Text)
+			}
+			if !reflect.DeepEqual(texts, tt.warnings) {
+				t.Errorf("warnings %q, want %q", texts, tt.warnings)
+			}
+			for _, p := range []string{PlatformLinux, PlatformAndroid} {
+				if apps[0].RunsOn(p) != slices.Contains(tt.platforms, p) {
+					t.Errorf("RunsOn(%s) = %v", p, apps[0].RunsOn(p))
+				}
+			}
 		})
 	}
 }

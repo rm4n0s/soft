@@ -63,7 +63,7 @@ INSERT INTO reports VALUES
 PRAGMA user_version = 2;
 `
 
-func TestVersion2IsBroughtTo3(t *testing.T) {
+func TestVersion2IsBroughtToTheLatest(t *testing.T) {
 	ctx := context.Background()
 	d := dirs(t)
 	if err := os.WriteFile(d.DatabaseFile(), nil, 0o600); err != nil {
@@ -90,7 +90,7 @@ func TestVersion2IsBroughtTo3(t *testing.T) {
 		t.Errorf("Programs() = %d, %v", len(programs), err)
 	}
 	var version int
-	if err := raw(t, d).QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 3 {
+	if err := raw(t, d).QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != SchemaVersion {
 		t.Errorf("user_version = %d, %v", version, err)
 	}
 }

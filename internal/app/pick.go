@@ -120,8 +120,8 @@ func (a *App) pickFrom(ctx context.Context, tool GoTool, module, version string,
 	return packages, nil
 }
 
-// choices are the programs of a module version: the [[app]] entries of its soft.toml, in their
-// order, then its other main packages by path; maxChoices at most.
+// choices are the programs of a module version: the [[app]] entries of its soft.toml that run on
+// linux, in their order, then its other main packages by path; maxChoices at most.
 func (a *App) choices(ctx context.Context, tool GoTool, module, version string, out func(string)) ([]Choice, error) {
 	dir, err := tool.Download(ctx, module, version, out)
 	if err != nil {
@@ -133,6 +133,9 @@ func (a *App) choices(ctx context.Context, tool GoTool, module, version string, 
 	}
 	var choices []Choice
 	for _, app := range apps {
+		if !app.RunsOn(manifest.PlatformLinux) {
+			continue // a program for a phone only is listed with the other packages
+		}
 		choices = append(choices, Choice{Package: app.Package, Program: pkgarg.ProgramName(app.Package), App: app.Name,
 			ID: app.ID, Comment: app.Comment, Terminal: app.Terminal, Icon: a.choiceIcon(ctx, app)})
 	}

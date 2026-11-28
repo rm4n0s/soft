@@ -10,6 +10,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -53,6 +54,11 @@ const (
 	TagModuleDirUnresolved  = "ManifestModuleDirUnresolved"
 	TagIconPatternTooBroad  = "ManifestIconPatternTooBroad"
 	TagIconPatternDirListed = "ManifestIconPatternDirInvalid"
+	TagTooManyPlatforms     = "ManifestTooManyPlatforms"
+	TagAndroidIDMissing     = "ManifestAndroidIDMissing"
+	TagAndroidIDInvalid     = "ManifestAndroidIDInvalid"
+	TagTooManyPermissions   = "ManifestTooManyPermissions"
+	TagPermissionInvalid    = "ManifestPermissionInvalid"
 )
 
 // FileName is the manifest's name at the root of a module.
@@ -70,7 +76,26 @@ const (
 	MaxWMClassRunes  = 100
 	MaxIDRunes       = 100
 	MaxIcons         = 32
+	// MaxPlatforms is the most names platforms may have, known or not.
+	MaxPlatforms       = 8
+	MaxPermissions     = 32
+	MaxPermissionRunes = 100
 )
+
+// The platforms an application may run on (docs/SPEC.md §8.1).
+const (
+	// PlatformLinux is the computer: an application on it gets a menu entry.
+	PlatformLinux = "linux"
+	// PlatformAndroid is a phone: the application can be built into an APK (docs/SPEC.md §21).
+	PlatformAndroid = "android"
+)
+
+// validAndroidID matches an Android application ID: two parts or more separated by ".", each
+// starting with a letter and made of letters, digits and "_".
+var validAndroidID = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$`)
+
+// validPermission matches an Android permission's name.
+var validPermission = regexp.MustCompile(`^[A-Za-z0-9._]+$`)
 
 // validID matches an id: a letter or a digit, then letters, digits, ".", "_" and "-".
 var validID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
@@ -98,6 +123,16 @@ type App struct {
 	WMClass string
 	// Icons are the icon files, absolute paths inside the module's folder, sorted.
 	Icons []string
+	// Platforms are where it runs, among PlatformLinux and PlatformAndroid, in the manifest's
+	// order; [PlatformLinux] when the manifest does not say.
+	Platforms []string
+	// AndroidPermissions are the permissions its APK asks for; only with PlatformAndroid.
+	AndroidPermissions []string
+}
+
+// RunsOn says whether the application runs on platform.
+func (a App) RunsOn(platform string) bool {
+	return slices.Contains(a.Platforms, platform)
 }
 
 // Warning is something of a module that Soft left out. Its text is safe to show.
@@ -118,7 +153,7 @@ func warnf(format string, values ...string) Warning {
 // appKeys are the keys an [[app]] may have.
 var appKeys = map[string]bool{
 	"cmd": true, "name": true, "comment": true, "categories": true, "keywords": true, "terminal": true,
-	"id": true, "wm-class": true, "icon": true, "icons": true,
+	"id": true, "wm-class": true, "icon": true, "icons": true, "platforms": true, "android-permissions": true,
 }
 
 // Read reads soft.toml at the root of the module in moduleDir, whose path is modulePath.
@@ -259,6 +294,11 @@ func readApp(moduleDir, modulePath string, i int, t toml.Table) (App, []Warning,
 			"app", n, "id", id)
 	}
 	app.ID = id
+	w, err := readPlatforms(&app, t, n, hasID)
+	if err != nil {
+		return App{}, nil, err
+	}
+	warnings = append(warnings, w...)
 
 	if moduleDir == "" {
 		return app, warnings, nil // Parse: no folder to look for icons in
@@ -270,6 +310,59 @@ func readApp(moduleDir, modulePath string, i int, t toml.Table) (App, []Warning,
 	app.Icons = icons
 	warnings = append(warnings, w...)
 	return app, warnings, nil
+}
+
+// readPlatforms reads platforms and android-permissions of the n-th [[app]] into app, whose id
+// was given (hasID) or is the program's name: an unknown platform is left out with a warning, and
+// an application for Android needs an Android application ID and checked permissions.
+func readPlatforms(app *App, t toml.Table, n int, hasID bool) ([]Warning, error) {
+	var warnings []Warning
+	names, err := listField(t, n, "platforms")
+	if err != nil {
+		return nil, err
+	}
+	if _, given := t["platforms"]; !given {
+		names = []string{PlatformLinux}
+	}
+	if len(names) > MaxPlatforms {
+		return nil, errors.New(TagTooManyPlatforms, "an application may name 8 platforms at most", "app", n, "count", len(names))
+	}
+	app.Platforms = []string{}
+	for _, p := range names {
+		switch {
+		case p != PlatformLinux && p != PlatformAndroid:
+			warnings = append(warnings, warnf("soft.toml: the platform %q of an [[app]] is not known to this Soft and is left out", p))
+		case !slices.Contains(app.Platforms, p):
+			app.Platforms = append(app.Platforms, p)
+		}
+	}
+	permissions, err := listField(t, n, "android-permissions")
+	if err != nil {
+		return nil, err
+	}
+	if !app.RunsOn(PlatformAndroid) {
+		if len(permissions) > 0 {
+			warnings = append(warnings, warnf("soft.toml: %s is left out, since the [[app]] %s is not for android", "android-permissions", app.Name))
+		}
+		return warnings, nil
+	}
+	if !hasID {
+		return nil, errors.New(TagAndroidIDMissing, "an [[app]] for android needs an id, its Android application ID", "app", n)
+	}
+	if len(app.ID) > MaxIDRunes || !validAndroidID.MatchString(app.ID) {
+		return nil, errors.New(TagAndroidIDInvalid, "the id of an [[app]] for android must be an Android application ID: two parts or more separated by ., each starting with a letter and made of letters, digits and _",
+			"app", n, "id", app.ID)
+	}
+	if len(permissions) > MaxPermissions {
+		return nil, errors.New(TagTooManyPermissions, "an application may ask for 32 Android permissions at most", "app", n, "count", len(permissions))
+	}
+	for _, p := range permissions {
+		if len(p) > MaxPermissionRunes || !validPermission.MatchString(p) {
+			return nil, errors.New(TagPermissionInvalid, "an Android permission must be 1 to 100 letters, digits, . or _", "app", n, "permission", p)
+		}
+	}
+	app.AndroidPermissions = permissions
+	return warnings, nil
 }
 
 // checkApp checks the texts of an application by docs/SPEC.md §8.3, wherever they came from.

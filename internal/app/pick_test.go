@@ -229,3 +229,32 @@ func TestPickWordsAreSafe(t *testing.T) {
 		t.Errorf("PickHeader = %q", h)
 	}
 }
+
+func TestAnApplicationForAPhoneOnly(t *testing.T) {
+	f := newFixture(t)
+	f.go_.add("github.com/someone/pair", "v1.0.0", []string{"cmd/desk", "cmd/phone"}, map[string]string{
+		"go.mod": "module github.com/someone/pair",
+		"soft.toml": "[[app]]\ncmd = \"./cmd/phone\"\nname = \"Phone\"\nid = \"io.example.phone\"\nplatforms = [\"android\"]\n" +
+			"[[app]]\ncmd = \"./cmd/desk\"\nname = \"Desk\"\nid = \"io.example.desk\"\nplatforms = [\"linux\", \"android\"]\n",
+	})
+	a := f.open(t, nil)
+	k := &asked{answer: []int{0, 1}}
+	results, err := a.Install(context.Background(), []string{"github.com/someone/pair"}, InstallOptions{Pick: k.pick}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var choices []string
+	for _, c := range k.questions[0].Choices {
+		choices = append(choices, PickWords(c))
+	}
+	if want := []string{"Desk (io.example.desk)", "phone: a command-line program"}; !slices.Equal(choices, want) {
+		t.Errorf("choices %q, want %q", choices, want)
+	}
+	menus := map[string]string{}
+	for _, r := range results {
+		menus[r.Name] = r.Menu
+	}
+	if len(menus) != 2 || menus["desk"] != "Desk" || menus["phone"] != "" {
+		t.Errorf("menus %q: an application for a phone only got a menu entry on the computer", menus)
+	}
+}

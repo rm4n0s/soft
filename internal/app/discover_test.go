@@ -133,7 +133,7 @@ func TestAKeyringThatFailsSearchesWithoutAToken(t *testing.T) {
 
 func TestInspect(t *testing.T) {
 	g := newFakeGitHub(t)
-	for _, name := range []string{"notes", "plain", "refused", "nomod", "elsewhere", "badmod"} {
+	for _, name := range []string{"notes", "plain", "refused", "nomod", "elsewhere", "badmod", "phone", "nowhere"} {
 		g.repo("someone", name, "")
 	}
 	g.files["someone/notes/soft.toml"] = "[[app]]\ncmd = \"./cmd/notes\"\nname = \"Notes\"\nid = \"io.example.Notes\"\nicon = \"missing.svg\"\n" +
@@ -145,6 +145,9 @@ func TestInspect(t *testing.T) {
 	g.files["someone/nomod/soft.toml"] = "[[app]]\ncmd = \".\"\nname = \"X\"\n"
 	g.files["someone/elsewhere/go.mod"] = "module \"example.org/elsewhere\"\n"
 	g.files["someone/badmod/go.mod"] = "module -toolexec=evil\n"
+	g.files["someone/phone/soft.toml"] = "[[app]]\ncmd = \".\"\nname = \"Phone\"\nid = \"io.example.phone\"\nplatforms = [\"android\", \"linux\"]\n" +
+		"[[app]]\ncmd = \"./cmd/p\"\nname = \"Pocket\"\nid = \"io.example.pocket\"\nplatforms = [\"android\"]\n"
+	g.files["someone/nowhere/soft.toml"] = "[[app]]\ncmd = \".\"\nname = \"Later\"\nplatforms = [\"ios\"]\n"
 	f := newFixture(t)
 	a := f.open(t, g.options)
 	found, err := a.Search(context.Background(), "", false, 1)
@@ -165,6 +168,7 @@ func TestInspect(t *testing.T) {
 	}
 	words := map[string]string{
 		"notes": "Notes (linux), Sync (linux)", "plain": "no soft.toml", "nomod": "X (linux)", "elsewhere": "no soft.toml",
+		"phone": "Phone (android, linux), Pocket (android)", "nowhere": "Later (no platform this Soft knows)",
 		"refused": "soft.toml refused: The module's soft.toml: the cmd of application 1 must be \".\" or start with \"./\", not ./../evil",
 	}
 	for name, want := range words {

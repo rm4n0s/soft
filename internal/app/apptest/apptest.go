@@ -95,9 +95,9 @@ type Fake struct {
 	OnSetKey    func(ctx context.Context, key string) error
 	// OnOpen, when set, runs in place of the fake's own Open.
 	OnOpen func(ctx context.Context, name string) (app.Opened, error)
-	// OnFeatured and OnSearch, when set, run in place of the fake's own Featured and Search.
-	OnFeatured func(ctx context.Context) (app.Results, error)
-	OnSearch   func(ctx context.Context, words string, all bool, page int) (app.Results, error)
+	// OnFromProfiles and OnSearch, when set, run in place of the fake's own Featured and Search.
+	OnFromProfiles func(ctx context.Context) (app.Results, error)
+	OnSearch       func(ctx context.Context, words string, all bool, page int) (app.Results, error)
 	// OnAndroidPhones, OnAndroidInstall, OnAndroidCheck, OnAndroidUpdate, OnAndroidRemove and
 	// OnAndroidOpen, when set, run in place of the fake's own.
 	OnAndroidPhones  func(ctx context.Context) ([]android.Phone, error)
@@ -122,6 +122,10 @@ type Fake struct {
 	modules     map[string]app.PickQuestion
 	results     []app.Result
 	token       string
+	// profiles are the profiles, profileTokens their tokens by login in lower case; nil
+	// profiles are the profile of a new Soft.
+	profiles      []app.Profile
+	profileTokens map[string]string
 }
 
 // NewFake returns a fake application that lists programs, with the default settings.

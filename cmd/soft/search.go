@@ -46,13 +46,21 @@ type appJSON struct {
 	Platforms []string `json:"platforms"`
 }
 
-// search runs soft search: the featured repositories without words, else GitHub's search among
+// search runs soft search: the soft-app repositories of the profiles without words, else GitHub's search among
 // soft-app repositories, or all Go repositories with --all; then their soft.toml and go.mod.
 func (c *cli) search(ctx context.Context, a application, cf commandFlags, words []string) error {
 	var found app.Results
 	var err error
 	if len(words) == 0 && !cf.all {
-		found, err = a.Featured(ctx)
+		profiles, perr := a.Profiles(ctx)
+		if perr != nil {
+			return perr
+		}
+		if len(profiles) == 0 {
+			c.printf("No profile is in Discover: search lists the soft-app repositories of the GitHub users and organizations you add with: soft profile add <login>\n")
+			return nil
+		}
+		found, err = a.FromProfiles(ctx)
 	} else {
 		found, err = a.Search(ctx, strings.Join(words, " "), cf.all, 1)
 	}

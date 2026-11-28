@@ -1,0 +1,7 @@
+$ soft profile
+--- exit status 0
+--- standard output
+PROFILE  TOKEN
+rm4n0s   no
+acme     yes (private repositories too)
+--- standard error

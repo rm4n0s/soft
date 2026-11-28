@@ -381,6 +381,6 @@ func TestOpen(t *testing.T) {
 		env := f.iso.Env.With(storage.Env{"PATH": t.TempDir()})
 		a := f.open(t, func(o *Options) { o.Go, o.Env = nil, env })
 		_, err := a.Install(context.Background(), []string{"example.com/x"}, InstallOptions{}, nil)
-		errtest.Route(t, err, "App.Install->App.goTool->Find.GoNotInPath")
+		errtest.Route(t, err, "App.Install->App.goTool->App.baseTool->Find.GoNotInPath")
 	})
 }

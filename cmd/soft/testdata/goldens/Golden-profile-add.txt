@@ -1,0 +1,5 @@
+$ soft profile add --token acme
+--- exit status 0
+--- standard output
+added profile acme (with a token)
+--- standard error

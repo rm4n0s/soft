@@ -29,12 +29,16 @@ type fakeGitHub struct {
 	// queries are the searches' queries and tokens the Authorization headers, in order.
 	queries, tokens []string
 	refuse          int
+	// private are the private repositories, "owner/name", with the Authorization that reads
+	// their files; contents are the requests of their files.
+	private  map[string]string
+	contents []string
 }
 
 // newFakeGitHub starts a fake GitHub, stopped when the test ends.
 func newFakeGitHub(t *testing.T) *fakeGitHub {
 	t.Helper()
-	g := &fakeGitHub{files: map[string]string{}}
+	g := &fakeGitHub{files: map[string]string{}, private: map[string]string{}}
 	g.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		g.mu.Lock()
 		defer g.mu.Unlock()
@@ -49,7 +53,24 @@ func newFakeGitHub(t *testing.T) *fakeGitHub {
 			_, _ = fmt.Fprintf(w, `{"total_count":%d,"items":[%s]}`, len(g.repos), strings.Join(g.repos, ","))
 			return
 		}
+		if rest, ok := strings.CutPrefix(r.URL.Path, "/api/repos/"); ok {
+			// owner/name/contents/file: a private repository's file, for its token only.
+			parts := strings.SplitN(rest, "/", 4)
+			g.contents = append(g.contents, rest+" "+r.URL.Query().Get("ref")+" "+r.Header.Get("Authorization"))
+			if len(parts) == 4 && parts[2] == "contents" && r.Header.Get("Authorization") == g.private[parts[0]+"/"+parts[1]] {
+				if data, ok := g.files[parts[0]+"/"+parts[1]+"/"+parts[3]]; ok {
+					_, _ = fmt.Fprint(w, data)
+					return
+				}
+			}
+			http.NotFound(w, r)
+			return
+		}
 		if file, ok := strings.CutPrefix(r.URL.Path, "/raw/"); ok {
+			if owner, rest, _ := strings.Cut(file, "/"); g.private[owner+"/"+strings.SplitN(rest, "/", 2)[0]] != "" {
+				http.NotFound(w, r) // a private repository's files are not served raw
+				return
+			}
 			if r.Header.Get("Authorization") != "" {
 				w.WriteHeader(http.StatusTeapot) // the token goes to the API only
 				return
@@ -70,8 +91,13 @@ func newFakeGitHub(t *testing.T) *fakeGitHub {
 
 // repo adds a result of every search.
 func (g *fakeGitHub) repo(owner, name, description string) {
+	g.repoWith(owner, name, description, 7, false)
+}
+
+// repoWith adds a result of every search, with its stars, private or not.
+func (g *fakeGitHub) repoWith(owner, name, description string, stars int, private bool) {
 	item := map[string]any{"name": name, "owner": map[string]any{"login": owner}, "description": description, "default_branch": "main",
-		"stargazers_count": 7, "pushed_at": "2026-11-20T10:00:00Z", "topics": []string{"soft-app"}}
+		"stargazers_count": stars, "pushed_at": "2026-11-20T10:00:00Z", "topics": []string{"soft-app"}, "private": private}
 	data, _ := json.Marshal(item)
 	g.repos = append(g.repos, string(data))
 }
@@ -88,7 +114,7 @@ func TestFeaturedAndSearch(t *testing.T) {
 	f := newFixture(t)
 	gh := &fakeKeyring{}
 	a := f.open(t, func(o *Options) { g.options(o); o.GitHubKeyring = gh })
-	featured, err := a.Featured(ctx)
+	featured, err := a.FromProfiles(ctx)
 	if err != nil || len(featured.Results) != 1 || featured.Results[0].FullName() != "rm4n0s/soft" {
 		t.Fatalf("Featured() = %+v, %v", featured, err)
 	}
@@ -112,8 +138,8 @@ func TestFeaturedAndSearch(t *testing.T) {
 	g.refuse = http.StatusForbidden
 	_, err = a.Search(ctx, "x", false, 1)
 	errtest.Route(t, err, "App.Search->Client.Search.GitHubRateLimited")
-	_, err = a.Featured(ctx)
-	errtest.Route(t, err, "App.Featured->Client.Search.GitHubRateLimited")
+	_, err = a.FromProfiles(ctx)
+	errtest.Route(t, err, "App.FromProfiles->Client.Search.GitHubRateLimited")
 }
 
 func TestAKeyringThatFailsSearchesWithoutAToken(t *testing.T) {
@@ -361,7 +387,7 @@ func TestAHostileRepositoryIsMadeSafe(t *testing.T) {
 	g.files["someone/mod/go.mod"] = "module example.org/mod" + evil + "\n"
 	f := newFixture(t)
 	a := f.open(t, g.options)
-	if _, err := a.Featured(ctx); err != nil {
+	if _, err := a.FromProfiles(ctx); err != nil {
 		t.Fatal(err)
 	}
 	found, err := a.Search(ctx, "x", true, 1)

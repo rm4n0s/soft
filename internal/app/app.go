@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -45,7 +46,15 @@ type GoTool interface {
 	Deps(ctx context.Context, dir, pkg string, env storage.Env, out gotool.Output) ([]gotool.DepPackage, error)
 	// RunTool runs one of the Android tools in dir.
 	RunTool(ctx context.Context, dir, tool, version string, env storage.Env, args []string, out gotool.Output) error
+	// WithEnv returns the same Go command run with vars added to its environment.
+	WithEnv(vars storage.Env) GoTool
 }
+
+// realGo is the Go command, run for real.
+type realGo struct{ gotool.Tool }
+
+// WithEnv returns the same Go command run with vars added to its environment.
+func (r realGo) WithEnv(vars storage.Env) GoTool { return realGo{r.Tool.WithEnv(vars)} }
 
 // Keyring is where the API key is kept (keyring.Keyring); tests give a fake.
 type Keyring interface {
@@ -107,6 +116,9 @@ type Options struct {
 	AndroidRunner android.Runner
 	// SigningKeyring keeps the Android signing key; the Secret Service's item of it when nil.
 	SigningKeyring Keyring
+	// ProfileKeyring returns where the token of a GitHub profile is kept; the Secret Service's
+	// item of it when nil (docs/SPEC.md §22.4).
+	ProfileKeyring func(login string) Keyring
 }
 
 // App is the application behind the three programs. Its methods are safe for concurrent use;
@@ -137,6 +149,8 @@ type App struct {
 	androidSDK     string
 	androidRunner  android.Runner
 	signingKeyring Keyring
+	// profileKeyring returns where the token of a GitHub profile is kept.
+	profileKeyring func(login string) Keyring
 
 	mu   sync.Mutex
 	dirs storage.Dirs
@@ -163,6 +177,11 @@ func Open(ctx context.Context, opts Options) (*App, error) {
 		executable: opts.Executable, launcher: opts.Launcher,
 		githubKeyring: opts.GitHubKeyring, githubAPI: opts.GitHubAPI, githubRaw: opts.GitHubRaw,
 		androidSDK: opts.AndroidSDK, androidRunner: opts.AndroidRunner, signingKeyring: opts.SigningKeyring,
+		profileKeyring: opts.ProfileKeyring,
+	}
+	if a.profileKeyring == nil {
+		env := opts.Env
+		a.profileKeyring = func(login string) Keyring { return keyring.New(env).For(keyring.GitHubProfileToken(login)) }
 	}
 	if a.androidRunner == nil {
 		a.androidRunner = android.Exec{Environ: opts.Env}
@@ -240,8 +259,40 @@ func (a *App) Dirs() storage.Dirs {
 	return a.dirs
 }
 
-// goTool returns the Go command, finding it the first time.
-func (a *App) goTool() (GoTool, error) {
+// goTool returns the Go command, finding it the first time. When a GitHub profile has a token,
+// the command gets GOPRIVATE: the user's own patterns, then github.com/<login>/* of each such
+// profile, so that their modules are fetched from their repositories with the user's own git
+// access and their names go to no proxy or checksum database (docs/SPEC.md §22.4).
+func (a *App) goTool(ctx context.Context) (GoTool, error) {
+	tool, err := a.baseTool()
+	if err != nil {
+		return nil, err
+	}
+	profiles, err := a.store.Profiles(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var patterns []string
+	for _, p := range profiles {
+		if p.Token {
+			patterns = append(patterns, "github.com/"+strings.ToLower(p.Login)+"/*")
+		}
+	}
+	if len(patterns) == 0 {
+		return tool, nil
+	}
+	env, err := tool.Env(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if own := strings.Trim(env.GOPRIVATE, ","); own != "" {
+		patterns = append([]string{own}, patterns...)
+	}
+	return tool.WithEnv(storage.Env{"GOPRIVATE": strings.Join(patterns, ",")}), nil
+}
+
+// baseTool returns the Go command as the user's environment runs it, finding it the first time.
+func (a *App) baseTool() (GoTool, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.tool != nil {
@@ -251,7 +302,7 @@ func (a *App) goTool() (GoTool, error) {
 	if err != nil {
 		return nil, err
 	}
-	a.tool = gotool.Tool{Path: path, WorkDir: a.dirs.WorkDir(), Environ: a.env}
+	a.tool = realGo{gotool.Tool{Path: path, WorkDir: a.dirs.WorkDir(), Environ: a.env}}
 	return a.tool, nil
 }
 
@@ -270,7 +321,7 @@ func (a *App) binDir(ctx context.Context) (string, error) {
 	if dir != "" {
 		return dir, nil
 	}
-	tool, err := a.goTool()
+	tool, err := a.baseTool()
 	if err != nil {
 		return "", err
 	}

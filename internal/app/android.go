@@ -501,7 +501,7 @@ func (a *App) startRun(ctx context.Context, device string, confirm AndroidConfir
 	if err != nil {
 		return nil, err
 	}
-	tool, err := a.goTool()
+	tool, err := a.goTool(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -600,7 +600,7 @@ func (a *App) androidCheck(ctx context.Context, serial string, apps []store.Andr
 		}
 	}
 	if len(order) > 0 {
-		tool, err := a.goTool()
+		tool, err := a.goTool(ctx)
 		if err != nil {
 			return nil, err
 		}

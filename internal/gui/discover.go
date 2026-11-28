@@ -59,7 +59,7 @@ func (s *softState) search() {
 		var found app.Results
 		var err error
 		if featured {
-			found, err = w.app.Featured(ctx)
+			found, err = w.app.FromProfiles(ctx)
 		} else {
 			found, err = w.app.Search(ctx, words, all, 1)
 		}

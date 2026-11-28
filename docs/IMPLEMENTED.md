@@ -600,3 +600,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: none (the step has no proof item)
 - **Manual checks**: none
 - **Glutter issues**: none
+
+## Step 11.2: Profiles in the application and the command line
+- **Date**: 2026-11-28
+- **Branch**: feat/step-11.2-profiles-app
+- **Summary**: `app.Profiles`, `AddProfile` (the token to the keyring first, removed again when the list cannot be saved), `EditProfile` (a new login takes the token along, unless only its case changed; a token set, replaced or removed; the old item removed once the list no longer names it), `RemoveProfile` (its token too), each refusal with its Tag and sentence; 20 profiles at most. `app.FromProfiles` replaces `Featured`: one search of the profiles without a token, with the GitHub token, and one of each profile with a token, with its token; merged without doubles (a profile's token is kept for a result it found), the most starred first; no profile asks GitHub nothing. `Result.FoundBy`; `Inspect` reads a private result's `soft.toml` and `go.mod` through the API with the token that found it (the keyring asked once per token), a public one's from the raw files without a token. The Go command gets `GOPRIVATE` (the user's own value from `go env`, then `github.com/<login>/*` of each profile with a token) whenever a profile has a token: `GoTool.WithEnv`, `realGo`. `app.ErrorText` (the sentence, each Tag and route, the output made safe). `soft profile [add [--token] | edit [--login] [--token|--no-token] | remove]`, the token read without echo and never printed; `soft search` without words lists the profiles' repositories, or says how to add one. `apptest.Fake` has the profiles.
+- **Decisions**: none beyond the spec.
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests as a release build, error tags).
+- **Tests**: `TestTheProfilesOfDiscover`, `TestProfilesThatAreRefused`, `TestTheProfilesSearches`, `TestTheGoCommandGetsTheProfilesAsPrivate`, `TestErrorText` (app); `TestTheFakesProfiles` (apptest); `TestSearchCallsTheApplication`, `TestProfileRefusals`, `TestAProfilesTokenIsNeverPrinted` and the goldens `profile*`, `search-no-profile` (soft).
+- **Proof**: `docs/implemented-proof-images/11.2-profiles.txt` (the goldens of `soft profile` and `soft search`)
+- **Manual checks**: none
+- **Glutter issues**: none

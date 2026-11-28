@@ -14,7 +14,6 @@ import (
 	"github.com/rm4n0s/soft/internal/core/manifest"
 	"github.com/rm4n0s/soft/internal/core/pkgarg"
 	"github.com/rm4n0s/soft/internal/core/sanitize"
-	"github.com/rm4n0s/soft/internal/core/store"
 )
 
 // The Tags of Discover.
@@ -66,6 +65,9 @@ type Result struct {
 	Refused     error
 	// Module is the module path of its go.mod; empty when it has no go.mod Soft can read.
 	Module string
+	// FoundBy is the profile whose token found it, which reads its files when it is private;
+	// empty for the GitHub token.
+	FoundBy string
 }
 
 // Results are a page of a search.
@@ -75,16 +77,6 @@ type Results struct {
 	Total   int
 	Results []Result
 	Skipped int
-}
-
-// Featured returns Soft's featured repositories (docs/SPEC.md §22.1).
-func (a *App) Featured(ctx context.Context) (Results, error) {
-	page, err := a.github(ctx).Search(ctx, github.ProfilesQuery([]string{store.DefaultProfile}), 1)
-	if err != nil {
-		return Results{}, err
-	}
-	a.log.Info("the featured repositories were read from GitHub", "results", len(page.Repos))
-	return results(page), nil
 }
 
 // Search returns a page of the repositories GitHub finds for the user's words: among those of
@@ -136,11 +128,36 @@ func (a *App) github(ctx context.Context) *github.Client {
 // files cannot be read has its Err; the others are still read.
 func (a *App) Inspect(ctx context.Context, rs []Result) []Result {
 	out := slices.Clone(rs)
-	client := a.github(ctx)
+	// One client for each token, made before the work starts: the keyring is asked once for each.
+	clients := map[string]*github.Client{}
+	failed := map[string]error{}
+	for i := range min(len(out), maxInspected) {
+		by := out[i].FoundBy
+		if !out[i].Private {
+			by = ""
+		}
+		if _, ok := clients[by]; ok || failed[by] != nil {
+			continue
+		}
+		if c, err := a.profileClient(ctx, by); err != nil {
+			failed[by] = err
+		} else {
+			clients[by] = c
+		}
+	}
 	slots := make(chan struct{}, inspectWorkers)
 	var wg sync.WaitGroup
 	for i := range min(len(out), maxInspected) {
 		r := &out[i]
+		by := r.FoundBy
+		if !r.Private {
+			by = ""
+		}
+		if err := failed[by]; err != nil {
+			r.Err = err
+			continue
+		}
+		client := clients[by]
 		run := errors.Async(func() error { return a.inspect(ctx, client, r) })
 		wg.Add(1)
 		slots <- struct{}{}
@@ -154,13 +171,19 @@ func (a *App) Inspect(ctx context.Context, rs []Result) []Result {
 	return out
 }
 
-// inspect reads a result's go.mod and soft.toml, and checks the soft.toml as an install would.
+// inspect reads a result's go.mod and soft.toml, and checks the soft.toml as an install would. A
+// private repository's files are read through the API with the client's token, a public one's
+// from the raw files, without a token.
 func (a *App) inspect(ctx context.Context, client *github.Client, r *Result) error {
-	manifestData, hasManifest, err := client.Raw(ctx, r.Owner, r.Name, r.DefaultBranch, manifest.FileName)
+	read := client.Raw
+	if r.Private {
+		read = client.Contents
+	}
+	manifestData, hasManifest, err := read(ctx, r.Owner, r.Name, r.DefaultBranch, manifest.FileName)
 	if err != nil {
 		return err
 	}
-	modData, hasMod, err := client.Raw(ctx, r.Owner, r.Name, r.DefaultBranch, "go.mod")
+	modData, hasMod, err := read(ctx, r.Owner, r.Name, r.DefaultBranch, "go.mod")
 	if err != nil {
 		return err
 	}

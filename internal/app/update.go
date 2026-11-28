@@ -67,7 +67,7 @@ func (a *App) Update(ctx context.Context, names []string, progress Progress) ([]
 			continue
 		}
 		if tool == nil {
-			if tool, err = a.goTool(); err == nil {
+			if tool, err = a.goTool(ctx); err == nil {
 				bin, err = a.binDir(ctx)
 			}
 			if err != nil {

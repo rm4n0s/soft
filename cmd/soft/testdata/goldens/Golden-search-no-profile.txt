@@ -1,0 +1,5 @@
+$ soft search
+--- exit status 0
+--- standard output
+No profile is in Discover: search lists the soft-app repositories of the GitHub users and organizations you add with: soft profile add <login>
+--- standard error

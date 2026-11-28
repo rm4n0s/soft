@@ -1,0 +1,5 @@
+$ soft profile
+--- exit status 0
+--- standard output
+No profile. Add a GitHub user or organization with: soft profile add <login>
+--- standard error

@@ -1,0 +1,5 @@
+$ soft profile add a b
+--- exit status 1
+--- standard output
+--- standard error
+soft: a b is no GitHub login: a login is 1 to 39 letters, digits and '-', and does not start or end with '-'.

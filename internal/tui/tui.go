@@ -39,7 +39,7 @@ type Application interface {
 	SetKey(ctx context.Context, key string) error
 	RemoveKey(ctx context.Context) (bool, error)
 	Open(ctx context.Context, name string) (app.Opened, error)
-	Featured(ctx context.Context) (app.Results, error)
+	FromProfiles(ctx context.Context) (app.Results, error)
 	Search(ctx context.Context, words string, all bool, page int) (app.Results, error)
 	Inspect(ctx context.Context, results []app.Result) []app.Result
 	ReviewModule(ctx context.Context, module, version string, confirm app.Confirm, progress app.Progress) (app.Report, error)

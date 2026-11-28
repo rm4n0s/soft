@@ -39,12 +39,35 @@ func fakeResults() []app.Result {
 	}
 }
 
-func (f *fakeApp) Featured(context.Context) (app.Results, error) {
-	f.record("featured")
+func (f *fakeApp) FromProfiles(context.Context) (app.Results, error) {
+	f.record("fromprofiles")
 	if f.failWith != nil {
 		return app.Results{}, f.failWith
 	}
 	return app.Results{Total: 1, Results: fakeResults()[:1]}, nil
+}
+
+func (f *fakeApp) Profiles(context.Context) ([]app.Profile, error) {
+	f.record("profiles")
+	if f.profiles == nil {
+		return []app.Profile{{Login: "rm4n0s"}, {Login: "acme", HasToken: true}}, f.failWith
+	}
+	return f.profiles, f.failWith
+}
+
+func (f *fakeApp) AddProfile(_ context.Context, login, token string) error {
+	f.record("profileadd", login, " ", len(token))
+	return f.failWith
+}
+
+func (f *fakeApp) EditProfile(_ context.Context, login string, edit app.ProfileEdit) error {
+	f.record("profileedit", fmt.Sprintf("%s %q %d %v", login, edit.Login, len(edit.Token), edit.RemoveToken))
+	return f.failWith
+}
+
+func (f *fakeApp) RemoveProfile(_ context.Context, login string) error {
+	f.record("profileremove", login)
+	return f.failWith
 }
 
 func (f *fakeApp) Search(_ context.Context, words string, all bool, page int) (app.Results, error) {
@@ -118,7 +141,13 @@ func TestSearchCallsTheApplication(t *testing.T) {
 		args []string
 		want []string
 	}{
-		{[]string{"search"}, []string{"featured", "inspect 1"}},
+		{[]string{"search"}, []string{"profiles", "fromprofiles", "inspect 1"}},
+		{[]string{"profile", "add", "acme"}, []string{"profileadd acme 0"}},
+		{[]string{"profile", "add", "--token", "acme"}, []string{"profileadd acme 9"}},
+		{[]string{"profile", "edit", "--login", "acme-corp", "acme"}, []string{`profileedit acme "acme-corp" 0 false`}},
+		{[]string{"profile", "edit", "acme", "--token"}, []string{`profileedit acme "" 9 false`}},
+		{[]string{"profile", "edit", "--no-token", "acme"}, []string{`profileedit acme "" 0 true`}},
+		{[]string{"profile", "remove", "acme"}, []string{"profileremove acme"}},
 		{[]string{"search", "note", "taking"}, []string{`search "note taking" false 1`, "inspect 6"}},
 		{[]string{"search", "--all"}, []string{`search "" true 1`, "inspect 6"}},
 		{[]string{"github", "key", "set"}, []string{"githubset 9"}},
@@ -176,5 +205,34 @@ func TestTheGitHubTokenIsNeverPrinted(t *testing.T) {
 	f := &fakeApp{typed: token}
 	if _, _, status := runOver(t, f, "github", "key", "set"); status != 0 || !slices.Contains(f.calls, "githubset "+strconv.Itoa(len(token))) {
 		t.Errorf("status %d, calls %q", status, f.calls)
+	}
+}
+
+func TestProfileRefusals(t *testing.T) {
+	open := func(context.Context, app.Options) (application, error) { return &fakeApp{}, nil }
+	tests := []struct {
+		args  []string
+		route string
+	}{
+		{[]string{"profile", "rename", "acme"}, "cli.profile.SoftProfileActionUnknown"},
+		{[]string{"profile", "add"}, "cli.profile.SoftProfileLoginMissing"},
+		{[]string{"profile", "remove", "--token", "acme"}, "cli.profile.SoftProfileFlagMisplaced"},
+		{[]string{"profile", "add", "--no-token", "acme"}, "cli.profile.SoftProfileFlagMisplaced"},
+		{[]string{"profile", "--login", "x"}, "cli.profile.SoftProfileFlagMisplaced"},
+	}
+	for _, tt := range tests {
+		err := run(context.Background(), tt.args, nil, nil, io.Discard, io.Discard, open)
+		errtest.Route(t, err, tt.route)
+	}
+}
+
+func TestAProfilesTokenIsNeverPrinted(t *testing.T) {
+	const token = "ghp_profile_secret"
+	for _, args := range [][]string{{"profile", "add", "--token", "acme"}, {"profile", "edit", "--token", "acme"}, {"profile"}} {
+		f := &fakeApp{typed: token}
+		stdout, stderr, status := runOver(t, f, args...)
+		if status != 0 || strings.Contains(stdout+stderr, token) || strings.Contains(strings.Join(f.calls, " "), token) {
+			t.Errorf("soft %v: status %d\n%s%s", args, status, stdout, stderr)
+		}
 	}
 }

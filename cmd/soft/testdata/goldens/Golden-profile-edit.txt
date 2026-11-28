@@ -1,0 +1,6 @@
+$ soft profile edit --login acme-corp --no-token acme
+--- exit status 0
+--- standard output
+profile acme is now acme-corp
+Its token was removed from the keyring.
+--- standard error

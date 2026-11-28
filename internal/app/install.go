@@ -79,7 +79,7 @@ func (a *App) Install(ctx context.Context, args []string, opts InstallOptions, p
 		}
 		parsed = append(parsed, arg)
 	}
-	tool, err := a.goTool()
+	tool, err := a.goTool(ctx)
 	if err != nil {
 		return nil, err
 	}

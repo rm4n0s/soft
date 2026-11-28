@@ -111,7 +111,7 @@ func (a *App) check(ctx context.Context, programs []store.Program, progress Prog
 		}
 	}
 	if len(order) > 0 {
-		tool, err := a.goTool()
+		tool, err := a.goTool(ctx)
 		if err != nil {
 			return nil, err
 		}

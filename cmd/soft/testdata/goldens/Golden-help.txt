@@ -14,8 +14,13 @@ Commands:
   remove <name>...                                  take programs and their menu entries away
   open <name>                                       start an installed program; one without a window
                                                     opens in a terminal
-  search [--all] [--json] [<words>...]              Soft's featured repositories, or GitHub's search of
-                                                    soft-app repositories (--all: all Go ones)
+  search [--all] [--json] [<words>...]              the soft-app repositories of your profiles, or
+                                                    GitHub's search of soft-app repositories (--all:
+                                                    all Go ones)
+  profile [add [--token] <login> | edit [--login <new>] [--token | --no-token] <login> | remove <login>]
+                                                    the GitHub users and organizations whose soft-app
+                                                    repositories search lists; --token reads a token
+                                                    that also lists their private repositories
   github key [set | remove]                         whether a GitHub token is in the keyring; set
                                                     reads one from standard input and stores it
   settings [<key> [<value>]]                        show or change the settings

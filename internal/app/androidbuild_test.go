@@ -53,7 +53,7 @@ func newAndroidFixture(t *testing.T, module string, files map[string]string, env
 			t.Error(err)
 		}
 	})
-	tool, err := a.goTool()
+	tool, err := a.goTool(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}

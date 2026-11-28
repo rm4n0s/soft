@@ -374,7 +374,7 @@ func (a *App) askModel(ctx context.Context, t target, kind string, confirm Confi
 	}
 	name := s.name()
 	progress.emit(Stage{Subject: name, Stage: Reading})
-	tool, err := a.goTool()
+	tool, err := a.goTool(ctx)
 	if err != nil {
 		return Report{}, err
 	}

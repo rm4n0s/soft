@@ -1,0 +1,44 @@
+$ soft profile
+--- exit status 0
+--- standard output
+PROFILE  TOKEN
+rm4n0s   no
+acme     yes (private repositories too)
+--- standard error
+$ soft profile add --token acme
+--- exit status 0
+--- standard output
+added profile acme (with a token)
+--- standard error
+$ soft profile edit --login acme-corp --no-token acme
+--- exit status 0
+--- standard output
+profile acme is now acme-corp
+Its token was removed from the keyring.
+--- standard error
+$ soft profile remove acme
+--- exit status 0
+--- standard output
+removed profile acme
+--- standard error
+$ soft profile
+--- exit status 0
+--- standard output
+No profile. Add a GitHub user or organization with: soft profile add <login>
+--- standard error
+$ soft profile add a b
+--- exit status 1
+--- standard output
+--- standard error
+soft: a b is no GitHub login: a login is 1 to 39 letters, digits and '-', and does not start or end with '-'.
+$ soft search
+--- exit status 0
+--- standard output
+STARS  REPOSITORY   DESCRIPTION                                        APPS
+120    rm4n0s/soft  Installs Go applications, with their menu entries  Soft (linux)
+--- standard error
+$ soft search
+--- exit status 0
+--- standard output
+No profile is in Discover: search lists the soft-app repositories of the GitHub users and organizations you add with: soft profile add <login>
+--- standard error

@@ -57,7 +57,11 @@ type application interface {
 	ReviewModule(ctx context.Context, module, version string, confirm app.Confirm, progress app.Progress) (app.Report, error)
 	AboutModule(ctx context.Context, module, version string, confirm app.Confirm, progress app.Progress) (app.Report, error)
 	ModuleReports(ctx context.Context, module string) ([]app.Report, error)
-	Featured(ctx context.Context) (app.Results, error)
+	FromProfiles(ctx context.Context) (app.Results, error)
+	Profiles(ctx context.Context) ([]app.Profile, error)
+	AddProfile(ctx context.Context, login, token string) error
+	EditProfile(ctx context.Context, login string, edit app.ProfileEdit) error
+	RemoveProfile(ctx context.Context, login string) error
 	Search(ctx context.Context, words string, all bool, page int) (app.Results, error)
 	Inspect(ctx context.Context, results []app.Result) []app.Result
 	GitHubTokenStatus(ctx context.Context) (bool, error)
@@ -146,8 +150,13 @@ Commands:
   remove <name>...                                  take programs and their menu entries away
   open <name>                                       start an installed program; one without a window
                                                     opens in a terminal
-  search [--all] [--json] [<words>...]              Soft's featured repositories, or GitHub's search of
-                                                    soft-app repositories (--all: all Go ones)
+  search [--all] [--json] [<words>...]              the soft-app repositories of your profiles, or
+                                                    GitHub's search of soft-app repositories (--all:
+                                                    all Go ones)
+  profile [add [--token] <login> | edit [--login <new>] [--token | --no-token] <login> | remove <login>]
+                                                    the GitHub users and organizations whose soft-app
+                                                    repositories search lists; --token reads a token
+                                                    that also lists their private repositories
   github key [set | remove]                         whether a GitHub token is in the keyring; set
                                                     reads one from standard input and stores it
   settings [<key> [<value>]]                        show or change the settings
@@ -214,6 +223,9 @@ func (c *cli) warnf(format string, args ...any) {
 // commandFlags are the flags of the commands; each command takes only its own.
 type commandFlags struct {
 	noDesktop, check, json, yes, last, all, replace bool
+	// token, noToken and login are soft profile's --token, --no-token and --login.
+	token, noToken bool
+	login          string
 	// device is --device: the serial of a phone.
 	device string
 	// apps are the --app values: programs to pick from a module, by name or id.
@@ -315,6 +327,11 @@ func run(ctx context.Context, args []string, env storage.Env, in input, stdout, 
 		max = -1
 	case "github":
 		min, max = 1, 2
+	case "profile":
+		fs.BoolVar(&cf.token, "token", false, "")
+		fs.BoolVar(&cf.noToken, "no-token", false, "")
+		fs.StringVar(&cf.login, "login", "", "")
+		max = 2
 	case "review", "about":
 		fs.BoolVar(&cf.yes, "yes", false, "")
 		fs.BoolVar(&cf.last, "last", false, "")
@@ -409,6 +426,8 @@ func (c *cli) command(ctx context.Context, a application, command string, cf com
 		return c.search(ctx, a, cf, args)
 	case "github":
 		return c.githubKey(ctx, a, args[1:])
+	case "profile":
+		return c.profile(ctx, a, cf, args)
 	case "review":
 		return c.ask(ctx, a, store.ReportReview, cf, args[0])
 	case "about":

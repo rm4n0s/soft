@@ -1,0 +1,5 @@
+$ soft profile remove acme
+--- exit status 0
+--- standard output
+removed profile acme
+--- standard error

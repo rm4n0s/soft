@@ -40,6 +40,8 @@ type fakeApp struct {
 	settings  map[string]any
 	closeErr  error
 	noProgram bool
+	// profiles are the profiles; nil is rm4n0s, and acme with a token.
+	profiles []app.Profile
 }
 
 func (f *fakeApp) record(call string, args ...any) {
@@ -354,6 +356,13 @@ func TestCommandsGolden(t *testing.T) {
 		{"key-remove-none", &fakeApp{}, []string{"key", "remove"}},
 		{"key-unknown", &fakeApp{}, []string{"key", "show"}},
 		{"search-featured", &fakeApp{}, []string{"search"}},
+		{"search-no-profile", &fakeApp{profiles: []app.Profile{}}, []string{"search"}},
+		{"profile", &fakeApp{}, []string{"profile"}},
+		{"profile-none", &fakeApp{profiles: []app.Profile{}}, []string{"profile"}},
+		{"profile-add", &fakeApp{typed: "ghp_not_printed"}, []string{"profile", "add", "--token", "acme"}},
+		{"profile-edit", &fakeApp{}, []string{"profile", "edit", "--login", "acme-corp", "--no-token", "acme"}},
+		{"profile-remove", &fakeApp{}, []string{"profile", "remove", "acme"}},
+		{"profile-refused", &fakeApp{failWith: errors.New("ProfileLoginInvalid", "x", "login", "a b")}, []string{"profile", "add", "a b"}},
 		{"search", &fakeApp{}, []string{"search", "notes"}},
 		{"search-none", &fakeApp{}, []string{"search", "nothing"}},
 		{"search-json", &fakeApp{}, []string{"search", "--json", "--all", "notes"}},

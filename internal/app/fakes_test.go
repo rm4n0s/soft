@@ -68,6 +68,8 @@ type fakeGo struct {
 	libraries []string
 	// inFlight and maxInFlight count the questions asked at once.
 	inFlight, maxInFlight int
+	// goprivate is the user's GOPRIVATE that go env says.
+	goprivate string
 }
 
 func newFakeGo(t *testing.T) *fakeGo {
@@ -130,7 +132,7 @@ func (g *fakeGo) Env(context.Context) (gotool.GoEnv, error) {
 	if g.noBinDir {
 		return gotool.GoEnv{GOVERSION: "go1.27.4"}, nil
 	}
-	return gotool.GoEnv{GOPATH: filepath.Join(g.root, "gopath"), GOVERSION: "go1.27.4"}, nil
+	return gotool.GoEnv{GOPATH: filepath.Join(g.root, "gopath"), GOVERSION: "go1.27.4", GOPRIVATE: g.goprivate}, nil
 }
 
 func (g *fakeGo) Install(_ context.Context, arg, binDir string, out gotool.Output) error {
@@ -169,6 +171,20 @@ func (g *fakeGo) Install(_ context.Context, arg, binDir string, out gotool.Outpu
 		g.afterInstall(binDir)
 	}
 	return nil
+}
+
+// WithEnv records the variables the Go command gets, which the fake leaves out: the Go command
+// is the same.
+func (g *fakeGo) WithEnv(vars storage.Env) GoTool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	names := make([]string, 0, len(vars))
+	for name, value := range vars {
+		names = append(names, name+"="+value)
+	}
+	sort.Strings(names)
+	g.calls = append(g.calls, "with "+strings.Join(names, " "))
+	return g
 }
 
 func (g *fakeGo) Resolve(ctx context.Context, module, query string, _ gotool.Output) (gotool.Version, error) {
@@ -305,12 +321,29 @@ type fixture struct {
 	launch *launchtest.Fake
 	now    time.Time
 	mu     sync.Mutex
+	// profileKeys are the profiles' tokens, by login in lower case.
+	profileKeys map[string]*fakeKeyring
 }
 
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	return &fixture{iso: storagetest.Isolate(t), go_: newFakeGo(t), desk: desktoptest.New(), keys: &fakeKeyring{}, launch: &launchtest.Fake{},
 		now: time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC)}
+}
+
+// profileKey is the fake keyring item of a profile's token: the same for a login in any case.
+func (f *fixture) profileKey(login string) Keyring {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.profileKeys == nil {
+		f.profileKeys = map[string]*fakeKeyring{}
+	}
+	k, ok := f.profileKeys[strings.ToLower(login)]
+	if !ok {
+		k = &fakeKeyring{}
+		f.profileKeys[strings.ToLower(login)] = k
+	}
+	return k
 }
 
 // clock returns the fixture's time.
@@ -330,7 +363,8 @@ func (f *fixture) advance(d time.Duration) {
 // open opens an application over the fixture; change may change the options first.
 func (f *fixture) open(t *testing.T, change func(*Options)) *App {
 	t.Helper()
-	opts := Options{Program: "soft", Env: f.iso.Env, Now: f.clock, Go: f.go_, Desktop: f.desk, Keyring: f.keys, ReadInfo: fakeReadInfo, Launcher: f.launch}
+	opts := Options{Program: "soft", Env: f.iso.Env, Now: f.clock, Go: f.go_, Desktop: f.desk, Keyring: f.keys, ReadInfo: fakeReadInfo, Launcher: f.launch,
+		ProfileKeyring: f.profileKey}
 	if change != nil {
 		change(&opts)
 	}

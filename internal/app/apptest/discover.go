@@ -39,24 +39,25 @@ func Results() []app.Result {
 	}
 }
 
-// SetResults makes Search return results; Featured returns those of the owner rm4n0s.
+// SetResults makes Search return results; FromProfiles returns those whose owner is a profile.
 func (f *Fake) SetResults(results []app.Result) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.results = slices.Clone(results)
 }
 
-// Featured returns the results of SetResults whose owner is rm4n0s.
-func (f *Fake) Featured(ctx context.Context) (app.Results, error) {
-	f.record("Featured", nil)
-	if f.OnFeatured != nil {
-		return f.OnFeatured(ctx)
+// FromProfiles returns the results of SetResults whose owner is one of the profiles.
+func (f *Fake) FromProfiles(ctx context.Context) (app.Results, error) {
+	f.record("FromProfiles", nil)
+	if f.OnFromProfiles != nil {
+		return f.OnFromProfiles(ctx)
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	profiles := f.profilesLocked()
 	var out []app.Result
 	for _, r := range f.results {
-		if r.Owner == "rm4n0s" {
+		if slices.ContainsFunc(profiles, func(p app.Profile) bool { return strings.EqualFold(p.Login, r.Owner) }) {
 			out = append(out, r)
 		}
 	}

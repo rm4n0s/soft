@@ -77,7 +77,7 @@ func (m *Model) runSearch() tea.Cmd {
 		var found app.Results
 		var err error
 		if featured {
-			found, err = m.app.Featured(m.ctx)
+			found, err = m.app.FromProfiles(m.ctx)
 		} else {
 			found, err = m.app.Search(m.ctx, words, all, 1)
 		}

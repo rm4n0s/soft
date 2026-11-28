@@ -470,3 +470,13 @@ The user, 2026-11-28: "the UI for the review is painful, I can't move the side l
 - **Tasks**: `tsoft`'s report page: `y` copies the whole report (`app.ReportCopyText`) through the terminal, and says so. The guide and the README: the report window, the sash, copying a report. `docs/SECURITY.md`: a copied report is made safe like the window's text.
 - **Tests**: `y` on the report page copies `ReportCopyText`; the help and report goldens.
 - **Finish**: the last step of M12: set `devVersion` to `0.14.0-dev`, publish `v0.13.0`.
+
+## M13: Selecting text
+
+The user, 2026-11-28: "actually remove the copy buttons and make the mouse to copy any text on the UI and with right click press copy button". Decision D45.
+
+### Step 13.1: Select with the mouse, copy with a right click
+- **Read**: SPEC D42, D44, D45, §16.1.
+- **Tasks**: `gsoft`: one `SelectionArea` over the page of the main window, over each dialog (`showDialog`) and over the report window's page, so that every text can be selected with the mouse and copied from the context menu of a right click ("Copy", "Select all"); the nested selection areas go. The Copy buttons go: the report window's "Copy" and "Copy all", the failure dialog's "Copy", Discover's failure "Copy"; the failure dialog's "Details" shows `app.ErrorText`. `app.FindingCopyText` goes with the part's Copy; `app.ReportCopyText` stays for `tsoft`'s `y`. The guide, the README and `docs/SECURITY.md` say how to copy.
+- **Tests**: a right click on a text of a page, of a dialog and of the report window shows "Copy", which puts the selected text on the clipboard; a selection dragged across texts is copied; no Copy button is left; the failure's Details show the Tags and routes; the goldens of the failure dialog and the report window; the sashes still drag.
+- **Finish**: the last step of M13: set `devVersion` to `0.15.0-dev`, publish `v0.14.0`.

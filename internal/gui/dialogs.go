@@ -109,14 +109,18 @@ func removeDialog(bc m.BuildContext, title, name string) m.Widget {
 	})
 }
 
-// failureDialog shows the sentence of a failure, and the whole output behind Details.
+// showDialog shows a dialog whose texts can be selected with the mouse and copied from the menu
+// of a right click, as every text of the app (docs/SPEC.md D45).
+func showDialog(bc m.BuildContext, build func(bc m.BuildContext) m.Widget) <-chan any {
+	return m.ShowDialog[any](bc, func(bc m.BuildContext) m.Widget { return m.NewSelectionArea(build(bc)) })
+}
+
+// failureDialog shows the sentence of a failure, and behind Details the text of app.ErrorText:
+// the sentence, the Tag and route of each error and the output, to select and copy (D42, D45).
 type failureDialog struct {
 	m.StatefulWidget
 	title, sentence string
-	output          []string
-	// text is what Copy puts on the clipboard; copyText does it.
-	text     string
-	copyText func(text string, done func(ok bool))
+	details         []string
 }
 
 // CreateState makes the state of the dialog.
@@ -126,8 +130,6 @@ func (d *failureDialog) CreateState() m.State { return &failureDialogState{} }
 type failureDialogState struct {
 	m.StateOf[*failureDialog]
 	details bool
-	// copied says that Copy put the text on the clipboard.
-	copied bool
 }
 
 // Build builds the dialog.
@@ -136,12 +138,14 @@ func (s *failureDialogState) Build(bc m.BuildContext) m.Widget {
 	t := m.ThemeOf(bc)
 	content := []m.Widget{m.NewText(d.sentence)}
 	if s.details {
-		lines := make([]m.Widget, 0, len(d.output))
-		for _, l := range d.output {
+		lines := make([]m.Widget, 0, len(d.details))
+		for _, l := range d.details {
 			lines = append(lines, m.NewText(l, m.TextOpts{Style: t.TextTheme.BodySmall}))
 		}
+		// Glutter: a selection in a reversed scroll view takes the wrong texts, so the details
+		// scroll forward, from their Tags (docs/GLUTTER-ISSUES.md).
 		content = append(content, m.NewSizedBox(nil, m.SizedBoxOpts{Height: m.Some(12.0)}),
-			m.NewContainer(m.NewSingleChildScrollView(m.NewColumn(lines, m.ColumnOpts{CrossAxisAlignment: m.CrossAxisAlignmentStart}), m.SingleChildScrollViewOpts{Reverse: true}),
+			m.NewContainer(m.NewSingleChildScrollView(m.NewColumn(lines, m.ColumnOpts{CrossAxisAlignment: m.CrossAxisAlignmentStart})),
 				m.ContainerOpts{
 					Height:     m.Some(180.0),
 					Padding:    m.NewEdgeInsetsAll(8),
@@ -152,22 +156,11 @@ func (s *failureDialogState) Build(bc m.BuildContext) m.Widget {
 	if s.details {
 		label = "Hide details"
 	}
-	copyLabel, copyIcon := "Copy", m.Icons.ContentCopy()
-	if s.copied {
-		copyLabel, copyIcon = "Copied", m.Icons.Check()
-	}
 	return m.NewAlertDialog(m.AlertDialogOpts{
 		Title: m.NewText(d.title + " failed"),
 		Content: m.NewSizedBox(m.NewColumn(content, m.ColumnOpts{MainAxisSize: m.MainAxisSizeMin, CrossAxisAlignment: m.CrossAxisAlignmentStretch}),
 			m.SizedBoxOpts{Width: m.Some(520.0)}),
 		Actions: []m.Widget{
-			m.NewTextButtonIcon(func() {
-				d.copyText(d.text, func(ok bool) {
-					if ok && s.Mounted() {
-						s.SetState(func() { s.copied = true })
-					}
-				})
-			}, m.NewText(copyLabel), m.TextButtonIconOpts{Icon: m.NewIcon(copyIcon)}),
 			m.NewTextButton(func() { s.SetState(func() { s.details = !s.details }) }, m.NewText(label)),
 			m.NewFilledButton(func() { m.NavigatorPop(bc) }, m.NewText("Close")),
 		},
@@ -177,15 +170,15 @@ func (s *failureDialogState) Build(bc m.BuildContext) m.Widget {
 // showFailure shows the failure of an operation in a dialog.
 func (s *softState) showFailure(bc m.BuildContext, title string, err error, output []string) {
 	sentence := strings.Join(failureLines(err), "\n")
-	text := app.ErrorText(err, output)
-	m.ShowDialog[any](bc, func(bc m.BuildContext) m.Widget {
-		return &failureDialog{StatefulWidget: m.NewStatefulWidgetBase(), title: title, sentence: sentence, output: output, text: text, copyText: s.copyText}
+	details := strings.Split(strings.TrimSuffix(app.ErrorText(err, output), "\n"), "\n")
+	showDialog(bc, func(bc m.BuildContext) m.Widget {
+		return &failureDialog{StatefulWidget: m.NewStatefulWidgetBase(), title: title, sentence: sentence, details: details}
 	})
 }
 
 // askInstall opens the install dialog and installs what it asks for.
 func (s *softState) askInstall(bc m.BuildContext) {
-	result := m.ShowDialog[any](bc, func(bc m.BuildContext) m.Widget { return newInstallDialog("") })
+	result := showDialog(bc, func(bc m.BuildContext) m.Widget { return newInstallDialog("") })
 	s.Go(func(ctx context.Context) {
 		select {
 		case v := <-result:
@@ -203,7 +196,7 @@ func (s *softState) askRemove(bc m.BuildContext, p listed) {
 	if p.Desktop != nil && p.Desktop.Name != "" {
 		title = safe(p.Desktop.Name)
 	}
-	result := m.ShowDialog[any](bc, func(bc m.BuildContext) m.Widget { return removeDialog(bc, title, safe(p.Name)) })
+	result := showDialog(bc, func(bc m.BuildContext) m.Widget { return removeDialog(bc, title, safe(p.Name)) })
 	s.Go(func(ctx context.Context) {
 		select {
 		case v := <-result:

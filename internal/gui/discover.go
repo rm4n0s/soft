@@ -141,18 +141,7 @@ func (s *softState) buildDiscover(bc m.BuildContext) m.Widget {
 			m.NewText("Asking GitHub…", m.TextOpts{Style: muted}),
 		})
 	case s.disc.failure != "":
-		failed := s.lastErr
-		status = m.NewRow([]m.Widget{
-			m.NewFlexible(m.NewText(s.disc.failure, m.TextOpts{Style: t.TextTheme.BodyMedium.CopyWith(m.TextStyleOpts{Color: m.Some(t.ColorScheme.Error())})})),
-			m.NewSizedBox(nil, m.SizedBoxOpts{Width: m.Some(8.0)}),
-			m.NewTextButtonIcon(func() {
-				s.copyText(app.ErrorText(failed, nil), func(ok bool) {
-					if ok {
-						s.snack(s.home, "The error was copied to the clipboard.")
-					}
-				})
-			}, m.NewText("Copy"), m.TextButtonIconOpts{Icon: m.NewIcon(m.Icons.ContentCopy(), m.IconOpts{Size: m.Some(16.0)})}),
-		}, m.RowOpts{CrossAxisAlignment: m.CrossAxisAlignmentCenter})
+		status = m.NewText(s.disc.failure, m.TextOpts{Style: t.TextTheme.BodyMedium.CopyWith(m.TextStyleOpts{Color: m.Some(t.ColorScheme.Error())})})
 	case s.disc.title == profilesTitle && len(s.disc.results) == 0 && s.disc.profilesLoaded && len(s.disc.profiles) == 0:
 		status = m.NewText(s.disc.title+": none yet.", m.TextOpts{Style: muted})
 	case s.disc.title != "" && len(s.disc.results) == 0:
@@ -172,9 +161,9 @@ func (s *softState) buildDiscover(bc m.BuildContext) m.Widget {
 	}
 	var results m.Widget = m.NewSizedBox(nil)
 	if !s.disc.loading && s.disc.failure == "" && len(s.disc.results) > 0 {
-		results = m.NewSelectionArea(m.NewListViewBuilder(func(bc m.BuildContext, i int) m.Widget {
+		results = m.NewListViewBuilder(func(bc m.BuildContext, i int) m.Widget {
 			return s.resultCard(bc, s.disc.results[i])
-		}, m.ListViewOpts{ItemCount: m.Some(len(s.disc.results)), Padding: m.NewEdgeInsetsFromLTRB(16, 0, 16, 16)}))
+		}, m.ListViewOpts{ItemCount: m.Some(len(s.disc.results)), Padding: m.NewEdgeInsetsFromLTRB(16, 0, 16, 16)})
 	}
 	children := []m.Widget{
 		m.NewPadding(m.NewEdgeInsetsFromLTRB(24, 20, 24, 0), m.NewText("Discover", m.TextOpts{Style: t.TextTheme.HeadlineSmall})),

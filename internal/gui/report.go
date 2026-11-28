@@ -28,12 +28,10 @@ type reportSection struct {
 }
 
 // reportPart is one entry of the list of a report: its title, the words under it, the severity
-// of a finding ("" for the others), its blocks, and what Copy copies of it. Every text is made
-// safe.
+// of a finding ("" for the others) and its blocks. Every text is made safe.
 type reportPart struct {
 	title, subtitle, severity string
 	sections                  []reportSection
-	copy                      string
 }
 
 // reportParts are the parts of a report, in the order of its list: for a review its summary, its
@@ -43,20 +41,7 @@ func reportParts(r app.Report) []reportPart {
 	t := app.ReportText
 	var parts []reportPart
 	add := func(title, subtitle string, sections ...reportSection) {
-		lines := []string{title}
-		for _, s := range sections {
-			lines = append(lines, "")
-			if s.heading != "" {
-				lines = append(lines, s.heading+":")
-			}
-			if s.text != "" {
-				lines = append(lines, s.text)
-			}
-			for _, i := range s.items {
-				lines = append(lines, "  "+i)
-			}
-		}
-		parts = append(parts, reportPart{title: title, subtitle: subtitle, sections: sections, copy: strings.Join(lines, "\n") + "\n"})
+		parts = append(parts, reportPart{title: title, subtitle: subtitle, sections: sections})
 	}
 	notKnown := func(s string) string {
 		if s == "" {
@@ -69,7 +54,7 @@ func reportParts(r app.Report) []reportPart {
 		rv := r.Review
 		add("Summary", capitalized(app.VerdictWords(rv.Verdict)), reportSection{text: t(rv.Summary)})
 		for _, f := range rv.Findings {
-			p := reportPart{title: t(f.Title), subtitle: app.FindingPlace(f), severity: t(f.Severity), copy: app.FindingCopyText(f)}
+			p := reportPart{title: t(f.Title), subtitle: app.FindingPlace(f), severity: t(f.Severity)}
 			if where := app.FindingPlace(f); where != "" {
 				p.sections = append(p.sections, reportSection{heading: "Where", text: where, mono: true})
 			}
@@ -224,30 +209,29 @@ func (s *softState) closeReports() {
 func (s *softState) newReportView(r app.Report) *reportView {
 	opts := s.Widget().opts
 	return &reportView{StatefulWidget: m.NewStatefulWidgetBase(m.WidgetOpts{Key: m.NewValueKey(reportKey(r) + "|" + r.CreatedAt.String())}),
-		report: r, when: app.WhenWords(r.CreatedAt, opts.Now()), copyText: s.copyText}
+		report: r, when: app.WhenWords(r.CreatedAt, opts.Now())}
 }
 
-// reportView is the page of a report window: the header with the verdict and Copy all, the
-// filter of the findings, the list of the parts and the part selected.
+// reportView is the page of a report window: the header with the verdict, the filter of the
+// findings, the list of the parts and the part selected. Every text of it can be selected with
+// the mouse and copied from the menu of a right click (docs/SPEC.md D45).
 type reportView struct {
 	m.StatefulWidget
-	report   app.Report
-	when     string
-	copyText func(text string, done func(ok bool))
+	report app.Report
+	when   string
 }
 
 // CreateState makes the state of the page.
 func (v *reportView) CreateState() m.State { return &reportViewState{listWidth: reportListWidth} }
 
 // reportViewState is the state of a report's page: the parts, the severity the list shows (""
-// for all), the part selected, the width of the list, and what was just copied.
+// for all), the part selected and the width of the list.
 type reportViewState struct {
 	m.StateOf[*reportView]
 	parts     []reportPart
 	filter    string
 	selected  int
 	listWidth float64
-	copied    string
 }
 
 // InitState makes the parts of the report.
@@ -275,16 +259,7 @@ func (s *reportViewState) move(delta int) {
 		}
 	}
 	at = max(0, min(len(visible)-1, at+delta))
-	s.SetState(func() { s.selected, s.copied = visible[at], "" })
-}
-
-// copy puts text on the clipboard and marks what was copied.
-func (s *reportViewState) copy(what, text string) {
-	s.Widget().copyText(text, func(ok bool) {
-		if ok && s.Mounted() {
-			s.SetState(func() { s.copied = what })
-		}
-	})
+	s.SetState(func() { s.selected = visible[at] })
 }
 
 // Build builds the page.
@@ -292,23 +267,15 @@ func (s *reportViewState) Build(bc m.BuildContext) m.Widget {
 	v := s.Widget()
 	t := m.ThemeOf(bc)
 	muted := t.TextTheme.BodyMedium.CopyWith(m.TextStyleOpts{Color: m.Some(t.ColorScheme.OnSurfaceVariant())})
-	copyAll, copyAllIcon := "Copy all", m.Icons.ContentCopy()
-	if s.copied == "all" {
-		copyAll, copyAllIcon = "Copied", m.Icons.Check()
-	}
 	headerLine := []m.Widget{m.NewText(app.ReportTitle(v.report), m.TextOpts{Style: t.TextTheme.TitleLarge})}
 	if v.report.Review != nil {
 		headerLine = append(headerLine, m.NewSizedBox(nil, m.SizedBoxOpts{Width: m.Some(12.0)}), verdictChip(bc, v.report.Review.Verdict))
 	}
-	header := m.NewPadding(m.NewEdgeInsetsFromLTRB(24, 16, 16, 12), m.NewRow([]m.Widget{
-		m.NewExpanded(m.NewColumn([]m.Widget{
-			m.NewRow(headerLine, m.RowOpts{CrossAxisAlignment: m.CrossAxisAlignmentCenter}),
-			m.NewSizedBox(nil, m.SizedBoxOpts{Height: m.Some(4.0)}),
-			m.NewText("By "+app.ChoiceWords(v.report.Model)+", "+v.when+" · "+app.SentLines(v.report.Sent)[0], m.TextOpts{Style: muted}),
-		}, m.ColumnOpts{CrossAxisAlignment: m.CrossAxisAlignmentStart})),
-		m.NewFilledButtonTonalIcon(func() { s.copy("all", app.ReportCopyText(v.report, v.when)) }, m.NewText(copyAll),
-			m.FilledButtonIconOpts{Icon: m.NewIcon(copyAllIcon)}),
-	}, m.RowOpts{CrossAxisAlignment: m.CrossAxisAlignmentCenter}))
+	header := m.NewPadding(m.NewEdgeInsetsFromLTRB(24, 16, 16, 12), m.NewColumn([]m.Widget{
+		m.NewRow(headerLine, m.RowOpts{CrossAxisAlignment: m.CrossAxisAlignmentCenter}),
+		m.NewSizedBox(nil, m.SizedBoxOpts{Height: m.Some(4.0)}),
+		m.NewText("By "+app.ChoiceWords(v.report.Model)+", "+v.when+" · "+app.SentLines(v.report.Sent)[0], m.TextOpts{Style: muted}),
+	}, m.ColumnOpts{CrossAxisAlignment: m.CrossAxisAlignmentStart}))
 
 	var list []m.Widget
 	if filters := s.filterChips(bc); filters != nil {
@@ -328,10 +295,12 @@ func (s *reportViewState) Build(bc m.BuildContext) m.Widget {
 	}
 	page := m.NewColumn([]m.Widget{header, m.NewDivider(m.DividerOpts{Height: m.Some(1.0)}), m.NewExpanded(body)},
 		m.ColumnOpts{CrossAxisAlignment: m.CrossAxisAlignmentStretch})
+	// The keys are above the selection area, whose focus a click on a text takes, so that ↑ and ↓
+	// still move in the list after one.
 	return m.NewScaffold(m.ScaffoldOpts{Body: m.NewCallbackShortcuts([]m.CallbackShortcutEntry{
 		{Activator: m.NewSingleActivator(services.LogicalKeyboardKeyArrowUp), Callback: func() { s.move(-1) }},
 		{Activator: m.NewSingleActivator(services.LogicalKeyboardKeyArrowDown), Callback: func() { s.move(1) }},
-	}, m.NewFocus(page, m.FocusOpts{Autofocus: true}))})
+	}, m.NewFocus(m.NewSelectionArea(page), m.FocusOpts{Autofocus: true}))})
 }
 
 // filterChips are the chips that keep the list to the findings of a severity, with their counts;
@@ -403,27 +372,22 @@ func (s *reportViewState) partTile(bc m.BuildContext, i int) m.Widget {
 		SelectedColor:     m.Some(t.ColorScheme.OnSecondaryContainer()),
 		Dense:             m.Some(true),
 		Shape:             m.NewRoundedRectangleBorder(m.RoundedRectangleBorderOpts{BorderRadius: m.NewBorderRadiusCircular(12)}),
-		OnTap:             func() { s.SetState(func() { s.selected, s.copied = i, "" }) },
+		OnTap:             func() { s.SetState(func() { s.selected = i }) },
 	})
 }
 
-// partView is the part selected: its title, its blocks as selectable text, and Copy.
+// partView is the part selected: its title and its blocks.
 func (s *reportViewState) partView(bc m.BuildContext) m.Widget {
 	t := m.ThemeOf(bc)
 	if s.selected >= len(s.parts) {
 		return m.NewSizedBox(nil)
 	}
 	p := s.parts[s.selected]
-	copyLabel, copyIcon := "Copy", m.Icons.ContentCopy()
-	if s.copied == "part" {
-		copyLabel, copyIcon = "Copied", m.Icons.Check()
-	}
 	title := []m.Widget{}
 	if p.severity != "" {
 		title = append(title, severityBadge(bc, p.severity), m.NewSizedBox(nil, m.SizedBoxOpts{Width: m.Some(10.0)}))
 	}
-	title = append(title, m.NewExpanded(m.NewText(p.title, m.TextOpts{Style: t.TextTheme.TitleLarge})),
-		m.NewTextButtonIcon(func() { s.copy("part", p.copy) }, m.NewText(copyLabel), m.TextButtonIconOpts{Icon: m.NewIcon(copyIcon)}))
+	title = append(title, m.NewExpanded(m.NewText(p.title, m.TextOpts{Style: t.TextTheme.TitleLarge})))
 	blocks := []m.Widget{m.NewRow(title, m.RowOpts{CrossAxisAlignment: m.CrossAxisAlignmentCenter})}
 	for _, sec := range p.sections {
 		var content []m.Widget
@@ -444,8 +408,8 @@ func (s *reportViewState) partView(bc m.BuildContext) m.Widget {
 		blocks = append(blocks, m.NewPadding(m.NewEdgeInsetsFromLTRB(0, 18, 0, 0),
 			m.NewColumn(content, m.ColumnOpts{CrossAxisAlignment: m.CrossAxisAlignmentStart})))
 	}
-	return m.NewSelectionArea(m.NewSingleChildScrollView(m.NewPadding(m.NewEdgeInsetsFromLTRB(24, 16, 24, 24),
-		m.NewColumn(blocks, m.ColumnOpts{CrossAxisAlignment: m.CrossAxisAlignmentStretch}))))
+	return m.NewSingleChildScrollView(m.NewPadding(m.NewEdgeInsetsFromLTRB(24, 16, 24, 24),
+		m.NewColumn(blocks, m.ColumnOpts{CrossAxisAlignment: m.CrossAxisAlignmentStretch})))
 }
 
 // verdictChip is the verdict of a review as a coloured chip with its icon.

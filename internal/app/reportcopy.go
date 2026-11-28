@@ -44,22 +44,6 @@ func FindingPlace(f Finding) string {
 	return where
 }
 
-// FindingCopyText is a finding as plain text, made safe: its severity and title, where it is,
-// what it is and what to do.
-func FindingCopyText(f Finding) string {
-	lines := []string{strings.ToUpper(ReportText(f.Severity)) + "  " + ReportText(f.Title)}
-	if where := FindingPlace(f); where != "" {
-		lines = append(lines, where)
-	}
-	if f.What != "" {
-		lines = append(lines, "", ReportText(f.What))
-	}
-	if f.Fix != "" {
-		lines = append(lines, "", "What to do: "+ReportText(f.Fix))
-	}
-	return strings.Join(lines, "\n") + "\n"
-}
-
 // ReportCopyText is a report as plain text, made safe as the UIs show it (docs/SPEC.md D44): its
 // header (with when, as the UI writes times), the review or the about, what was sent, and for a
 // review the advice that it is no guarantee.

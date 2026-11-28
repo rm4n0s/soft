@@ -699,3 +699,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: none (the step has no proof item)
 - **Manual checks**: none
 - **Glutter issues**: none
+
+## Step 13.1: Select with the mouse, copy with a right click
+- **Date**: 2026-11-28
+- **Branch**: feat/step-13.1-select-copy
+- **Summary**: `gsoft` has no Copy buttons (D45): one `SelectionArea` covers the page of the main window, each dialog (`showDialog`, which every dialog now goes through) and the report window's page, so every text is selected with the mouse and copied from a right click's menu ("Copy", "Select all") or Ctrl+C; the nested selection areas of the details, Discover's results, Settings and the report's part are gone. The report window lost "Copy" and "Copy all" (its keys sit above the selection area, so ↑ and ↓ still move after a click on a text); the failure dialog lost "Copy", and its "Details" show `app.ErrorText` (the sentence, the Tag and route of each error, the output); Discover's failure lost "Copy". `app.FindingCopyText` and the gui's `copyText` are gone; `app.ReportCopyText` stays for `tsoft`'s `y`. A selection in a reversed scroll view takes the wrong texts in Glutter, so the failure's details and the output panel scroll forward, the panel moved to its last line after each frame. The guide says how to copy in `gsoft`; `docs/SECURITY.md` and D42 say what is copied now.
+- **Decisions**: D45 (the user, 2026-11-28); D42 changed for `gsoft`.
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests as a release build, error tags).
+- **Tests**: `TestTheReportWindowsList` (no Copy button; a text selected with the mouse and copied from the right click's menu; ↑ after it), `TestAHostileReportIsMadeSafeInItsWindow` (a selection across hostile texts copied with U+FFFD), `TestAFailedOperation` (no Copy; the details show the Tag and route; a line selected and copied), `TestDiscoversFailureIsSelectedAndCopied` (a page's text), `TestFindingPlace` (app); the goldens `failure`, `failure-details`, `progress-output`, `discover-failure` (renamed from `discover-failure-copy`) and the six `report-*` were looked at; `failure-copied` is gone.
+- **Proof**: none (the step has no proof item)
+- **Manual checks**: none
+- **Glutter issues**: new entries in docs/GLUTTER-ISSUES.md: "A selection in a reversed scroll view" (worked around), "A right click after Select all" and "The text copied from several texts" (no workaround)

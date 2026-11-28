@@ -135,7 +135,7 @@ func TestAProfileRefusedShowsWhy(t *testing.T) {
 	finds(t, tester, "Saving the profile failed")
 }
 
-func TestDiscoversFailureIsCopied(t *testing.T) {
+func TestDiscoversFailureIsSelectedAndCopied(t *testing.T) {
 	fake := discoverFake(t)
 	fake.OnFromProfiles = func(context.Context) (app.Results, error) {
 		return app.Results{}, errors.New("GitHubRateLimited", "x", "reset", "2026-11-27T12:01:00Z", "token", false)
@@ -143,12 +143,17 @@ func TestDiscoversFailureIsCopied(t *testing.T) {
 	tester := testutil.New(t, 900, 600)
 	s := pump(t, tester, fake)
 	openDiscoverPage(t, tester, s)
-	tester.MatchesGolden("discover-failure-copy")
-	tap(tester, gluttertest.ByText("Copy"))
-	if copied, ok := tester.ClipboardText(); !ok || !strings.Contains(copied, "Tag: GitHubRateLimited") || !strings.Contains(copied, "GitHub's limit of searches") {
+	tester.MatchesGolden("discover-failure")
+	if tester.Exists(gluttertest.ByText("Copy")) {
+		t.Error("Discover's failure has a Copy button")
+	}
+	// The page's texts are selected with the mouse and copied from the right click's menu.
+	sentence := gluttertest.ByText(s.disc.failure)
+	selectText(tester, sentence)
+	rightClick(tester, onText(tester, sentence))
+	if copied := copyFromMenu(t, tester); !strings.Contains(copied, "GitHub's limit of searches") {
 		t.Errorf("the clipboard holds %q", copied)
 	}
-	finds(t, tester, "The error was copied to the clipboard.")
 }
 
 func TestUpdateSoft(t *testing.T) {

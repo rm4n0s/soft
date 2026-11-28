@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	m "github.com/rm4n0s/glutter/material"
-	"github.com/rm4n0s/glutter/services"
 	"github.com/rm4n0s/soft/internal/app"
 )
 
@@ -38,7 +37,7 @@ func (s *softState) loadProfiles() {
 
 // askProfile opens the profile dialog: an added profile for an empty p.Login, else the edit of p.
 func (s *softState) askProfile(bc m.BuildContext, p app.Profile) {
-	result := m.ShowDialog[any](bc, func(bc m.BuildContext) m.Widget {
+	result := showDialog(bc, func(bc m.BuildContext) m.Widget {
 		return &profileDialog{StatefulWidget: m.NewStatefulWidgetBase(), profile: p}
 	})
 	s.Go(func(ctx context.Context) {
@@ -74,7 +73,7 @@ func (s *softState) askRemoveProfile(bc m.BuildContext, p app.Profile) {
 	if p.HasToken {
 		words += " Its token is removed from the keyring."
 	}
-	result := m.ShowDialog[any](bc, func(bc m.BuildContext) m.Widget {
+	result := showDialog(bc, func(bc m.BuildContext) m.Widget {
 		return m.NewAlertDialog(m.AlertDialogOpts{
 			Title:   m.NewText("Remove the profile " + safe(p.Login) + "?"),
 			Content: m.NewSizedBox(m.NewText(words), m.SizedBoxOpts{Width: m.Some(420.0)}),
@@ -242,17 +241,5 @@ func (s *profileDialogState) Build(bc m.BuildContext) m.Widget {
 			m.NewTextButton(func() { m.NavigatorPop(bc) }, m.NewText("Cancel")),
 			m.NewFilledButton(save, m.NewText(action)),
 		},
-	})
-}
-
-// copyText puts text on the clipboard and then calls done on the UI thread with whether it
-// worked (docs/SPEC.md D42).
-func (s *softState) copyText(text string, done func(ok bool)) {
-	w := s.Widget()
-	s.binding.Clipboard().SetData(s.Lifetime(), services.NewClipboardData(text), func(err error) {
-		if err != nil {
-			w.opts.Logger.Warn("the clipboard refused the text", "err", err)
-		}
-		s.post(func() { done(err == nil) })
 	})
 }

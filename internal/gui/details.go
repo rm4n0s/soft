@@ -77,8 +77,8 @@ func (s *softState) buildDetails(bc m.BuildContext) m.Widget {
 		}
 	}
 	rows = append(rows, s.buildReports(bc, *p)...)
-	return m.NewSelectionArea(m.NewSingleChildScrollView(m.NewPadding(m.NewEdgeInsetsAll(16),
-		m.NewColumn(rows, m.ColumnOpts{CrossAxisAlignment: m.CrossAxisAlignmentStart}))))
+	return m.NewSingleChildScrollView(m.NewPadding(m.NewEdgeInsetsAll(16),
+		m.NewColumn(rows, m.ColumnOpts{CrossAxisAlignment: m.CrossAxisAlignmentStart})))
 }
 
 // title is how a program is called in the window: its menu name, else its name.

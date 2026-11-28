@@ -203,7 +203,7 @@ func (s *softState) buildSettings(bc m.BuildContext) m.Widget {
 		s.buildSoftVersion(bc),
 		m.NewSizedBox(nil, m.SizedBoxOpts{Height: m.Some(24.0)}),
 	)
-	return m.NewAlign(m.NewConstrainedBox(m.NewBoxConstraints(m.BoxConstraintsOpts{MaxWidth: m.Some(760.0)}), m.NewSelectionArea(m.NewListView(children))),
+	return m.NewAlign(m.NewConstrainedBox(m.NewBoxConstraints(m.BoxConstraintsOpts{MaxWidth: m.Some(760.0)}), m.NewListView(children)),
 		m.AlignOpts{Alignment: m.AlignmentTopLeft})
 }
 

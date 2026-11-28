@@ -306,13 +306,14 @@ command.
 
 ## A copied error holds no secret
 
-The UIs copy a failure to the clipboard when the user asks (`y` or `Ctrl+Y` in the TUI, "Copy" in
-the desktop app): its sentence, the Tag and route of each error, and the output of the operation
-that failed. An error never holds a key, a token or a secret, so neither does the copy.
+The UIs copy a failure to the clipboard when the user asks (`y` or `Ctrl+Y` in the TUI; in the
+desktop app, the text of "Details" selected and copied with the mouse): its sentence, the Tag and
+route of each error, and the output of the operation that failed. An error never holds a key, a
+token or a secret, so neither does the copy.
 
 - [`TestErrorText`](../internal/app/profiles_test.go): the text is the sentence, the Tags, the routes and the output made safe.
 - [`TestAProfilesTokenIsInTheKeyringOnly`](../internal/app/profiles_test.go): the text of a refused token's error does not hold the token.
-- [`TestTheErrorShownIsCopied`](../internal/tui/profiles_test.go), [`TestAFailedOperation`](../internal/gui/operations_test.go) and [`TestDiscoversFailureIsCopied`](../internal/gui/profiles_test.go): what the UIs put on the clipboard.
+- [`TestTheErrorShownIsCopied`](../internal/tui/profiles_test.go), [`TestAFailedOperation`](../internal/gui/operations_test.go) and [`TestDiscoversFailureIsSelectedAndCopied`](../internal/gui/profiles_test.go): what the UIs put on the clipboard.
 
 ## The model's answer is hostile text
 
@@ -329,13 +330,13 @@ files as data, between lines with a boundary that no file contains.
 - [`TestQuestionWordsAreSafe`](../internal/app/reportwords_test.go): what the question says of a module (its name, version, files left out) is made safe.
 - [`TestCommandsGolden`](../cmd/soft/main_test.go): `soft review` prints a review with an escape sequence and a control character as U+FFFD.
 
-A copied report is made safe as its window shows it: the text that "Copy", "Copy all" and `y`
-put on the clipboard is built from the same safe texts (`app.ReportCopyText`,
-`app.FindingCopyText`), so no escape sequence or format character of the model's answer reaches
-the clipboard or the terminal that pastes it.
+A copied report is made safe as its window shows it: in the desktop app what is copied is the
+text shown, selected with the mouse, and `y` of the TUI copies `app.ReportCopyText`, built from
+the same safe texts, so no escape sequence or format character of the model's answer reaches the
+clipboard or the terminal that pastes it.
 
-- [`TestReportTitle`](../internal/app/reportcopy_test.go), [`TestSentLines`](../internal/app/reportcopy_test.go), [`TestFindingCopyText`](../internal/app/reportcopy_test.go) and [`TestReportCopyText`](../internal/app/reportcopy_test.go): a hostile title, path, severity, summary or developer is copied with U+FFFD in place of its control and format characters.
-- [`TestAHostileReportIsMadeSafeInItsWindow`](../internal/gui/report_test.go): the report window shows no control or format character, and copies none.
+- [`TestReportTitle`](../internal/app/reportcopy_test.go), [`TestSentLines`](../internal/app/reportcopy_test.go), [`TestFindingPlace`](../internal/app/reportcopy_test.go) and [`TestReportCopyText`](../internal/app/reportcopy_test.go): a hostile title, path, severity, summary or developer is copied with U+FFFD in place of its control and format characters.
+- [`TestAHostileReportIsMadeSafeInItsWindow`](../internal/gui/report_test.go): the report window shows no control or format character, and a selection copied with the right click's menu holds none.
 - [`TestAReviewAndItsReport`](../internal/tui/llm_test.go): `y` on the TUI's report page copies `app.ReportCopyText`.
 - [`TestAHostileReportIsMadeSafe`](../internal/tui/llm_test.go) and [`TestAHostileReviewIsMadeSafe`](../internal/gui/llm_test.go): the TUI and the desktop app draw a hostile review without its escape sequences, bidi overrides or bells, within the screen.
 - [`TestRender`](../internal/core/source/source_test.go): a file that holds a false end of its block cannot end it.

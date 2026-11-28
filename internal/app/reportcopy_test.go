@@ -49,26 +49,21 @@ func TestSentLines(t *testing.T) {
 	}
 }
 
-func TestFindingCopyText(t *testing.T) {
+func TestFindingPlace(t *testing.T) {
 	tests := []struct {
-		name  string
-		f     Finding
-		place string
-		want  string
+		name string
+		f    Finding
+		want string
 	}{
-		{"whole", Finding{Severity: "medium", Title: "Sends crash reports", File: "report.go", Line: 41, What: "It posts the stack.", Fix: "Turn it off."},
-			"report.go:41", "MEDIUM  Sends crash reports\nreport.go:41\n\nIt posts the stack.\n\nWhat to do: Turn it off.\n"},
-		{"file only", Finding{Severity: "low", Title: "Keeps a cache", File: "cache.go"}, "cache.go", "LOW  Keeps a cache\ncache.go\n"},
-		{"no place", Finding{Severity: "info", Title: "Reads its configuration", Line: 3}, "", "INFO  Reads its configuration\n"},
-		{"hostile", Finding{Severity: "high\x1b", Title: "Bad\u202e", File: "a\a.go", What: "x\x1b[2J"}, "a\uFFFD.go", "HIGH\uFFFD  Bad\uFFFD\na\uFFFD.go\n\nx\uFFFD[2J\n"},
+		{"file and line", Finding{File: "report.go", Line: 41}, "report.go:41"},
+		{"file only", Finding{File: "cache.go"}, "cache.go"},
+		{"no place", Finding{Line: 3}, ""},
+		{"hostile", Finding{File: "a\a.go"}, "a\uFFFD.go"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := FindingPlace(tt.f); got != tt.place {
-				t.Errorf("FindingPlace = %q, want %q", got, tt.place)
-			}
-			if got := FindingCopyText(tt.f); got != tt.want {
-				t.Errorf("FindingCopyText = %q, want %q", got, tt.want)
+			if got := FindingPlace(tt.f); got != tt.want {
+				t.Errorf("FindingPlace = %q, want %q", got, tt.want)
 			}
 		})
 	}

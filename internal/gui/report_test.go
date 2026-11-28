@@ -33,11 +33,10 @@ func longReview() app.Report {
 	return r
 }
 
-// pumpReport shows a report's page as its window shows it; what Copy copies goes to copied.
-func pumpReport(t *testing.T, tester *gluttertest.Tester, r app.Report, copied *[]string) *reportViewState {
+// pumpReport shows a report's page as its window shows it.
+func pumpReport(t *testing.T, tester *gluttertest.Tester, r app.Report) *reportViewState {
 	t.Helper()
-	view := &reportView{StatefulWidget: m.NewStatefulWidgetBase(), report: r, when: app.WhenWords(r.CreatedAt, apptest.Now),
-		copyText: func(text string, done func(bool)) { *copied = append(*copied, text); done(true) }}
+	view := &reportView{StatefulWidget: m.NewStatefulWidgetBase(), report: r, when: app.WhenWords(r.CreatedAt, apptest.Now)}
 	tester.PumpWidget(m.NewMaterialApp(m.MaterialAppOpts{
 		Theme: theme(m.BrightnessLight), DarkTheme: theme(m.BrightnessDark), DebugShowCheckedModeBanner: m.Some(false), Home: view,
 	}))
@@ -56,8 +55,7 @@ func TestReportWindowGolden(t *testing.T) {
 			if dark {
 				testutil.Dark(tester)
 			}
-			var copied []string
-			pumpReport(t, tester, longReview(), &copied)
+			pumpReport(t, tester, longReview())
 			finds(t, tester, "Review of viewer v1.0.0")
 			finds(t, tester, "Dangerous")
 			finds(t, tester, "All 5")
@@ -72,8 +70,7 @@ func TestReportWindowGolden(t *testing.T) {
 		tester := testutil.New(t, reportWindowWidth, reportWindowHeight)
 		r := apptest.Review("viewer")
 		r.Review.Verdict, r.Review.Findings = app.VerdictNoConcerns, nil
-		var copied []string
-		pumpReport(t, tester, r, &copied)
+		pumpReport(t, tester, r)
 		if tester.Exists(gluttertest.ByText("All 0")) {
 			t.Error("filter chips without findings")
 		}
@@ -81,8 +78,7 @@ func TestReportWindowGolden(t *testing.T) {
 	})
 	t.Run("an about", func(t *testing.T) {
 		tester := testutil.New(t, reportWindowWidth, reportWindowHeight)
-		var copied []string
-		pumpReport(t, tester, apptest.About("viewer"), &copied)
+		pumpReport(t, tester, apptest.About("viewer"))
 		tap(tester, gluttertest.ByText("Developer"))
 		finds(t, tester, "Someone (a person)")
 		tester.MatchesGolden("report-about")
@@ -91,8 +87,7 @@ func TestReportWindowGolden(t *testing.T) {
 
 func TestTheReportWindowsList(t *testing.T) {
 	tester := testutil.New(t, reportWindowWidth, reportWindowHeight)
-	var copied []string
-	s := pumpReport(t, tester, longReview(), &copied)
+	s := pumpReport(t, tester, longReview())
 	names := func() []string {
 		var out []string
 		for _, i := range s.visible() {
@@ -122,14 +117,24 @@ func TestTheReportWindowsList(t *testing.T) {
 	if s.parts[s.selected].title != "Sends crash reports" {
 		t.Errorf("↓↓↑ selected %q", s.parts[s.selected].title)
 	}
-	tap(tester, gluttertest.ByText("Copy"))
-	tap(tester, gluttertest.ByText("Copy all"))
-	r := longReview()
-	want := []string{app.FindingCopyText(r.Review.Findings[2]), app.ReportCopyText(r, app.WhenWords(r.CreatedAt, apptest.Now))}
-	if !slices.Equal(copied, want) {
-		t.Errorf("copied %q, want %q", copied, want)
+	// No Copy button: a text is selected with the mouse and copied from the right click's menu.
+	for _, label := range []string{"Copy", "Copy all"} {
+		if tester.Exists(gluttertest.ByText(label)) {
+			t.Errorf("the window has a button %q", label)
+		}
 	}
-	finds(t, tester, "Copied")
+	fix := gluttertest.ByText("Turn it off with --no-reports.")
+	selectText(tester, fix)
+	rightClick(tester, onText(tester, fix))
+	if got := copyFromMenu(t, tester); got != "Turn it off with --no-reports." {
+		t.Errorf("the selection copied %q", got)
+	}
+	// After a click on a text, the keys still move in the list.
+	tester.SendKeyEvent(services.LogicalKeyboardKeyArrowUp)
+	tester.Pump(time.Millisecond)
+	if s.parts[s.selected].title != "Summary" {
+		t.Errorf("↑ after a selection selected %q", s.parts[s.selected].title)
+	}
 	tap(tester, gluttertest.ByText("All 5"))
 	if len(names()) != 7 {
 		t.Errorf("All shows %q", names())
@@ -138,8 +143,7 @@ func TestTheReportWindowsList(t *testing.T) {
 
 func TestTheReportWindowsSash(t *testing.T) {
 	tester := testutil.New(t, reportWindowWidth, reportWindowHeight)
-	var copied []string
-	s := pumpReport(t, tester, longReview(), &copied)
+	s := pumpReport(t, tester, longReview())
 	sash := gluttertest.ByKey(m.NewValueKey("sash"))
 	tester.Drag(sash, ui.Offset{Dx: 120})
 	tester.PumpAndSettle()
@@ -168,11 +172,23 @@ func TestAHostileReportIsMadeSafeInItsWindow(t *testing.T) {
 	r.Review.Summary += evil
 	r.Review.Findings[0].Title += evil
 	r.Review.Findings[0].File += evil
-	var copied []string
-	pumpReport(t, tester, r, &copied)
-	tap(tester, gluttertest.ByText("Copy all"))
-	if strings.ContainsAny(copied[0], "\x1b\a"+string(rune(0x202e))) {
-		t.Errorf("the copied text holds control characters: %q", copied[0])
+	pumpReport(t, tester, r)
+	// A selection with the mouse across the hostile title and the summary, copied: the hostile
+	// characters are copied as U+FFFD.
+	var summary gluttertest.Finder
+	for _, w := range tester.Widgets(gluttertest.ByType[*m.Text]()) {
+		if text := w.(*m.Text).Data().Value(); strings.HasPrefix(text, "It runs a shell command") {
+			summary = gluttertest.ByText(text)
+		}
+	}
+	selectText(tester, summary)
+	rightClick(tester, onText(tester, summary))
+	copied := copyFromMenu(t, tester)
+	if !strings.Contains(copied, "It runs a shell command") || !strings.Contains(copied, "file"+string(rune(0xfffd))+"[2J") {
+		t.Errorf("the copied summary: %q", copied)
+	}
+	if strings.ContainsAny(copied, "\x1b\a"+string(rune(0x202e))) {
+		t.Errorf("the copied text holds control characters: %q", copied)
 	}
 	noUnsafeText(t, tester)
 }

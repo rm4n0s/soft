@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/rm4n0s/errors"
+	"github.com/rm4n0s/glutter/gestures"
 	"github.com/rm4n0s/glutter/gluttertest"
 	m "github.com/rm4n0s/glutter/material"
 	"github.com/rm4n0s/glutter/ui"
@@ -184,4 +185,44 @@ func mainGolden(t *testing.T, tester *gluttertest.Tester, s *softState, name str
 		t.Fatal("the main window did not draw last")
 	}
 	tester.MatchesGolden(name)
+}
+
+// rightClick clicks the right button of the mouse at a position.
+func rightClick(tester *gluttertest.Tester, at ui.Offset) {
+	tester.TapAt(at, gluttertest.GestureOpts{Kind: ui.PointerDeviceKindMouse, Buttons: m.Some(gestures.SecondaryMouseButton)})
+	tester.PumpAndSettle()
+}
+
+// onText is a point on the first characters of the text that the finder finds: the center of
+// its box may be past the end of a short line, or between two lines.
+func onText(tester *gluttertest.Tester, f gluttertest.Finder) ui.Offset {
+	return tester.TopLeft(f).Add(ui.Offset{Dx: 8, Dy: 8})
+}
+
+// copyFromMenu presses Copy in the menu of a right click and returns what the clipboard holds.
+func copyFromMenu(t *testing.T, tester *gluttertest.Tester) string {
+	t.Helper()
+	menuCopy := gluttertest.ByText("Copy")
+	if !tester.Exists(menuCopy) {
+		t.Fatal("the right click shows no Copy")
+	}
+	tester.Tap(menuCopy)
+	tester.PumpAndSettle()
+	text, ok := tester.ClipboardText()
+	if !ok {
+		t.Fatal("Copy put nothing on the clipboard")
+	}
+	return text
+}
+
+// selectText drags the mouse across the whole text that the finder finds, from the start of its
+// first line to the end of its last.
+func selectText(tester *gluttertest.Tester, f gluttertest.Finder) {
+	at, size := tester.TopLeft(f), tester.Size(f)
+	g := tester.StartGesture(ui.Offset{Dx: at.Dx + 1, Dy: at.Dy + 3}, gluttertest.GestureOpts{Kind: ui.PointerDeviceKindMouse})
+	tester.Pump(10 * time.Millisecond)
+	g.MoveBy(ui.Offset{Dx: size.Width + 4, Dy: size.Height - 6})
+	tester.Pump(10 * time.Millisecond)
+	g.Up()
+	tester.PumpAndSettle()
 }

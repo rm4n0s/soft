@@ -204,7 +204,7 @@ func (s *softState) askQuit(bc m.BuildContext) {
 	s.askingQuit = true
 	s.showWindow()
 	op := s.op
-	result := m.ShowDialog[any](bc, func(bc m.BuildContext) m.Widget {
+	result := showDialog(bc, func(bc m.BuildContext) m.Widget {
 		return m.NewAlertDialog(m.AlertDialogOpts{
 			Title:   m.NewText(op.noun + " is running. Quit and cancel it?"),
 			Content: m.NewText(op.title + "…"),

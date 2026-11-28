@@ -43,7 +43,7 @@ func (s *softState) pickOn(bc m.BuildContext, op *operation) app.Pick {
 // askPick shows the picker; Install answers with the ticked programs, Cancel or a tap beside the
 // dialog with none, which installs nothing and is said as what the user chose.
 func (s *softState) askPick(bc m.BuildContext, op *operation, q app.PickQuestion, answer chan<- []string) {
-	result := m.ShowDialog[any](bc, func(bc m.BuildContext) m.Widget {
+	result := showDialog(bc, func(bc m.BuildContext) m.Widget {
 		return &pickDialog{StatefulWidget: m.NewStatefulWidgetBase(), q: q}
 	})
 	s.Go(func(ctx context.Context) {

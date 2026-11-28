@@ -2,6 +2,7 @@ package gui
 
 import (
 	"strconv"
+	"time"
 
 	m "github.com/rm4n0s/glutter/material"
 	"github.com/rm4n0s/soft/internal/app"
@@ -131,10 +132,17 @@ func (s *softState) buildProgress(bc m.BuildContext) m.Widget {
 		if len(lines) == 0 {
 			lines = []string{"Nothing was printed yet."}
 		}
+		// Glutter: a selection in a reversed scroll view takes the wrong texts; the panel scrolls
+		// forward and is moved to its last line after each frame instead (docs/GLUTTER-ISSUES.md).
+		s.binding.Scheduler().AddPostFrameCallback(func(time.Duration) {
+			if s.outputScroll.HasClients() {
+				s.outputScroll.JumpTo(s.outputScroll.Position().MaxScrollExtent())
+			}
+		})
 		children = append(children, m.NewContainer(
 			m.NewListViewBuilder(func(bc m.BuildContext, i int) m.Widget {
-				return m.NewText(lines[len(lines)-1-i], m.TextOpts{Style: t.TextTheme.BodySmall})
-			}, m.ListViewOpts{ItemCount: m.Some(len(lines)), Reverse: true}),
+				return m.NewText(lines[i], m.TextOpts{Style: t.TextTheme.BodySmall})
+			}, m.ListViewOpts{ItemCount: m.Some(len(lines)), Controller: s.outputScroll}),
 			m.ContainerOpts{Height: m.Some(140.0), Padding: m.NewEdgeInsetsFromLTRB(24, 0, 24, 8)}))
 	}
 	return m.NewContainer(m.NewColumn(children, m.ColumnOpts{MainAxisSize: m.MainAxisSizeMin, CrossAxisAlignment: m.CrossAxisAlignmentStretch}),

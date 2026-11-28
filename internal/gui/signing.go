@@ -84,7 +84,7 @@ func (s *softState) importSigningKey(bc m.BuildContext) {
 
 // askReplaceKey asks whether to replace the stored signing key with the one of path.
 func (s *softState) askReplaceKey(bc m.BuildContext, path string) {
-	result := m.ShowDialog[any](bc, func(bc m.BuildContext) m.Widget {
+	result := showDialog(bc, func(bc m.BuildContext) m.Widget {
 		return m.NewAlertDialog(m.AlertDialogOpts{
 			Title:   m.NewText("Replace the signing key?"),
 			Content: m.NewSizedBox(m.NewText(app.ReplaceKeyWords), m.SizedBoxOpts{Width: m.Some(480.0)}),

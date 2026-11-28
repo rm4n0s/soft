@@ -157,6 +157,8 @@ type softState struct {
 	// is open.
 	op         *operation
 	outputOpen bool
+	// outputScroll keeps the output panel at its last line.
+	outputScroll *m.ScrollControllerBase
 	// lastOutput is the output of the last operation; lastErr its error, for the tests of its
 	// route.
 	lastOutput []string
@@ -236,6 +238,7 @@ func (s *softState) InitState() {
 	s.tokenController = m.NewTextEditingController()
 	s.tokenController.AddListener(func() { s.SetState(func() {}) })
 	s.disc.field = m.NewTextEditingController()
+	s.outputScroll = m.NewScrollController()
 	s.binding = m.WidgetsBindingOf(s.Context())
 	s.lifecycle = m.NewAppLifecycleListener(s.binding, m.AppLifecycleListenerOpts{
 		OnResume:        func() { s.loadSettings(nil) },
@@ -291,6 +294,7 @@ func (s *softState) Dispose() {
 	s.closeReports()
 	s.lifecycle.Dispose()
 	s.keyController.Dispose()
+	s.outputScroll.Dispose()
 	s.terminalController.Dispose()
 	s.tokenController.Dispose()
 	s.disc.field.Dispose()
@@ -387,7 +391,9 @@ func (s *softState) buildHome(bc m.BuildContext) m.Widget {
 				},
 			}),
 			m.NewVerticalDivider(m.VerticalDividerOpts{Width: m.Some(1.0)}),
-			m.NewExpanded(body),
+			// Every text of the page can be selected with the mouse and copied from the menu of
+			// a right click (docs/SPEC.md D45).
+			m.NewExpanded(m.NewSelectionArea(body)),
 			s.buildTray(bc),
 		}),
 	})

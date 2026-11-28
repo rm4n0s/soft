@@ -158,7 +158,7 @@ func appTitle(a app.AndroidApp) string {
 
 // askAndroidInstall opens the install dialog of the chosen phone and installs what it asks for.
 func (s *softState) askAndroidInstall(bc m.BuildContext, phone android.Phone) {
-	result := m.ShowDialog[any](bc, func(bc m.BuildContext) m.Widget { return newInstallDialog(phoneName(phone)) })
+	result := showDialog(bc, func(bc m.BuildContext) m.Widget { return newInstallDialog(phoneName(phone)) })
 	s.Go(func(ctx context.Context) {
 		select {
 		case v := <-result:
@@ -212,7 +212,7 @@ func (s *softState) androidUpdate(bc m.BuildContext, phone android.Phone, names 
 // askAndroidRemove asks whether to remove an app from the phone, and removes it.
 func (s *softState) askAndroidRemove(bc m.BuildContext, phone android.Phone, a app.AndroidApp) {
 	name := s.appArg(a)
-	result := m.ShowDialog[any](bc, func(bc m.BuildContext) m.Widget {
+	result := showDialog(bc, func(bc m.BuildContext) m.Widget {
 		return m.NewAlertDialog(m.AlertDialogOpts{
 			Title:   m.NewText("Remove " + appTitle(a) + " from " + phoneName(phone) + "?"),
 			Content: m.NewText("The app " + safe(a.AppID) + " and its data on the phone are removed."),
@@ -280,7 +280,7 @@ func (s *softState) androidConfirmOn(bc m.BuildContext, op *operation) app.Andro
 // askAndroidQuestion shows the question before a build; "Build and install" answers yes,
 // Cancel or a tap beside the dialog no.
 func (s *softState) askAndroidQuestion(bc m.BuildContext, op *operation, q app.AndroidQuestion, answer chan<- bool) {
-	result := m.ShowDialog[any](bc, func(bc m.BuildContext) m.Widget { return androidQuestionDialog(bc, q) })
+	result := showDialog(bc, func(bc m.BuildContext) m.Widget { return androidQuestionDialog(bc, q) })
 	s.Go(func(ctx context.Context) {
 		select {
 		case v := <-result:

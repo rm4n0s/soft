@@ -34,7 +34,7 @@ func (s *softState) confirmOn(bc m.BuildContext, op *operation) app.Confirm {
 // askQuestion shows the question of a review or about; Send answers yes, Cancel or a tap beside
 // the dialog no.
 func (s *softState) askQuestion(bc m.BuildContext, op *operation, q app.Question, answer chan<- bool) {
-	result := m.ShowDialog[any](bc, func(bc m.BuildContext) m.Widget { return questionDialog(bc, q) })
+	result := showDialog(bc, func(bc m.BuildContext) m.Widget { return questionDialog(bc, q) })
 	s.Go(func(ctx context.Context) {
 		select {
 		case v := <-result:

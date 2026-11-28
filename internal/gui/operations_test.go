@@ -207,15 +207,18 @@ func TestAFailedOperation(t *testing.T) {
 	tap(tester, gluttertest.ByText("Details"))
 	finds(t, tester, "main.go:2:1: syntax error")
 	tester.MatchesGolden("failure-details")
-	tap(tester, gluttertest.ByText("Copy"))
-	copied, ok := tester.ClipboardText()
-	for _, want := range []string{"Tag: TestInstallFailed", "Route: ", "Output:", "main.go:2:1: syntax error"} {
-		if !ok || !strings.Contains(copied, want) {
-			t.Errorf("the clipboard holds %q, which lacks %q", copied, want)
-		}
+	// The details show what a bug report needs, and no Copy button: a line is selected with the
+	// mouse and copied from the right click's menu.
+	finds(t, tester, "Tag: TestInstallFailed")
+	if tester.Exists(gluttertest.ByText("Copy")) {
+		t.Error("the failure dialog has a Copy button")
 	}
-	finds(t, tester, "Copied")
-	tester.MatchesGolden("failure-copied")
+	tag := gluttertest.ByText("Tag: TestInstallFailed")
+	selectText(tester, tag)
+	rightClick(tester, onText(tester, tag))
+	if copied := copyFromMenu(t, tester); copied != "Tag: TestInstallFailed" {
+		t.Errorf("the clipboard holds %q", copied)
+	}
 	tap(tester, gluttertest.ByText("Close"))
 	if tester.Exists(gluttertest.ByType[*m.AlertDialog]()) {
 		t.Error("the failure dialog is still open")

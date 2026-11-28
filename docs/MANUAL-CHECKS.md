@@ -106,33 +106,3 @@ start Terminal; these need the real Mac.
 3. **Terminal**: `go run ./cmd/soft open <a command-line program Soft installed>`. Expected: macOS
    asks once whether Soft may control Terminal; then a Terminal window runs the program and waits
    for Enter.
-
-
-## Step 18.7: a real iPhone or iPad, a real Apple ID
-
-The automatic tests use a fake Xcode, a fake `glutter-ios` and a keychain of their own, and the
-proof (`scripts/ios-sim-proof.sh`) uses a Simulator; these need your own device and Apple ID. You
-need Xcode with your Apple ID added (Xcode > Settings > Apple Accounts; a free one works), the
-iPhone or iPad connected by cable, trusted, with Developer Mode on, and a Glutter application
-whose `soft.toml` has `platforms = [..., "ios"]` and an `id` such as `io.github.you.app` (below,
-`<module>`; push a tag, or use `@<branch>`). The list is kept in a folder of its own:
-
-```sh
-go build -o /tmp/soft ./cmd/soft
-export SOFT_STATE_DIR=$(mktemp -d)       # Soft's list for this check only
-/tmp/soft ios devices                    # your device, "ready", and the Simulators
-/tmp/soft ios team                       # the team of your Apple Development certificate
-/tmp/soft ios install <module>           # the question names glutter-ios, its version, the team and your device; answer y
-/tmp/soft ios list                       # the app, its version, its label and id, and when its profile ends
-/tmp/soft ios open <name>                # the first time: trust the developer on the device
-                                         # (Settings > General > VPN & Device Management), then run it again
-/tmp/soft ios install <module>@<an older or newer version>   # "updated … -> …": the data of the app is kept
-/tmp/soft ios update --check             # nothing outdated, no profile about to end
-/tmp/soft ios remove <name>              # gone from the device
-rm -r "$SOFT_STATE_DIR"
-```
-
-Say whether each line did what it says, whether the app's name and icon on the Home Screen are
-those of its `soft.toml`, and paste the text of any failure. The same can be done in `tsoft`
-(Phones) and `go run -tags debug_mode ./cmd/gsoft` (the Phones page), with `SOFT_STATE_DIR` set
-the same way.

@@ -743,3 +743,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: `gsoft` run on this Mac in an isolated home: the Programs page and Discover (the profile rm4n0s and its macOS apps) render; mardp has a `soft.toml` (platforms `macos`) and the topic `soft-app`.
 - **Manual checks**: pending, see docs/MANUAL-CHECKS.md (an app bundle, the Keychain, Terminal)
 - **Glutter issues**: none
+
+## Step 17.1: Update Glutter to 1.17.17
+- **Date**: 2026-11-28
+- **Branch**: feat/step-17.1-glutter-1.17.17
+- **Summary**: Soft uses Glutter v1.17.17, whose `MatchesGolden` renders the main window's last scene while other windows are open, and whose `MatchesViewGolden` compares one window. The workaround `mainGolden` (the report windows destroyed before the main window's golden) is gone: the main window's goldens are taken with the report window open, and `reportGolden` compares the open report window, by its title, at its own size (960×660). The entry "A golden of one window while others are open" is removed from docs/GLUTTER-ISSUES.md; CLAUDE.md names 1.17.17 as the oldest Glutter.
+- **Decisions**: none.
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests as a release build, error tags).
+- **Tests**: `TestAReviewFromTheDetails` (the goldens `review-details` and `review-details-dark` unchanged with the report window open; the new `review-window` and `review-window-dark`, looked at), `TestAboutFromTheDetails` (`about-details` unchanged).
+- **Proof**: none (the step has no proof item)
+- **Manual checks**: none
+- **Glutter issues**: one fixed (a golden of one window while others are open); none new

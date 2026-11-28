@@ -54,7 +54,8 @@ func TestAReviewFromTheDetails(t *testing.T) {
 			finds(t, tester, "Concerns")
 			finds(t, tester, "1 medium")
 			opened(t, tester, "Review of viewer v1.0.0")
-			mainGolden(t, tester, s, "review-details"+suffix)
+			tester.MatchesGolden("review-details" + suffix) // the main window, with the report's open
+			reportGolden(t, tester, "Review of viewer v1.0.0", "review-window"+suffix)
 		})
 	}
 }
@@ -72,7 +73,7 @@ func TestAboutFromTheDetails(t *testing.T) {
 	calls(t, fake, "About viewer")
 	finds(t, tester, "A small program that does one thing well.")
 	opened(t, tester, "About viewer v1.0.0")
-	mainGolden(t, tester, s, "about-details")
+	tester.MatchesGolden("about-details")
 }
 
 func TestCancelSendsNothing(t *testing.T) {

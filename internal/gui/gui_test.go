@@ -170,21 +170,17 @@ func TestTheWindowIsTheMenuEntrysWindow(t *testing.T) {
 	}
 }
 
-// mainGolden closes the report windows, as their user would, and compares the main window with
-// a golden. Glutter: MatchesGolden renders the last scene drawn, and each frame draws every view,
-// the report windows after the main one; it should render the implicit view's last scene, or
-// take the view (docs/GLUTTER-ISSUES.md).
-func mainGolden(t *testing.T, tester *gluttertest.Tester, s *softState, name string) {
+// reportGolden compares the report window whose title is title, as it is open next to the main
+// window, with a golden.
+func reportGolden(t *testing.T, tester *gluttertest.Tester, title, name string) {
 	t.Helper()
-	for _, w := range s.reportWindows {
-		w.controller.Destroy()
+	for _, w := range tester.Windows() {
+		if !w.Destroyed && w.Title == title {
+			tester.MatchesViewGolden(w.View, name)
+			return
+		}
 	}
-	tester.PumpAndSettle()
-	all, main := tester.Scenes(), tester.ViewScenes(ui.ImplicitViewID)
-	if len(main) == 0 || all[len(all)-1] != main[len(main)-1] {
-		t.Fatal("the main window did not draw last")
-	}
-	tester.MatchesGolden(name)
+	t.Fatalf("no report window is titled %q", title)
 }
 
 // rightClick clicks the right button of the mouse at a position.

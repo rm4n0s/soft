@@ -511,3 +511,12 @@ The user, 2026-11-28: "make github-projects/soft work on mac". Decision D48.
 - **Tests**: every test of the module passes on both systems; the new goldens (`Info.plist`, LaunchAgent) pass `plutil -lint`; the bundle's install, update, removal and refusals by their routes; the Keychain on a keychain of the test's own; the secret never on `security`'s command line; the AppleScript's quoting run without Terminal; the life of a desktop application with the real Go command on macOS.
 - **Finish**: the last step of M16: set `devVersion` to `0.18.0-dev`, publish `v0.17.0`.
 
+## M17: Glutter 1.17.17
+
+The user, 2026-11-28: "new glutter version, update". Glutter 1.17.17 fixes "A golden of one window while others are open" of docs/GLUTTER-ISSUES.md.
+
+### Step 17.1: Update Glutter to 1.17.17
+- **Read**: docs/GLUTTER-ISSUES.md; Glutter's `gluttertest/tester.go` (`Screenshot`, `ScreenshotView`, `MatchesViewGolden`).
+- **Tasks**: `go get github.com/rm4n0s/glutter@v1.17.17`. The workaround of the golden of the main window (`mainGolden`, which destroyed the report windows first) goes: the main window's golden is taken with the report window open, and the open report window gets a golden of its own (`MatchesViewGolden`). The issue's entry goes from docs/GLUTTER-ISSUES.md; CLAUDE.md names 1.17.17 as the oldest Glutter.
+- **Tests**: the goldens of the main window are unchanged with a report window open; the goldens `review-window` (light and dark) of the open report window.
+- **Finish**: the last step of M17: set `devVersion` to `0.19.0-dev`, publish `v0.18.0`.

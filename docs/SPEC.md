@@ -878,3 +878,4 @@ What the user wants Soft to do later with language models (the user, 2026-11-27:
 | M14 | Tokens that show | Whether a profile has a token, a save that says it runs, the keyring's prompt within 2 minutes, what each token reads |
 | M15 | Removing a token | "Remove the token" in `gsoft`'s dialog and `t` in `tsoft`, at once, instead of a switch and Save |
 | M16 | macOS | Soft on macOS (D48): the folders, app bundles with their `.icns`, the LaunchAgent, the Keychain, Terminal, the `macos` platform; the three programs |
+| M17 | Glutter 1.17.17 | The goldens of one window while others are open, without closing the report windows |

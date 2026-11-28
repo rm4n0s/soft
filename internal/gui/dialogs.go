@@ -18,13 +18,15 @@ type installRequest struct {
 // without a menu entry. For a phone it has no switch.
 type installDialog struct {
 	m.StatefulWidget
-	// phone names the phone an install on a phone is for; empty for this computer.
-	phone string
+	// phone names the phone an install on a phone is for; empty for this computer. platform is
+	// the phone's platform in soft.toml.
+	phone, platform string
 }
 
-// newInstallDialog returns the install dialog, of the phone named, or of this computer for "".
-func newInstallDialog(phone string) *installDialog {
-	return &installDialog{StatefulWidget: m.NewStatefulWidgetBase(), phone: phone}
+// newInstallDialog returns the install dialog, of the phone named, or of this computer for "";
+// platform is the phone's platform in soft.toml ("android", "ios").
+func newInstallDialog(phone, platform string) *installDialog {
+	return &installDialog{StatefulWidget: m.NewStatefulWidgetBase(), phone: phone, platform: platform}
 }
 
 // CreateState makes the state of the dialog.
@@ -64,7 +66,7 @@ func (s *installDialogState) Build(bc m.BuildContext) m.Widget {
 	phone := s.Widget().phone
 	title, helper := "Install", "<package>[@<version>]; several with spaces"
 	if phone != "" {
-		title, helper = "Install on "+phone, "An application whose soft.toml lists android; several with spaces"
+		title, helper = "Install on "+phone, "An application whose soft.toml lists "+s.Widget().platform+"; several with spaces"
 	}
 	decoration := m.NewInputDecoration(m.InputDecorationOpts{
 		LabelText:  m.Some("Package"),
@@ -178,7 +180,7 @@ func (s *softState) showFailure(bc m.BuildContext, title string, err error, outp
 
 // askInstall opens the install dialog and installs what it asks for.
 func (s *softState) askInstall(bc m.BuildContext) {
-	result := showDialog(bc, func(bc m.BuildContext) m.Widget { return newInstallDialog("") })
+	result := showDialog(bc, func(bc m.BuildContext) m.Widget { return newInstallDialog("", "") })
 	s.Go(func(ctx context.Context) {
 		select {
 		case v := <-result:

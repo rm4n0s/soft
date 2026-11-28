@@ -27,8 +27,13 @@ func (s *softState) loadSettings(then func()) {
 				s.settingsFailure = app.Message(err)
 				return
 			}
+			teamChanged := s.settingsLoaded && snap.String(settings.IOSTeam) != s.settings.String(settings.IOSTeam)
 			s.settings, s.settingsLoaded, s.settingsFailure = snap, true, ""
 			s.syncTerminal()
+			s.syncTeam()
+			if teamChanged && s.teamKnown {
+				s.loadIOSTeam() // the team found follows the setting
+			}
 		})
 		if err == nil {
 			if !s.settings.Bool(settings.TrayEnabled) && s.hidden {
@@ -181,6 +186,10 @@ func (s *softState) buildSettings(bc m.BuildContext) m.Widget {
 		children = append(children, s.buildGitHub(bc)...)
 		children = append(children, section("Android"))
 		children = append(children, s.buildAndroid(bc)...)
+		if s.iosHere {
+			children = append(children, section("iOS"))
+			children = append(children, s.buildIOS(bc)...)
+		}
 	}
 	dirs := s.Widget().app.Dirs()
 	folder := func(label, path string) m.Widget {

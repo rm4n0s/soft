@@ -526,6 +526,7 @@ var messages = map[string]string{
 	"TUIIOSQuestionCancelled":     "The question was cancelled, so nothing was built.",
 	"TUIPickCancelled":            "The question which programs to install went away with its install.",
 	"GUIQuestionCancelled":        "The question was cancelled, so nothing was sent.",
+	"GUIIOSQuestionCancelled":     "The question was cancelled, so nothing was built.",
 	"GUIAndroidQuestionCancelled": "The question was cancelled, so nothing was built.",
 	"GUIPickCancelled":            "The question which programs to install went away with its install.",
 	"AboutDeclined":               "Nothing was sent.",

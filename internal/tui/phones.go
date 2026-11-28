@@ -170,7 +170,7 @@ func (m *Model) receivePhones(msg phonesMsg) tea.Cmd {
 		p.list = append(p.list, device{phone: ph})
 	}
 	e, _ := errors.FromError(msg.iosErr)
-	p.iosAsked = e == nil || e.Tag != app.TagIOSNotSupported
+	p.iosAsked = e == nil || e.Tag != ios.TagNotOnThisSystem
 	switch {
 	case !p.iosAsked:
 	case msg.iosErr != nil:

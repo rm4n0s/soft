@@ -875,3 +875,23 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: [17.5-phones.txt](implemented-proof-images/17.5-phones.txt) (the goldens of the Phones page with iOS devices)
 - **Manual checks**: none
 - **Glutter issues**: none
+
+
+## Step 17.6: The desktop app
+- **Date**: 2026-11-29
+- **Branch**: feat/step-17.6-gui
+- **Summary**:
+  - The Phones page asks adb and Xcode at once, and lists the Android phones, then the iOS devices and Simulators, in its menu (`Simulator iPhone 17, iOS 27.2` marks a Simulator); the header counts devices when an iOS device is listed. "Install on phone…", "Check for updates", Update, Open and Remove act on the chosen device, whichever its kind; the install dialog says that the application's `soft.toml` must list `ios`, and the question before a build is a dialog ("Build maps for Alex’s iPhone?", "Renew clock on Alex’s iPhone?") with `app.IOSQuestionWords`.
+  - An iOS app's row shows the end of its profile (`expires in 5 days`, `expired`), and Renew for an app about to expire or expired; a Simulator's apps have no profile. A device that is not ready gets the sentence of `app.IOSDeviceAdviceWords`. When adb or Xcode cannot be asked, the other's devices are shown with the failure dimmed under the bar; with no device at all the page says both.
+  - Settings has an iOS group: the field of `ios.team` with Save, and the team a build for a device is signed with now (`app.IOSTeamWords`), the teams of the keychain when there are several, or why there is none. Where iOS is not supported, neither page says anything of iOS.
+  - Fixes found on the way: the TUI told "iOS not supported" by the wrong tag (`IOSNotSupported`, which is a module without an iOS app); both UIs now use `ios.TagNotOnThisSystem`, which moved to a file built on both systems. `app.CheckWords` counts apps about to expire and expired ones.
+- **Decisions**: none new.
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests as a release build, error tags).
+- **Tests**:
+  - `TestPhonesWithIOSDevicesGolden`: an iPhone with apps, a Simulator, Developer Mode off, light and dark; `TestTheIOSDevicesSayWhatTheyShow`;
+  - `TestChoosingAnIOSDeviceInTheMenu`, `TestTheButtonsOnAnIPhone` (check, open, open of an expired app refused, remove, remove cancelled, renew, update), `TestInstallOnAnIPhoneInTheWindow` (golden of the question), `TestInstallOnTheSimulatorCancelled`, `TestAnIOSBuildQuestionCancelledInTheWindow`;
+  - `TestWhereIOSIsNotSupported`, `TestOneListingOfDevicesFails`, `TestAHostileIOSDeviceIsShownSafe`, `TestTheIOSTeamInSettings`;
+  - the goldens of no phone and of Settings were updated and looked at (the sentence of Xcode under adb's, the iOS group).
+- **Proof**: [17.6-phones.png](implemented-proof-images/17.6-phones.png) (golden of an iPhone's apps)
+- **Manual checks**: none
+- **Glutter issues**: none

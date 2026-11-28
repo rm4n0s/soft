@@ -104,8 +104,11 @@ func (f *Fake) IOSApps(ctx context.Context, device string) ([]app.IOSApp, error)
 }
 
 // IOSTeam returns what SetIOSTeam gave; without a team it fails with FakeIOSNoTeam.
-func (f *Fake) IOSTeam(context.Context) (app.IOSTeamInfo, error) {
+func (f *Fake) IOSTeam(ctx context.Context) (app.IOSTeamInfo, error) {
 	f.record("IOSTeam", nil)
+	if f.OnIOSTeam != nil {
+		return f.OnIOSTeam(ctx)
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.iosTeam.Team == "" {

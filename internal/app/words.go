@@ -247,6 +247,12 @@ func CheckWords(results []CheckResult) string {
 	if n := counts[Missing]; n > 0 {
 		parts = append(parts, plural(n, "program missing", "programs missing"))
 	}
+	if n := counts[Expiring]; n > 0 {
+		parts = append(parts, plural(n, "app about to expire", "apps about to expire"))
+	}
+	if n := counts[Expired]; n > 0 {
+		parts = append(parts, plural(n, "app expired", "apps expired"))
+	}
 	if n := counts[CheckFailed]; n > 0 {
 		parts = append(parts, "the check failed for "+plural(n, "program", "programs"))
 	}

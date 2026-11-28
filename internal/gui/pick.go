@@ -21,8 +21,10 @@ const nothingPicked = "Nothing was picked, so nothing was installed."
 type asks struct {
 	confirm app.Confirm
 	pick    app.Pick
-	// android asks before a build for a phone.
+	// android asks before a build for a phone, ios before a build for an iOS device or
+	// Simulator.
 	android app.AndroidConfirm
+	ios     app.IOSConfirm
 }
 
 // pickOn returns the Pick of the operation op: it shows the picker in a dialog on the UI thread

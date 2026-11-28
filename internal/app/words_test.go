@@ -92,6 +92,7 @@ func TestResultWords(t *testing.T) {
 		{CheckWords([]CheckResult{{State: Outdated}, {State: UpToDate}}), "1 update available"},
 		{CheckWords([]CheckResult{{State: Outdated}, {State: Outdated}, {State: Missing}}), "2 updates available, 1 program missing"},
 		{CheckWords([]CheckResult{{State: Missing}, {State: Missing}, {State: CheckFailed}}), "2 programs missing, the check failed for 1 program"},
+		{CheckWords([]CheckResult{{State: Outdated}, {State: Expiring}, {State: Expired}, {State: Expired}}), "1 update available, 1 app about to expire, 2 apps expired"},
 		{CheckWords([]CheckResult{{State: CheckFailed}, {State: CheckFailed}}), "the check failed for 2 programs"},
 	}
 	for _, tt := range tests {

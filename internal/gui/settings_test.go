@@ -11,6 +11,7 @@ import (
 	"github.com/rm4n0s/glutter/gluttertest"
 	m "github.com/rm4n0s/glutter/material"
 	"github.com/rm4n0s/glutter/ui"
+	"github.com/rm4n0s/soft/internal/app"
 	"github.com/rm4n0s/soft/internal/app/apptest"
 	"github.com/rm4n0s/soft/internal/core/errtest"
 	"github.com/rm4n0s/soft/internal/core/settings"
@@ -47,10 +48,11 @@ func TestSettingsGolden(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			fake := apptest.NewFake(nil)
+			fake.SetIOSTeam(app.IOSTeamInfo{Team: apptest.FakeTeam, Found: []string{apptest.FakeTeam}})
 			if err := fake.SetLastCheck(context.Background(), apptest.Now.Add(-3*time.Hour)); err != nil {
 				t.Fatal(err)
 			}
-			tester := testutil.New(t, 900, 2000) // the whole page
+			tester := testutil.New(t, 900, 2400) // the whole page
 			if dark {
 				testutil.Dark(tester)
 			}
@@ -172,7 +174,7 @@ func TestSettingsThatCannotBeRead(t *testing.T) {
 }
 
 func TestTheFoldersAndTheVersion(t *testing.T) {
-	tester := testutil.New(t, 900, 2000) // the whole page, the folders and the version at its end
+	tester := testutil.New(t, 900, 2400) // the whole page, the folders and the version at its end
 	s := pump(t, tester, apptest.NewFake(nil))
 	openSettings(t, tester, s)
 	for _, text := range []string{"/home/user/go/bin", "/home/user/.local/share", "/home/user/.local/state/soft", "Soft " + testVersion} {

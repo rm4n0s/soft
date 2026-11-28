@@ -22,6 +22,10 @@ import (
 	"github.com/rm4n0s/soft/internal/core/sanitize"
 )
 
+// TagNotOnThisSystem is the error of the iOS operations where iOS is not supported (Linux);
+// the UIs say nothing of iOS there.
+const TagNotOnThisSystem = "IOSNotOnThisSystem"
+
 // The Tags of this package's errors.
 const (
 	TagXcodeStartFailed         = "IOSXcodeStartFailed"

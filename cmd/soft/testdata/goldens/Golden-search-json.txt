@@ -1,0 +1,129 @@
+$ soft search --json --all notes
+--- exit status 0
+--- standard output
+[
+  {
+    "repository": "rm4n0s/soft",
+    "url": "https://github.com/rm4n0s/soft",
+    "description": "Installs Go applications, with their menu entries",
+    "stars": 120,
+    "updated": "2026-11-20T10:00:00Z",
+    "license": "MIT",
+    "topics": [
+      "soft-app"
+    ],
+    "archived": false,
+    "module": "github.com/rm4n0s/soft",
+    "manifest": "ok",
+    "apps": [
+      {
+        "name": "Soft",
+        "id": "io.github.rm4n0s.soft",
+        "comment": "",
+        "terminal": false,
+        "platforms": [
+          "linux"
+        ]
+      }
+    ],
+    "problem": null
+  },
+  {
+    "repository": "someone/notes",
+    "url": "https://github.com/someone/notes",
+    "description": "Writes notes",
+    "stars": 12,
+    "updated": "2026-11-20T10:00:00Z",
+    "license": "MIT",
+    "topics": [
+      "soft-app"
+    ],
+    "archived": false,
+    "module": "example.org/notes",
+    "manifest": "ok",
+    "apps": [
+      {
+        "name": "Notes",
+        "id": "notes",
+        "comment": "",
+        "terminal": false,
+        "platforms": [
+          "linux"
+        ]
+      },
+      {
+        "name": "Sync",
+        "id": "sync",
+        "comment": "",
+        "terminal": true,
+        "platforms": [
+          "linux"
+        ]
+      }
+    ],
+    "problem": null
+  },
+  {
+    "repository": "someone/tool",
+    "url": "https://github.com/someone/tool",
+    "description": "",
+    "stars": 3,
+    "updated": "2026-11-20T10:00:00Z",
+    "license": "MIT",
+    "topics": [
+      "soft-app"
+    ],
+    "archived": false,
+    "module": "github.com/someone/tool",
+    "manifest": "none",
+    "apps": [],
+    "problem": null
+  },
+  {
+    "repository": "someone/evil",
+    "url": "https://github.com/someone/evil",
+    "description": "",
+    "stars": 1,
+    "updated": "2026-11-20T10:00:00Z",
+    "license": "MIT",
+    "topics": [
+      "soft-app"
+    ],
+    "archived": false,
+    "module": "github.com/someone/evil",
+    "manifest": "refused",
+    "apps": [],
+    "problem": "The module's soft.toml: the cmd of application 1 must be \".\" or start with \"./\", not ./../evil."
+  },
+  {
+    "repository": "someone/away",
+    "url": "https://github.com/someone/away",
+    "description": "",
+    "stars": 0,
+    "updated": "2026-11-20T10:00:00Z",
+    "license": "MIT",
+    "topics": [
+      "soft-app"
+    ],
+    "archived": false,
+    "module": null,
+    "manifest": "unknown",
+    "apps": [],
+    "problem": "GitHub's files cannot be reached. Check the network and try again."
+  },
+  {
+    "repository": "someone/hostile",
+    "url": "https://github.com/someone/hostile",
+    "description": "Nice\u001b[2J\u202e app",
+    "stars": 0,
+    "updated": "0001-01-01T00:00:00Z",
+    "license": "",
+    "topics": [],
+    "archived": true,
+    "module": null,
+    "manifest": "none",
+    "apps": [],
+    "problem": null
+  }
+]
+--- standard error

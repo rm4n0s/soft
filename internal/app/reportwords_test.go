@@ -39,3 +39,14 @@ func TestQuestionWordsAreSafe(t *testing.T) {
 		t.Error("VerdictWords")
 	}
 }
+
+func TestTheWordsOfAModulesReport(t *testing.T) {
+	q := QuestionWords(Question{Module: "example.com/viewer", Kind: "review", Version: "v1.0.0", Model: "claude-opus-5-5"})
+	if !strings.Contains(q[0], "the source of example.com/viewer v1.0.0") {
+		t.Errorf("QuestionWords = %q", q[0])
+	}
+	h := ReportHeader(Report{Module: "example.com/viewer", Kind: "about", Version: "v1.0.0", Model: "claude-opus-5-5"}, "", "now")
+	if !strings.HasPrefix(h, "About example.com/viewer v1.0.0") {
+		t.Errorf("ReportHeader = %q", h)
+	}
+}

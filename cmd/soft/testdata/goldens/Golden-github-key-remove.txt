@@ -1,0 +1,5 @@
+$ soft github key remove
+--- exit status 0
+--- standard output
+The GitHub token was removed from the keyring.
+--- standard error

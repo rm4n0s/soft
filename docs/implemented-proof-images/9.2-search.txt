@@ -1,0 +1,13 @@
+$ soft search notes
+--- exit status 0
+--- standard output
+STARS  REPOSITORY                                DESCRIPTION                                        APPS
+120    rm4n0s/soft                               Installs Go applications, with their menu entries  Soft (linux)
+12     someone/notes (module example.org/notes)  Writes notes                                       Notes (linux), Sync (linux)
+3      someone/tool                                                                                 no soft.toml
+1      someone/evil                                                                                 soft.toml refused: The module's soft.toml: the cmd of application 1 must be "." or start with "./", not ./../evil
+0      someone/away                                                                                 cannot be read: GitHub's files cannot be reached. Check the network and try again
+0      someone/hostile (archived)                Nice�[2J� app                                      no soft.toml
+
+36 more on GitHub; add words to narrow the search.
+--- standard error

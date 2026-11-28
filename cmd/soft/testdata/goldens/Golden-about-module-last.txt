@@ -1,0 +1,19 @@
+$ soft about --last example.com/notes
+--- exit status 0
+--- standard output
+About example.com/notes v1.3.0, by Claude Haiku 5.5, 2026-11-27T10:00:00Z
+
+Looks at pictures.
+
+License: MIT
+Platforms: Linux
+Needs: a display
+
+Developer: Someone (a person)
+Profile: https://github.com/someone
+Activity: active
+Other projects: tools
+
+Sources:
+  https://github.com/someone/viewer
+--- standard error

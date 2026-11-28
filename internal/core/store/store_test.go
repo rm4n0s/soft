@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"testing"
 	"time"
 
@@ -207,10 +208,10 @@ func TestOpenRefuses(t *testing.T) {
 		if err := openStore(t, d).Put(ctx, program("app", false)); err != nil {
 			t.Fatal(err)
 		}
-		exec(t, raw(t, d), "PRAGMA user_version = 3")
+		exec(t, raw(t, d), "PRAGMA user_version = "+strconv.Itoa(SchemaVersion+1))
 		_, err := Open(ctx, d)
 		meta := errtest.Route(t, err, "Store.conn.StoreVersionUnsupported")
-		if meta["version"] != 3 {
+		if meta["version"] != SchemaVersion+1 {
 			t.Errorf("metadata = %v", meta)
 		}
 	})

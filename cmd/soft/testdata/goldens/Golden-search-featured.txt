@@ -1,0 +1,6 @@
+$ soft search
+--- exit status 0
+--- standard output
+STARS  REPOSITORY   DESCRIPTION                                        APPS
+120    rm4n0s/soft  Installs Go applications, with their menu entries  Soft (linux)
+--- standard error

@@ -219,7 +219,7 @@ func TestFor(t *testing.T) {
 	})
 	t.Run("a broken manifest", func(t *testing.T) {
 		_, _, err := For(context.Background(), module(t, map[string]string{"soft.toml": "[[app]]\n"}), mod, programs)
-		errtest.Route(t, err, "For->Read->readApp.ManifestCmdMissing")
+		errtest.Route(t, err, "For->Read->parse->readApp.ManifestCmdMissing")
 	})
 	t.Run("a broken .desktop file", func(t *testing.T) {
 		_, _, err := For(context.Background(), module(t, map[string]string{"packaging/app.desktop": "Name=x\n"}), mod, programs)

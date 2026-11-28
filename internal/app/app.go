@@ -87,6 +87,11 @@ type Options struct {
 	Executable string
 	// Launcher starts installed programs; launch.New over Env when nil. For tests.
 	Launcher Launcher
+	// GitHubKeyring keeps the GitHub token; the Secret Service's item of it when nil.
+	GitHubKeyring Keyring
+	// GitHubAPI and GitHubRaw are the addresses of GitHub's API and raw files; GitHub's own
+	// when empty. For tests, a fake server's.
+	GitHubAPI, GitHubRaw string
 }
 
 // App is the application behind the three programs. Its methods are safe for concurrent use;
@@ -108,6 +113,10 @@ type App struct {
 	// executable is the running program's path, when the options gave it.
 	executable string
 	launcher   Launcher
+	// githubKeyring keeps the GitHub token; githubAPI and githubRaw are GitHub's addresses,
+	// empty for the real ones.
+	githubKeyring        Keyring
+	githubAPI, githubRaw string
 
 	mu   sync.Mutex
 	dirs storage.Dirs
@@ -132,6 +141,7 @@ func Open(ctx context.Context, opts Options) (*App, error) {
 		program: opts.Program, env: opts.Env, goPath: opts.GoPath, now: opts.Now, log: opts.Logger,
 		desktop: opts.Desktop, keyring: opts.Keyring, claudeURL: opts.ClaudeURL, readInfo: opts.ReadInfo, dirs: dirs, tool: opts.Go, timeout: opts.CheckTimeout,
 		executable: opts.Executable, launcher: opts.Launcher,
+		githubKeyring: opts.GitHubKeyring, githubAPI: opts.GitHubAPI, githubRaw: opts.GitHubRaw,
 	}
 	if a.launcher == nil {
 		a.launcher = launch.New(opts.Env)
@@ -147,6 +157,9 @@ func Open(ctx context.Context, opts Options) (*App, error) {
 	}
 	if a.keyring == nil {
 		a.keyring = keyring.New(opts.Env)
+	}
+	if a.githubKeyring == nil {
+		a.githubKeyring = keyring.New(opts.Env).For(keyring.GitHubToken)
 	}
 	if a.readInfo == nil {
 		a.readInfo = binfo.Read

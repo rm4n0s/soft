@@ -1,0 +1,275 @@
+package app
+
+import (
+	"context"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"unicode/utf8"
+
+	"github.com/rm4n0s/errors"
+	"github.com/rm4n0s/soft/internal/core/github"
+	"github.com/rm4n0s/soft/internal/core/keyring"
+	"github.com/rm4n0s/soft/internal/core/manifest"
+	"github.com/rm4n0s/soft/internal/core/pkgarg"
+	"github.com/rm4n0s/soft/internal/core/sanitize"
+)
+
+// The Tags of Discover.
+const (
+	TagSearchWordsInvalid = "SearchWordsInvalid"
+	TagGitHubNoModule     = "GitHubNoModule"
+)
+
+// Limits of Discover (docs/SPEC.md §22).
+const (
+	// MaxSearchRunes is the longest search the user may type.
+	MaxSearchRunes = 256
+	// maxInspected is how many results of a page Inspect looks at, inspectWorkers how many at
+	// once.
+	maxInspected   = 20
+	inspectWorkers = 4
+	// maxModulePath bounds the module path read from a go.mod.
+	maxModulePath = 300
+)
+
+// The qualifiers a search adds to the user's words.
+const (
+	// TopicQualifier keeps a search to the repositories of Soft's topic.
+	TopicQualifier = "topic:soft-app"
+	// GoQualifier is a search of all Go repositories.
+	GoQualifier = "language:Go"
+)
+
+// ResultApp is an application that a repository's soft.toml names.
+type ResultApp struct {
+	// Name, ID and Comment are those of its [[app]], checked like an install's.
+	Name, ID, Comment string
+	// Terminal says that it runs in a terminal.
+	Terminal bool
+	// Platforms are where it runs.
+	Platforms []string
+}
+
+// Result is a repository that a search found, and what Inspect found of it.
+type Result struct {
+	github.Repo
+	// Inspected says that Inspect read its soft.toml and go.mod; Err says why it could not.
+	Inspected bool
+	Err       error
+	// HasManifest says that it has a soft.toml; Apps are the applications it names, or Refused
+	// says why it is refused (its sentence is app.Message's).
+	HasManifest bool
+	Apps        []ResultApp
+	Refused     error
+	// Module is the module path of its go.mod; empty when it has no go.mod Soft can read.
+	Module string
+}
+
+// Results are a page of a search.
+type Results struct {
+	// Total is the number of results GitHub counts; Results those of the page; Skipped the
+	// results left out because GitHub gave a name that is no name.
+	Total   int
+	Results []Result
+	Skipped int
+}
+
+// Featured returns Soft's featured repositories (docs/SPEC.md §22.1).
+func (a *App) Featured(ctx context.Context) (Results, error) {
+	page, err := a.github(ctx).Featured(ctx)
+	if err != nil {
+		return Results{}, err
+	}
+	a.log.Info("the featured repositories were read from GitHub", "results", len(page.Repos))
+	return results(page), nil
+}
+
+// Search returns a page of the repositories GitHub finds for the user's words: among those of
+// the topic soft-app, or among all Go repositories with all.
+func (a *App) Search(ctx context.Context, words string, all bool, page int) (Results, error) {
+	words = strings.TrimSpace(words)
+	if utf8.RuneCountInString(words) > MaxSearchRunes || !utf8.ValidString(words) || sanitize.HasUnsafe(words) {
+		return Results{}, errors.New(TagSearchWordsInvalid, "a search is one line of at most 256 characters", "words", sanitize.Display(words, 80))
+	}
+	query := TopicQualifier
+	if all {
+		query = GoQualifier
+	}
+	if words != "" {
+		query = words + " " + query
+	}
+	found, err := a.github(ctx).Search(ctx, query, page)
+	if err != nil {
+		return Results{}, err
+	}
+	a.log.Info("GitHub was searched", "words", words, "all", all, "page", page, "results", len(found.Repos), "total", found.Total)
+	return results(found), nil
+}
+
+// results makes the results of a page of GitHub's.
+func results(page github.Page) Results {
+	r := Results{Total: page.Total, Skipped: page.Skipped}
+	for _, repo := range page.Repos {
+		r.Results = append(r.Results, Result{Repo: repo})
+	}
+	return r
+}
+
+// github is a client of GitHub with the user's token, when the keyring has one. A keyring that
+// cannot be asked is no reason not to search: the search goes without a token.
+func (a *App) github(ctx context.Context) *github.Client {
+	token, err := a.githubKeyring.Get(ctx)
+	if err != nil {
+		token = ""
+		if e, ok := errors.FromError(err); !ok || e.Tag != keyring.TagKeyMissing {
+			a.log.Warn("the GitHub token cannot be read; GitHub is asked without it", "err", err)
+		}
+	}
+	return github.New(github.Options{API: a.githubAPI, Raw: a.githubRaw, Token: token, Now: a.now})
+}
+
+// Inspect reads the soft.toml and the go.mod of the first 20 results, four at a time, and
+// returns the results with what it found; the others are returned as they were. A result whose
+// files cannot be read has its Err; the others are still read.
+func (a *App) Inspect(ctx context.Context, rs []Result) []Result {
+	out := slices.Clone(rs)
+	client := a.github(ctx)
+	slots := make(chan struct{}, inspectWorkers)
+	var wg sync.WaitGroup
+	for i := range min(len(out), maxInspected) {
+		r := &out[i]
+		run := errors.Async(func() error { return a.inspect(ctx, client, r) })
+		wg.Add(1)
+		slots <- struct{}{}
+		go func() {
+			defer wg.Done()
+			defer func() { <-slots }()
+			r.Err = run() // each goroutine writes its own result only
+		}()
+	}
+	wg.Wait()
+	return out
+}
+
+// inspect reads a result's go.mod and soft.toml, and checks the soft.toml as an install would.
+func (a *App) inspect(ctx context.Context, client *github.Client, r *Result) error {
+	manifestData, hasManifest, err := client.Raw(ctx, r.Owner, r.Name, r.DefaultBranch, manifest.FileName)
+	if err != nil {
+		return err
+	}
+	modData, hasMod, err := client.Raw(ctx, r.Owner, r.Name, r.DefaultBranch, "go.mod")
+	if err != nil {
+		return err
+	}
+	r.Inspected, r.HasManifest = true, hasManifest
+	if hasMod {
+		r.Module, _ = modulePath(modData)
+	}
+	if !hasManifest {
+		return nil
+	}
+	module := r.Module
+	if module == "" {
+		module = "github.com/" + r.FullName()
+	}
+	apps, _, err := manifest.Parse(manifestData, module)
+	if err != nil {
+		r.Refused = err
+		return nil
+	}
+	for _, app := range apps {
+		// The platforms of an [[app]] come with the Android milestone (docs/SPEC.md §8.1); until
+		// then every application is for Linux.
+		r.Apps = append(r.Apps, ResultApp{Name: app.Name, ID: app.ID, Comment: app.Comment, Terminal: app.Terminal, Platforms: []string{"linux"}})
+	}
+	return nil
+}
+
+// modulePath reads the module path of a go.mod: its module line, checked like an argument of an
+// install. ok is false when it has none Soft takes.
+func modulePath(data []byte) (path string, ok bool) {
+	for line := range strings.SplitSeq(string(data), "\n") {
+		if i := strings.Index(line, "//"); i >= 0 {
+			line = line[:i]
+		}
+		line = strings.TrimSpace(line)
+		rest, found := strings.CutPrefix(line, "module")
+		if !found || rest == "" || (rest[0] != ' ' && rest[0] != '\t' && rest[0] != '"') {
+			continue
+		}
+		path = strings.TrimSpace(rest)
+		if unquoted, err := strconv.Unquote(path); err == nil {
+			path = unquoted
+		}
+		arg, err := pkgarg.Parse(path)
+		if err != nil || arg.Package != path || arg.IsPattern() || len(path) > maxModulePath || !strings.Contains(path, "/") {
+			return "", false
+		}
+		return path, true
+	}
+	return "", false
+}
+
+// InstallModule is the module that installing the result installs: its go.mod's.
+func (r Result) InstallModule() (string, error) {
+	if r.Module == "" {
+		return "", errors.New(TagGitHubNoModule, "the repository has no go.mod that Soft can read", "repository", r.FullName())
+	}
+	return r.Module, nil
+}
+
+// ModuleDiffers says that the module path is not the repository's address, which a UI shows.
+func (r Result) ModuleDiffers() bool {
+	return r.Module != "" && r.Module != "github.com/"+r.FullName()
+}
+
+// ResultWords says what a result's soft.toml gives, in one line: its applications and their
+// platforms, or that it has none, or why it is refused.
+func ResultWords(r Result) string {
+	switch {
+	case !r.Inspected && r.Err != nil:
+		return "cannot be read: " + strings.TrimSuffix(strings.SplitN(Message(r.Err), "\n", 2)[0], ".")
+	case !r.Inspected:
+		return ""
+	case !r.HasManifest:
+		return "no soft.toml"
+	case r.Refused != nil:
+		return "soft.toml refused: " + strings.TrimSuffix(strings.SplitN(Message(r.Refused), "\n", 2)[0], ".")
+	case len(r.Apps) == 0:
+		return "soft.toml names no app"
+	}
+	parts := make([]string, 0, len(r.Apps))
+	for _, app := range r.Apps {
+		parts = append(parts, sanitize.Display(app.Name, 80)+" ("+strings.Join(app.Platforms, ", ")+")")
+	}
+	return strings.Join(parts, ", ")
+}
+
+// GitHubTokenStatus says whether a GitHub token is stored in the keyring.
+func (a *App) GitHubTokenStatus(ctx context.Context) (bool, error) {
+	return a.githubKeyring.Status(ctx)
+}
+
+// SetGitHubToken stores the GitHub token in the keyring, replacing the one before. The token is
+// logged nowhere.
+func (a *App) SetGitHubToken(ctx context.Context, token string) error {
+	if err := a.githubKeyring.Set(ctx, token); err != nil {
+		return err
+	}
+	a.log.Info("a GitHub token was stored in the keyring")
+	return nil
+}
+
+// RemoveGitHubToken removes the GitHub token from the keyring and says whether there was one.
+func (a *App) RemoveGitHubToken(ctx context.Context) (bool, error) {
+	removed, err := a.githubKeyring.Remove(ctx)
+	if err != nil {
+		return false, err
+	}
+	if removed {
+		a.log.Info("the GitHub token was removed from the keyring")
+	}
+	return removed, nil
+}

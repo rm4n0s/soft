@@ -15,6 +15,7 @@ Every error Tag has a test that asserts its route (CLAUDE.md "Definition of done
 - `ProxyZipFailed`: writing an entry of a zip into a `bytes.Buffer` does not fail
 - `ProxyZipCloseFailed`: closing a zip whose writer is a `bytes.Buffer` does not fail
 - `SoftJSONFailed`: `json.MarshalIndent` of the list holds only strings, booleans and slices of strings, which always encode
+- `SoftSearchJSONFailed`: the results as JSON hold only strings, numbers, booleans and slices and pointers of them, which always encode
 - `InstanceChmodFailed`: `chmod` of a socket that the program has just made in its own folder does not fail
 - `InstanceCloseFailed`: closing a Unix listener that is open does not fail, and `Close` closes it once
 - `InstanceDeadlineFailed`: setting the deadline of a Unix connection that was just made does not fail

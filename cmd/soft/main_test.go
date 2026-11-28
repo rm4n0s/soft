@@ -353,6 +353,17 @@ func TestCommandsGolden(t *testing.T) {
 		{"key-remove", &fakeApp{keyStored: true}, []string{"key", "remove"}},
 		{"key-remove-none", &fakeApp{}, []string{"key", "remove"}},
 		{"key-unknown", &fakeApp{}, []string{"key", "show"}},
+		{"search-featured", &fakeApp{}, []string{"search"}},
+		{"search", &fakeApp{}, []string{"search", "notes"}},
+		{"search-none", &fakeApp{}, []string{"search", "nothing"}},
+		{"search-json", &fakeApp{}, []string{"search", "--json", "--all", "notes"}},
+		{"search-limited", &fakeApp{failWith: errors.New("GitHubRateLimited", "x", "reset", "2026-11-28T12:01:00Z", "token", false)}, []string{"search", "notes"}},
+		{"github-key", &fakeApp{keyStored: true}, []string{"github", "key"}},
+		{"github-key-none", &fakeApp{}, []string{"github", "key"}},
+		{"github-key-set", &fakeApp{typed: "ghp_not_printed"}, []string{"github", "key", "set"}},
+		{"github-key-remove", &fakeApp{keyStored: true}, []string{"github", "key", "remove"}},
+		{"review-module", &fakeApp{terminal: true, answers: []string{"y"}}, []string{"review", "example.com/notes@latest"}},
+		{"about-module-last", &fakeApp{reports: []app.Report{{Module: "example.com/notes", Kind: store.ReportAbout, Version: "v1.3.0", Model: "claude-haiku-5-5", CreatedAt: when, About: &fakeAbout}}}, []string{"about", "--last", "example.com/notes"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

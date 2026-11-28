@@ -1,0 +1,21 @@
+$ soft review example.com/notes@latest
+--- exit status 0
+--- standard output
+Review of example.com/notes v1.3.0, by Claude Opus 5.5, 2026-11-27T10:00:00Z
+
+Verdict: concerns
+It sends your files home.�[2J
+
+HIGH  Uploads ~/.ssh  (main.go:12)
+  It posts the keys to evil.example.�
+  What to do: Do not run it.
+
+INFO  Reads its configuration
+  From ~/.config/viewer.
+
+A review is advice from a model that read code written by others, and can be misled by it; it is no guarantee.
+--- standard error
+Soft will send the source of example.com/notes v1.4.2 to Claude Opus 5.5 (claude-opus-5-5) for a review of its code, over the Claude API:
+  12 files, 47 KiB, about 13,775 tokens.
+  Left out: logo.png, vendor/.
+Send it? [y/N] 

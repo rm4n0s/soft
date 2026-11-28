@@ -59,7 +59,7 @@ const (
 )
 
 // SchemaVersion is the version of the schema this Soft writes (user_version).
-const SchemaVersion = 2
+const SchemaVersion = 3
 
 // KindGo is the kind of every program: the column kind is kept for kinds to come.
 const KindGo = "go"
@@ -102,11 +102,24 @@ CREATE TABLE settings (
   value TEXT NOT NULL
 ) STRICT, WITHOUT ROWID;
 ` + reportsTable + `
-PRAGMA user_version = 2;
+PRAGMA user_version = 3;
 `
 
-// reportsTable is the table of the reports, which version 2 added.
+// reportsTable is the table of the reports by module, which version 3 made of version 2's
+// reports by program: a module's report is kept whether it is installed or not (D39).
 const reportsTable = `
+CREATE TABLE reports (
+  module     TEXT NOT NULL,
+  kind       TEXT NOT NULL,
+  version    TEXT NOT NULL,
+  model      TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  report     TEXT NOT NULL,
+  PRIMARY KEY (module, kind)
+) STRICT, WITHOUT ROWID;`
+
+// reportsTableV2 is the table of the reports by program, which version 2 added.
+const reportsTableV2 = `
 CREATE TABLE reports (
   program    TEXT NOT NULL REFERENCES programs(name) ON DELETE CASCADE,
   kind       TEXT NOT NULL,
@@ -121,8 +134,18 @@ CREATE TABLE reports (
 // from 1 to 2. Each runs in one transaction with the change of user_version.
 var migrations = []string{
 	`ALTER TABLE programs RENAME COLUMN go_version TO toolchain;
-ALTER TABLE programs ADD COLUMN kind TEXT NOT NULL DEFAULT 'go';` + reportsTable + `
+ALTER TABLE programs ADD COLUMN kind TEXT NOT NULL DEFAULT 'go';` + reportsTableV2 + `
 PRAGMA user_version = 2;`,
+	// Version 3 keeps the reports by module. Of two programs of one module, the newer report of
+	// each kind is kept.
+	strings.Replace(reportsTable, "CREATE TABLE reports ", "CREATE TABLE reports_by_module ", 1) + `
+INSERT OR IGNORE INTO reports_by_module (module, kind, version, model, created_at, report)
+  SELECT p.module, r.kind, r.version, r.model, r.created_at, r.report
+  FROM reports r JOIN programs p ON p.name = r.program
+  ORDER BY r.created_at DESC;
+DROP TABLE reports;
+ALTER TABLE reports_by_module RENAME TO reports;
+PRAGMA user_version = 3;`,
 }
 
 // busyTimeout is how long a busy database is waited for.
@@ -591,10 +614,10 @@ func (s *Store) SetSetting(ctx context.Context, key, value string) error {
 	return s.commit(tx)
 }
 
-// Report is what the model said about a program: its last review or its last about.
+// Report is what the model said about a module: its last review or its last about.
 type Report struct {
-	// Program is the program's name.
-	Program string
+	// Module is the module's path.
+	Module string
 	// Kind is ReportReview or ReportAbout.
 	Kind string
 	// Version is the program's version whose source was read.
@@ -607,51 +630,50 @@ type Report struct {
 	JSON string
 }
 
-// PutReport keeps a report, replacing the last one of its kind for the program. The program must
-// be in the list.
+// PutReport keeps a report, replacing the last one of its kind for the module, installed or not.
 func (s *Store) PutReport(ctx context.Context, r Report) error {
-	if r.Program == "" || (r.Kind != ReportReview && r.Kind != ReportAbout) || r.Version == "" || r.Model == "" ||
+	if r.Module == "" || (r.Kind != ReportReview && r.Kind != ReportAbout) || r.Version == "" || r.Model == "" ||
 		r.CreatedAt.IsZero() || r.JSON == "" {
-		return errors.New(TagReportInvalid, "a report needs a program, a known kind, a version, a model, a time and its text", "program", r.Program, "kind", r.Kind)
+		return errors.New(TagReportInvalid, "a report needs a module, a known kind, a version, a model, a time and its text", "module", r.Module, "kind", r.Kind)
 	}
 	tx, err := s.begin(ctx)
 	if err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, "INSERT OR REPLACE INTO reports (program, kind, version, model, created_at, report) VALUES (?, ?, ?, ?, ?, ?)",
-		r.Program, r.Kind, r.Version, r.Model, timeText(r.CreatedAt), r.JSON); err != nil {
+	if _, err := tx.ExecContext(ctx, "INSERT OR REPLACE INTO reports (module, kind, version, model, created_at, report) VALUES (?, ?, ?, ?, ?, ?)",
+		r.Module, r.Kind, r.Version, r.Model, timeText(r.CreatedAt), r.JSON); err != nil {
 		_ = tx.Rollback()
-		return errors.NewErr(TagPutReportFailed, err).SetMetadata("path", s.path, "program", r.Program, "kind", r.Kind)
+		return errors.NewErr(TagPutReportFailed, err).SetMetadata("path", s.path, "module", r.Module, "kind", r.Kind)
 	}
 	return s.commit(tx)
 }
 
-// Reports returns the reports of a program, by kind; none for a program without any.
-func (s *Store) Reports(ctx context.Context, program string) ([]Report, error) {
+// Reports returns the reports of a module, by kind; none for a module without any.
+func (s *Store) Reports(ctx context.Context, module string) ([]Report, error) {
 	db, err := s.conn(ctx, false)
 	if err != nil || db == nil {
 		return nil, err
 	}
-	rows, err := db.QueryContext(ctx, "SELECT program, kind, version, model, created_at, report FROM reports WHERE program = ? ORDER BY kind", program)
+	rows, err := db.QueryContext(ctx, "SELECT module, kind, version, model, created_at, report FROM reports WHERE module = ? ORDER BY kind", module)
 	if err != nil {
-		return nil, errors.NewErr(TagReportsFailed, err).SetMetadata("path", s.path, "program", program)
+		return nil, errors.NewErr(TagReportsFailed, err).SetMetadata("path", s.path, "module", module)
 	}
 	defer func() { _ = rows.Close() }()
 	var out []Report
 	for rows.Next() {
 		var r Report
 		var created string
-		err := rows.Scan(&r.Program, &r.Kind, &r.Version, &r.Model, &created, &r.JSON)
+		err := rows.Scan(&r.Module, &r.Kind, &r.Version, &r.Model, &created, &r.JSON)
 		if err == nil {
 			r.CreatedAt, err = time.Parse(time.RFC3339Nano, created)
 		}
 		if err != nil {
-			return nil, errors.NewErr(TagReportRowInvalid, err).SetMetadata("path", s.path, "program", program)
+			return nil, errors.NewErr(TagReportRowInvalid, err).SetMetadata("path", s.path, "module", module)
 		}
 		out = append(out, r)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, errors.NewErr(TagReportsReadFailed, err).SetMetadata("path", s.path, "program", program)
+		return nil, errors.NewErr(TagReportsReadFailed, err).SetMetadata("path", s.path, "module", module)
 	}
 	return out, nil
 }

@@ -241,7 +241,7 @@ func TestInstallFailuresChangeNothing(t *testing.T) {
 			"App.installSteps->App.planMenus->fakeGo.Download.FakeGoDownloadFailed"},
 		{"the manifest is broken", func(f *fixture) {
 			f.go_.modules["github.com/someone/app"].files["v1.0.0"]["soft.toml"] = "[[app]]\nname = \"x\"\n"
-		}, "App.planMenus->For->Read->readApp.ManifestCmdMissing"},
+		}, "App.planMenus->For->Read->parse->readApp.ManifestCmdMissing"},
 		{"an icon is broken", func(f *fixture) {
 			f.go_.modules["github.com/someone/app"].files["v1.0.0"]["packaging/app-48.png"] = "not a png"
 		}, "App.planMenus->Load.IconKindUnknown"},

@@ -49,6 +49,7 @@ const (
 	TagCmdDuplicate         = "ManifestCmdDuplicate"
 	TagIDDuplicate          = "ManifestIDDuplicate"
 	TagModuleDirInvalid     = "ManifestModuleDirInvalid"
+	TagDataTooLarge         = "ManifestDataTooLarge"
 	TagModuleDirUnresolved  = "ManifestModuleDirUnresolved"
 	TagIconPatternTooBroad  = "ManifestIconPatternTooBroad"
 	TagIconPatternDirListed = "ManifestIconPatternDirInvalid"
@@ -133,9 +134,26 @@ func Read(ctx context.Context, moduleDir, modulePath string) (apps []App, warnin
 	if err != nil {
 		return nil, nil, false, err
 	}
+	apps, warnings, err = parse(data, moduleDir, modulePath)
+	return apps, warnings, true, err
+}
+
+// Parse checks the text of a soft.toml that is not in a module's folder (a repository's, read
+// from GitHub): everything Read checks but the icon files, which it does not look for, so that
+// the applications it returns have no Icons.
+func Parse(data []byte, modulePath string) ([]App, []Warning, error) {
+	if len(data) > MaxManifestBytes {
+		return nil, nil, errors.New(TagDataTooLarge, "soft.toml is larger than 64 KiB", "bytes", len(data))
+	}
+	return parse(data, "", modulePath)
+}
+
+// parse reads the text of a soft.toml; the icons are looked for in moduleDir, and not at all
+// without one.
+func parse(data []byte, moduleDir, modulePath string) (apps []App, warnings []Warning, err error) {
 	doc, err := toml.Parse(data)
 	if err != nil {
-		return nil, nil, true, err
+		return nil, nil, err
 	}
 	keys := make([]string, 0, len(doc))
 	for key := range doc {
@@ -149,30 +167,30 @@ func Read(ctx context.Context, moduleDir, modulePath string) (apps []App, warnin
 	}
 	raw, ok := doc["app"]
 	if !ok {
-		return nil, warnings, true, nil
+		return nil, warnings, nil
 	}
 	tables, ok := raw.([]toml.Table)
 	if !ok {
-		return nil, nil, true, errors.New(TagAppsInvalid, "app in soft.toml must be written as [[app]]")
+		return nil, nil, errors.New(TagAppsInvalid, "app in soft.toml must be written as [[app]]")
 	}
 	seenCmd := map[string]bool{}
 	seenID := map[string]bool{}
 	for i, t := range tables {
 		app, w, err := readApp(moduleDir, modulePath, i, t)
 		if err != nil {
-			return nil, nil, true, err
+			return nil, nil, err
 		}
 		if seenCmd[app.Package] {
-			return nil, nil, true, errors.New(TagCmdDuplicate, "two [[app]] in soft.toml have the same cmd", "app", i+1, "package", app.Package)
+			return nil, nil, errors.New(TagCmdDuplicate, "two [[app]] in soft.toml have the same cmd", "app", i+1, "package", app.Package)
 		}
 		if seenID[app.ID] {
-			return nil, nil, true, errors.New(TagIDDuplicate, "two [[app]] in soft.toml have the same id", "app", i+1, "id", app.ID)
+			return nil, nil, errors.New(TagIDDuplicate, "two [[app]] in soft.toml have the same id", "app", i+1, "id", app.ID)
 		}
 		seenCmd[app.Package], seenID[app.ID] = true, true
 		apps = append(apps, app)
 		warnings = append(warnings, w...)
 	}
-	return apps, warnings, true, nil
+	return apps, warnings, nil
 }
 
 // readApp reads the i-th [[app]].
@@ -242,6 +260,9 @@ func readApp(moduleDir, modulePath string, i int, t toml.Table) (App, []Warning,
 	}
 	app.ID = id
 
+	if moduleDir == "" {
+		return app, warnings, nil // Parse: no folder to look for icons in
+	}
 	icons, w, err := iconsOf(moduleDir, t, n)
 	if err != nil {
 		return App{}, nil, err

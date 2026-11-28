@@ -131,9 +131,9 @@ func TestReadRefuses(t *testing.T) {
 		files     map[string]string
 		wantRoute string
 	}{
-		{"app as a table", "[app]\ncmd = \".\"", nil, "Read.ManifestAppsInvalid"},
-		{"app as a key", "app = 1", nil, "Read.ManifestAppsInvalid"},
-		{"a TOML error", "[[app]\n", nil, "Read->Parse->parser.header.TomlTableNameUnterminated"},
+		{"app as a table", "[app]\ncmd = \".\"", nil, "Read->parse.ManifestAppsInvalid"},
+		{"app as a key", "app = 1", nil, "Read->parse.ManifestAppsInvalid"},
+		{"a TOML error", "[[app]\n", nil, "Read->parse->Parse->parser.header.TomlTableNameUnterminated"},
 		{"no cmd", "[[app]]\nname = \"A\"", nil, "readApp.ManifestCmdMissing"},
 		{"cmd not a string", "[[app]]\ncmd = 1\nname = \"A\"", nil, "readApp->stringField.ManifestStringTypeInvalid"},
 		{"cmd without ./", "[[app]]\ncmd = \"cmd/app\"\nname = \"A\"", nil, "readApp.ManifestCmdInvalid"},
@@ -173,8 +173,8 @@ func TestReadRefuses(t *testing.T) {
 		{"an icon that does not exist", "[[app]]\ncmd = \".\"\nname = \"A\"\nicon = \"logo.png\"", nil, "checkIconFile.ManifestIconMissing"},
 		{"an icon that is a folder", "[[app]]\ncmd = \".\"\nname = \"A\"\nicon = \"dir\"", map[string]string{"dir/x": ""}, "checkIconFile.ManifestIconNotFile"},
 		{"a pattern of everything", "[[app]]\ncmd = \".\"\nname = \"A\"\nicons = \"dir/*\"", map[string]string{"dir/x": ""}, "matchPattern.ManifestIconPatternTooBroad"},
-		{"two apps with one cmd", "[[app]]\ncmd = \".\"\nname = \"A\"\n[[app]]\ncmd = \"./\"\nname = \"B\"\nid = \"b\"", nil, "Read.ManifestCmdDuplicate"},
-		{"two apps with one id", "[[app]]\ncmd = \"./a\"\nname = \"A\"\nid = \"x\"\n[[app]]\ncmd = \"./b\"\nname = \"B\"\nid = \"x\"", nil, "Read.ManifestIDDuplicate"},
+		{"two apps with one cmd", "[[app]]\ncmd = \".\"\nname = \"A\"\n[[app]]\ncmd = \"./\"\nname = \"B\"\nid = \"b\"", nil, "Read->parse.ManifestCmdDuplicate"},
+		{"two apps with one id", "[[app]]\ncmd = \"./a\"\nname = \"A\"\nid = \"x\"\n[[app]]\ncmd = \"./b\"\nname = \"B\"\nid = \"x\"", nil, "Read->parse.ManifestIDDuplicate"},
 		{"a manifest too large", "# " + strings.Repeat("x", MaxManifestBytes), nil, "Read->ReadFile.FileTooLarge"},
 	}
 	for _, tt := range tests {
@@ -293,5 +293,29 @@ func TestValidID(t *testing.T) {
 		if got := ValidID(id); got != want {
 			t.Errorf("ValidID(%q) = %v, want %v", id, got, want)
 		}
+	}
+}
+
+func TestParse(t *testing.T) {
+	data := []byte("[[app]]\ncmd = \"./cmd/notes\"\nname = \"Notes\"\nid = \"io.example.Notes\"\nicon = \"packaging/missing.svg\"\nterminal = true\n")
+	apps, warnings, err := Parse(data, "example.com/notes")
+	if err != nil || len(warnings) != 0 {
+		t.Fatalf("Parse() = %v, %v", warnings, err)
+	}
+	if len(apps) != 1 || apps[0].Package != "example.com/notes/cmd/notes" || apps[0].ID != "io.example.Notes" || !apps[0].Terminal || apps[0].Icons != nil {
+		t.Errorf("apps %+v", apps)
+	}
+	refusals := []struct {
+		name, data, route string
+	}{
+		{"too large", "# " + strings.Repeat("x", MaxManifestBytes), "Parse.ManifestDataTooLarge"},
+		{"a name on two lines", "[[app]]\ncmd = \".\"\nname = \"A\\nB\"", "Parse->parse->readApp->checkApp.ManifestNameInvalid"},
+		{"not TOML", "[[app]\n", "Parse->parse->Parse->parser.header.TomlTableNameUnterminated"},
+	}
+	for _, tt := range refusals {
+		t.Run(tt.name, func(t *testing.T) {
+			_, _, err := Parse([]byte(tt.data), "example.com/notes")
+			errtest.Route(t, err, tt.route)
+		})
 	}
 }

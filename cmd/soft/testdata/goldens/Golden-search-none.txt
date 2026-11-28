@@ -1,0 +1,5 @@
+$ soft search nothing
+--- exit status 0
+--- standard output
+GitHub found no repository.
+--- standard error

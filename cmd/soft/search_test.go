@@ -1,0 +1,162 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"testing"
+	"time"
+
+	appErrors "github.com/rm4n0s/errors"
+	"github.com/rm4n0s/soft/internal/app"
+	"github.com/rm4n0s/soft/internal/core/errtest"
+	"github.com/rm4n0s/soft/internal/core/github"
+	"github.com/rm4n0s/soft/internal/core/store"
+)
+
+// fakeResults are the results of the fake's searches: an app of the topic, one whose module is
+// elsewhere, one without soft.toml, one refused, one that could not be read and a hostile one.
+func fakeResults() []app.Result {
+	updated := time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)
+	repo := func(owner, name, description string, stars int) github.Repo {
+		return github.Repo{Owner: owner, Name: name, Description: description, DefaultBranch: "main", Stars: stars, Updated: updated,
+			License: "MIT", Topics: []string{"soft-app"}}
+	}
+	refused := appErrors.New("ManifestCmdInvalid", "x", "app", 1, "cmd", "./../evil")
+	unreachable := appErrors.New("GitHubRawUnreachable", "x")
+	return []app.Result{
+		{Repo: repo("rm4n0s", "soft", "Installs Go applications, with their menu entries", 120), Inspected: true, HasManifest: true,
+			Module: "github.com/rm4n0s/soft", Apps: []app.ResultApp{{Name: "Soft", ID: "io.github.rm4n0s.soft", Platforms: []string{"linux"}}}},
+		{Repo: repo("someone", "notes", "Writes notes", 12), Inspected: true, HasManifest: true, Module: "example.org/notes",
+			Apps: []app.ResultApp{{Name: "Notes", ID: "notes", Platforms: []string{"linux"}}, {Name: "Sync", ID: "sync", Terminal: true, Platforms: []string{"linux"}}}},
+		{Repo: repo("someone", "tool", "", 3), Inspected: true, Module: "github.com/someone/tool"},
+		{Repo: repo("someone", "evil", "", 1), Inspected: true, HasManifest: true, Refused: refused, Module: "github.com/someone/evil"},
+		{Repo: repo("someone", "away", "", 0), Err: unreachable},
+		{Repo: github.Repo{Owner: "someone", Name: "hostile", Description: "Nice\x1b[2J\u202e app", DefaultBranch: "main", Archived: true}, Inspected: true},
+	}
+}
+
+func (f *fakeApp) Featured(context.Context) (app.Results, error) {
+	f.record("featured")
+	if f.failWith != nil {
+		return app.Results{}, f.failWith
+	}
+	return app.Results{Total: 1, Results: fakeResults()[:1]}, nil
+}
+
+func (f *fakeApp) Search(_ context.Context, words string, all bool, page int) (app.Results, error) {
+	f.record("search", fmt.Sprintf("%q %v %d", words, all, page))
+	if f.failWith != nil {
+		return app.Results{}, f.failWith
+	}
+	if words == "nothing" {
+		return app.Results{}, nil
+	}
+	return app.Results{Total: 42, Results: fakeResults()}, nil
+}
+
+func (f *fakeApp) Inspect(_ context.Context, results []app.Result) []app.Result {
+	f.record("inspect", len(results))
+	return results
+}
+
+func (f *fakeApp) GitHubTokenStatus(context.Context) (bool, error) {
+	f.record("githubstatus")
+	return f.keyStored, f.failWith
+}
+
+func (f *fakeApp) SetGitHubToken(_ context.Context, token string) error {
+	f.record("githubset", len(token))
+	return f.failWith
+}
+
+func (f *fakeApp) RemoveGitHubToken(context.Context) (bool, error) {
+	f.record("githubremove")
+	return f.keyStored, f.failWith
+}
+
+func (f *fakeApp) ReviewModule(ctx context.Context, module, version string, confirm app.Confirm, progress app.Progress) (app.Report, error) {
+	f.record("reviewmodule", fmt.Sprintf("%s %q", module, version))
+	q := f.question("", store.ReportReview)
+	q.Module = module
+	ok, err := confirm(ctx, q)
+	if err != nil {
+		return app.Report{}, err
+	}
+	if !ok {
+		return app.Report{}, appErrors.New("ReviewDeclined", "nothing was sent")
+	}
+	return app.Report{Module: module, Kind: store.ReportReview, Version: "v1.3.0", Model: "claude-opus-5-5", CreatedAt: when, Review: &hostileReview}, f.failWith
+}
+
+func (f *fakeApp) AboutModule(ctx context.Context, module, version string, confirm app.Confirm, _ app.Progress) (app.Report, error) {
+	f.record("aboutmodule", fmt.Sprintf("%s %q", module, version))
+	q := f.question("", store.ReportAbout)
+	q.Module = module
+	if _, err := confirm(ctx, q); err != nil {
+		return app.Report{}, err
+	}
+	return app.Report{Module: module, Kind: store.ReportAbout, Version: "v1.3.0", Model: "claude-haiku-5-5", CreatedAt: when, About: &fakeAbout}, f.failWith
+}
+
+func (f *fakeApp) ModuleReports(_ context.Context, module string) ([]app.Report, error) {
+	f.record("modulereports", module)
+	var out []app.Report
+	for _, r := range f.reports {
+		if r.Module == module {
+			out = append(out, r)
+		}
+	}
+	return out, nil
+}
+
+func TestSearchCallsTheApplication(t *testing.T) {
+	tests := []struct {
+		args []string
+		want []string
+	}{
+		{[]string{"search"}, []string{"featured", "inspect 1"}},
+		{[]string{"search", "note", "taking"}, []string{`search "note taking" false 1`, "inspect 6"}},
+		{[]string{"search", "--all"}, []string{`search "" true 1`, "inspect 6"}},
+		{[]string{"github", "key", "set"}, []string{"githubset 9"}},
+		{[]string{"review", "--yes", "example.com/notes@v1"}, []string{`reviewmodule example.com/notes "v1"`}},
+		{[]string{"about", "--yes", "example.com/notes"}, []string{`aboutmodule example.com/notes ""`}},
+		{[]string{"review", "--last", "example.com/notes"}, []string{"modulereports example.com/notes"}},
+	}
+	for _, tt := range tests {
+		f := &fakeApp{typed: "ghp_token"}
+		if _, stderr, status := runOver(t, f, tt.args...); status != 0 {
+			t.Errorf("%q: status %d, %s", tt.args, status, stderr)
+		}
+		got := f.calls[:len(f.calls)-1] // without close
+		if len(got) < len(tt.want) {
+			t.Errorf("%q: calls %q", tt.args, f.calls)
+			continue
+		}
+		got = got[:len(tt.want)]
+		for i := range tt.want {
+			if got[i] != tt.want[i] {
+				t.Errorf("%q: calls %q, want %q", tt.args, f.calls, tt.want)
+				break
+			}
+		}
+	}
+}
+
+func TestGitHubKeyActions(t *testing.T) {
+	open := func(context.Context, app.Options) (application, error) { return &fakeApp{}, nil }
+	tests := []struct {
+		args  []string
+		route string
+	}{
+		{[]string{"github", "token"}, "run.SoftGitHubActionUnknown"},
+		{[]string{"github", "key", "show"}, "run.SoftGitHubKeyActionUnknown"},
+	}
+	for _, tt := range tests {
+		err := run(context.Background(), tt.args, nil, nil, io.Discard, io.Discard, open)
+		errtest.Route(t, err, tt.route)
+		if _, _, status := runOver(t, &fakeApp{}, tt.args...); status != 2 {
+			t.Errorf("%q: status %d, want a usage error", tt.args, status)
+		}
+	}
+}

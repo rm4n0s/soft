@@ -1,0 +1,5 @@
+$ soft search notes
+--- exit status 1
+--- standard output
+--- standard error
+soft: GitHub's limit of searches is reached until 2026-11-28T12:01:00Z. With a GitHub token GitHub allows more: soft github key set.

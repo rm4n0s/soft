@@ -365,29 +365,29 @@ func TestReportsThatCannotBeRead(t *testing.T) {
 	_, a, _ := reviewFixture(t, reviewAnswer)
 	put := func(kind, text string) {
 		t.Helper()
-		if err := a.store.PutReport(ctx, store.Report{Program: "viewer", Kind: kind, Version: "v1.0.0", Model: "m", CreatedAt: time.Now(), JSON: text}); err != nil {
+		if err := a.store.PutReport(ctx, store.Report{Module: "example.com/viewer", Kind: kind, Version: "v1.0.0", Model: "m", CreatedAt: time.Now(), JSON: text}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	put(store.ReportReview, "not json")
 	_, err := a.Reports(ctx, "viewer")
-	errtest.Route(t, err, "App.Reports.ReportUnreadable")
+	errtest.Route(t, err, "App.Reports->App.keptReports.ReportUnreadable")
 	put(store.ReportReview, `{"about":{"summary":"x"},"sent":{}}`)
 	_, err = a.Reports(ctx, "viewer")
-	errtest.Route(t, err, "App.Reports.ReportKindUnknown")
+	errtest.Route(t, err, "App.Reports->App.keptReports.ReportKindUnknown")
 	put(store.ReportReview, `{"review":{"verdict":"run it now","summary":"x","findings":[]},"sent":{}}`)
 	_, err = a.Reports(ctx, "viewer")
-	errtest.Route(t, err, "App.Reports.ReportInvalid")
+	errtest.Route(t, err, "App.Reports->App.keptReports.ReportInvalid")
 	put(store.ReportReview, `{"review":{"verdict":"concerns","summary":"`+strings.Repeat("x", maxKeptReport)+`","findings":[]},"sent":{}}`)
 	_, err = a.Reports(ctx, "viewer")
-	errtest.Route(t, err, "App.Reports.ReportTooLarge")
+	errtest.Route(t, err, "App.Reports->App.keptReports.ReportTooLarge")
 }
 
 func TestKeptReportsAreBoundedAgain(t *testing.T) {
 	ctx := context.Background()
 	_, a, _ := reviewFixture(t, reviewAnswer)
 	long := strings.Repeat("é", maxSummaryRunes+100)
-	if err := a.store.PutReport(ctx, store.Report{Program: "viewer", Kind: store.ReportReview, Version: "v1.0.0", Model: "m", CreatedAt: time.Now(),
+	if err := a.store.PutReport(ctx, store.Report{Module: "example.com/viewer", Kind: store.ReportReview, Version: "v1.0.0", Model: "m", CreatedAt: time.Now(),
 		JSON: `{"review":{"verdict":"concerns","summary":"` + long + `","findings":[]},"sent":{}}`}); err != nil {
 		t.Fatal(err)
 	}

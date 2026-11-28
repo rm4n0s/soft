@@ -97,6 +97,7 @@ var messages = map[string]string{
 
 	// The manifest and the packaging/ layout.
 	"ManifestModuleDirInvalid":      "The module's folder {dir} is not an absolute path.",
+	"ManifestDataTooLarge":          "The soft.toml is larger than 64 KiB.",
 	"ManifestModuleDirUnresolved":   "The module's folder {dir} cannot be read: {cause}.",
 	"ManifestAppsInvalid":           "The module's soft.toml must write its applications as [[app]].",
 	"ManifestStringTypeInvalid":     "The module's soft.toml: {key} of application {app} must be a string.",
@@ -196,6 +197,8 @@ var messages = map[string]string{
 	"OpenProgramNotInstalled":      "No program named {program} is installed by Soft.",
 	"OpenProgramMissing":           "The file of {program} is gone ({path}). Update it to install it again.",
 	"OpenNoTerminal":               "Soft found no terminal to open {program} in. Name one in the setting terminal.command, for example wezterm start --.",
+	"SearchWordsInvalid":           "A search is one line of at most 256 characters.",
+	"GitHubNoModule":               "{repository} has no go.mod that Soft can read, so it cannot be installed.",
 	"GitHubQueryInvalid":           "A search is one line of at most 256 characters.",
 	"GitHubPageInvalid":            "GitHub shows the first 1000 results of a search; there are no more pages.",
 	"GitHubRequestInvalid":         "The address of GitHub's API is not one Soft can use.",
@@ -240,11 +243,12 @@ var messages = map[string]string{
 	"AboutAnswerInvalid":           "Claude's answer about the program is not in the form Soft asked for, so it was not kept.",
 	"ReviewSeverityInvalid":        "Claude's review is not in the form Soft asked for, so it was not kept.",
 	"ReviewProgramNotInstalled":    "No program named {program} is installed by Soft.",
+	"ReviewModulePattern":          "A review or about is of one module, such as github.com/someone/app, not of a pattern with /....",
 	"ReviewEncodeFailed":           "The report of {program} cannot be written down: {cause}.",
-	"ReportUnreadable":             "A kept report of {program} cannot be read: {cause}. Ask again to replace it.",
-	"ReportKindUnknown":            "A kept report of {program} is not what it says it is. Ask again to replace it.",
-	"ReportTooLarge":               "The kept report of {program} is larger than any report Soft keeps; ask for a new one.",
-	"ReportInvalid":                "The kept report of {program} is not in the form Soft keeps; ask for a new one.",
+	"ReportUnreadable":             "A kept report of {module} cannot be read: {cause}. Ask again to replace it.",
+	"ReportKindUnknown":            "A kept report of {module} is not what it says it is. Ask again to replace it.",
+	"ReportTooLarge":               "The kept report of {module} is larger than any report Soft keeps; ask for a new one.",
+	"ReportInvalid":                "The kept report of {module} is not in the form Soft keeps; ask for a new one.",
 
 	// What is sent of a module.
 	"SourceDirInvalid":    "The module's source {dir} cannot be read: it is not a folder.",

@@ -53,6 +53,15 @@ type application interface {
 	About(ctx context.Context, name string, confirm app.Confirm, progress app.Progress) (app.Report, error)
 	Reports(ctx context.Context, name string) ([]app.Report, error)
 	Open(ctx context.Context, name string) (app.Opened, error)
+	ReviewModule(ctx context.Context, module, version string, confirm app.Confirm, progress app.Progress) (app.Report, error)
+	AboutModule(ctx context.Context, module, version string, confirm app.Confirm, progress app.Progress) (app.Report, error)
+	ModuleReports(ctx context.Context, module string) ([]app.Report, error)
+	Featured(ctx context.Context) (app.Results, error)
+	Search(ctx context.Context, words string, all bool, page int) (app.Results, error)
+	Inspect(ctx context.Context, results []app.Result) []app.Result
+	GitHubTokenStatus(ctx context.Context) (bool, error)
+	SetGitHubToken(ctx context.Context, token string) error
+	RemoveGitHubToken(ctx context.Context) (bool, error)
 	Close() error
 }
 
@@ -106,7 +115,8 @@ func isUsageError(err error) bool {
 		return true
 	}
 	appErr, ok := errors.FromError(err)
-	return ok && (appErr.Tag == tagCommandMissing || appErr.Tag == tagCommandUnknown || appErr.Tag == tagArgumentCount || appErr.Tag == tagKeyActionUnknown)
+	return ok && (appErr.Tag == tagCommandMissing || appErr.Tag == tagCommandUnknown || appErr.Tag == tagArgumentCount || appErr.Tag == tagKeyActionUnknown ||
+		appErr.Tag == tagGitHubActionUnknown || appErr.Tag == tagGitHubKeyUnknown)
 }
 
 // usage is the text of soft's help.
@@ -124,10 +134,16 @@ Commands:
   remove <name>...                                  take programs and their menu entries away
   open <name>                                       start an installed program; one without a window
                                                     opens in a terminal
+  search [--all] [--json] [<words>...]              Soft's featured repositories, or GitHub's search of
+                                                    soft-app repositories (--all: all Go ones)
+  github key [set | remove]                         whether a GitHub token is in the keyring; set
+                                                    reads one from standard input and stores it
   settings [<key> [<value>]]                        show or change the settings
-  review [--yes] [--last] <name>                    send a program's source to Claude for a review of
-                                                    its code; --last prints the kept review
-  about [--yes] [--last] <name>                     ask Claude what the program is and who develops it
+  review [--yes] [--last] <name | module[@version]> send a program's or a module's source to Claude
+                                                    for a review of its code; --last prints the kept
+                                                    review
+  about [--yes] [--last] <name | module[@version]>  ask Claude what the program or module is and who
+                                                    develops it
   key [set | remove]                                whether a Claude API key is in the keyring;
                                                     set reads one from standard input and stores it
   version                                           print the version
@@ -264,6 +280,12 @@ func run(ctx context.Context, args []string, env storage.Env, in input, stdout, 
 		max = 2
 	case "key":
 		max = 1
+	case "search":
+		fs.BoolVar(&cf.all, "all", false, "")
+		fs.BoolVar(&cf.json, "json", false, "")
+		max = -1
+	case "github":
+		min, max = 1, 2
 	case "review", "about":
 		fs.BoolVar(&cf.yes, "yes", false, "")
 		fs.BoolVar(&cf.last, "last", false, "")
@@ -292,6 +314,12 @@ func run(ctx context.Context, args []string, env storage.Env, in input, stdout, 
 	}
 	if command == "key" && len(rest) == 1 && rest[0] != "set" && rest[0] != "remove" {
 		return errors.New(tagKeyActionUnknown, "soft key takes set or remove", "action", rest[0])
+	}
+	if command == "github" && rest[0] != "key" {
+		return errors.New(tagGitHubActionUnknown, "soft github takes key", "action", rest[0])
+	}
+	if command == "github" && len(rest) == 2 && rest[1] != "set" && rest[1] != "remove" {
+		return errors.New(tagGitHubKeyUnknown, "soft github key takes set or remove", "action", rest[1])
 	}
 	a, err := open(ctx, flags.Options(program, env))
 	if err != nil {
@@ -334,6 +362,10 @@ func (c *cli) command(ctx context.Context, a application, command string, cf com
 		return c.settings(ctx, a, args)
 	case "key":
 		return c.key(ctx, a, args)
+	case "search":
+		return c.search(ctx, a, cf, args)
+	case "github":
+		return c.githubKey(ctx, a, args[1:])
 	case "review":
 		return c.ask(ctx, a, store.ReportReview, cf, args[0])
 	case "about":

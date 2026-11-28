@@ -1,0 +1,5 @@
+$ soft github key
+--- exit status 0
+--- standard output
+No GitHub token is stored in the keyring. Searches work without one, 10 a minute; store one with: soft github key set
+--- standard error

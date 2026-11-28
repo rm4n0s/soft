@@ -1,0 +1,5 @@
+$ soft github key set
+--- exit status 0
+--- standard output
+The GitHub token is stored in the keyring.
+--- standard error

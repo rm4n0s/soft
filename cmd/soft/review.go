@@ -20,7 +20,11 @@ func (c *cli) confirm(yes bool) app.Confirm {
 			return true, nil
 		}
 		if !c.in.Terminal() {
-			return false, errors.New(tagNotConfirmed, "soft cannot ask without a terminal; give --yes to send", "program", q.Program)
+			name := q.Program
+			if name == "" {
+				name = q.Module
+			}
+			return false, errors.New(tagNotConfirmed, "soft cannot ask without a terminal; give --yes to send", "program", name)
 		}
 		for _, line := range app.QuestionWords(q) {
 			c.warnf("%s\n", line)
@@ -44,11 +48,22 @@ func (c *cli) progressOfModel(e app.Event) {
 	}
 }
 
-// ask runs soft review or soft about: with --last it prints the kept report and sends nothing.
+// ask runs soft review or soft about of an installed program, or of a module (an argument with
+// a slash, and maybe a version): with --last it prints the kept report and sends nothing.
 func (c *cli) ask(ctx context.Context, a application, kind string, cf commandFlags, name string) error {
+	module, version, isModule := "", "", strings.Contains(name, "/")
+	if isModule {
+		module, version, _ = strings.Cut(name, "@")
+	}
 	var report app.Report
 	if cf.last {
-		reports, err := a.Reports(ctx, name)
+		var reports []app.Report
+		var err error
+		if isModule {
+			reports, err = a.ModuleReports(ctx, module)
+		} else {
+			reports, err = a.Reports(ctx, name)
+		}
 		if err != nil {
 			return err
 		}
@@ -68,9 +83,14 @@ func (c *cli) ask(ctx context.Context, a application, kind string, cf commandFla
 		}
 	} else {
 		var err error
-		if kind == store.ReportReview {
+		switch {
+		case isModule && kind == store.ReportReview:
+			report, err = a.ReviewModule(ctx, module, version, c.confirm(cf.yes), c.progressOfModel)
+		case isModule:
+			report, err = a.AboutModule(ctx, module, version, c.confirm(cf.yes), c.progressOfModel)
+		case kind == store.ReportReview:
 			report, err = a.Review(ctx, name, c.confirm(cf.yes), c.progressOfModel)
-		} else {
+		default:
 			report, err = a.About(ctx, name, c.confirm(cf.yes), c.progressOfModel)
 		}
 		if err != nil {

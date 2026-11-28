@@ -31,7 +31,7 @@ func Size(n int64) string {
 // QuestionWords are the lines of the question that a review or about asks before it sends
 // anything: what goes where (docs/SPEC.md §7.5 "Before sending").
 func QuestionWords(q Question) []string {
-	what := "the source of " + safeValue(q.Program) + " " + safeValue(q.Version)
+	what := "the source of " + safeValue(subjectName(q.Program, q.Module)) + " " + safeValue(q.Version)
 	verb := "for a review of its code"
 	if q.Kind == store.ReportAbout {
 		verb = "to find out about it and its developer"
@@ -89,7 +89,7 @@ func ReportHeader(r Report, installed, when string) string {
 	if r.Kind == store.ReportAbout {
 		kind = "About"
 	}
-	line := fmt.Sprintf("%s %s %s, by %s, %s", kind, safeValue(r.Program), safeValue(r.Version), ChoiceWords(r.Model), when)
+	line := fmt.Sprintf("%s %s %s, by %s, %s", kind, safeValue(subjectName(r.Program, r.Module)), safeValue(r.Version), ChoiceWords(r.Model), when)
 	if installed != "" && installed != r.Version {
 		line += " (installed now: " + safeValue(installed) + ")"
 	}
@@ -158,4 +158,13 @@ func kindWords(kind string) string {
 		return " (an organization)"
 	}
 	return ""
+}
+
+// subjectName is how a report or a question names what it is of: the installed program, else the
+// module.
+func subjectName(program, module string) string {
+	if program != "" {
+		return program
+	}
+	return module
 }

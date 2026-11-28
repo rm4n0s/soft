@@ -192,6 +192,7 @@ func helpPage() page {
 		{"a", "find out about the selected program and its developer (asks)"},
 		{"o", "open the selected program (in a new terminal when it needs one)"},
 		{"/", "discover: Soft's featured applications, and a search of GitHub"},
+		{"p", "phones: the apps Soft installed on a phone (Tab chooses the phone)"},
 		{"l", "the whole output of the last install, check, update or remove"},
 		{"s", "settings"},
 		{"?", "these keys"},

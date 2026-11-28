@@ -1,0 +1,20 @@
+Phones  no phones
+
+  No phone is connected. Connect one by USB and turn on USB debugging in its
+  developer options.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+p ask again  ? keys  esc back

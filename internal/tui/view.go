@@ -78,6 +78,14 @@ func (m *Model) render() string {
 		return m.discoverPage()
 	case modeAsk:
 		return m.drawPage(m.questionPage(), 0, [][2]string{{"y", "send"}, {"n", "send nothing"}})
+	case modeAndroidAsk:
+		return m.drawPage(m.androidQuestionPage(), 0, [][2]string{{"y", "build and install"}, {"n", "build nothing"}})
+	case modePhones:
+		return m.phonesPage()
+	case modeInstall, modeRemove, modeQuit:
+		if m.base == modePhones {
+			return m.phonesPage()
+		}
 	case modeReport:
 		return m.drawPage(m.reportPage(), m.reportOffset, pageKeys)
 	}
@@ -272,10 +280,14 @@ func (m *Model) lower() []string {
 	var lines []string
 	switch {
 	case m.mode == modeInstall:
-		lines = []string{
-			m.styles.key.Render("Install: ") + m.fieldText(),
-			m.styles.dim.Render(cut("<package>[@<version>], several with spaces, such as github.com/someone/app/cmd/app@latest", m.width)),
+		hint := "<package>[@<version>], several with spaces, such as github.com/someone/app/cmd/app@latest"
+		if m.base == modePhones {
+			hint = "<package>[@<version>] of an application whose soft.toml lists android"
 		}
+		lines = []string{m.styles.key.Render(m.installLabel()) + m.fieldText(), m.styles.dim.Render(cut(hint, m.width))}
+	case m.mode == modeRemove && m.base == modePhones:
+		phone, _ := m.chosenPhone()
+		lines = []string{m.styles.key.Render(cut("Remove "+sanitize.Display(m.removing, maxCell)+" from "+phoneName(phone)+"? Its data on the phone goes with it. y/n", m.width))}
 	case m.mode == modeRemove:
 		lines = []string{m.styles.key.Render(cut("Remove "+sanitize.Display(m.removing, maxCell)+", its menu entry and its icons? y/n", m.width))}
 	case m.mode == modeQuit:
@@ -320,7 +332,7 @@ func (m *Model) progressLines() []string {
 
 // fieldText is the install field's text, its end shown when it is wider than the screen.
 func (m *Model) fieldText() string {
-	room := m.width - len("Install: ") - 1
+	room := m.width - lenCells(m.installLabel()) - 1
 	text := []rune(string(m.field))
 	for lipgloss.Width(string(text)) > room {
 		text = text[1:]
@@ -347,7 +359,7 @@ func (m *Model) cursor() (x, y int, ok bool) {
 		return 0, 0, false
 	}
 	lower := m.lower()
-	return len("Install: ") + lipgloss.Width(m.fieldText()), m.height - footerLines - len(lower), true
+	return lenCells(m.installLabel()) + lipgloss.Width(m.fieldText()), m.height - footerLines - len(lower), true
 }
 
 // footer is the last line: the keys of what the screen shows.
@@ -376,6 +388,7 @@ var listKeys = [][2]string{
 	{"a", "about"},
 	{"o", "open"},
 	{"/", "discover"},
+	{"p", "phones"},
 	{"enter", "details"},
 	{"s", "settings"},
 	{"l", "output"},
@@ -403,4 +416,12 @@ func (m *Model) keys(keys [][2]string) string {
 	k := keys[len(keys)-1]
 	parts = append(parts, m.styles.key.Render(k[0])+" "+m.styles.dim.Render(k[1]))
 	return strings.Join(parts, "  ")
+}
+
+// installLabel is the label of the install field: of the list, or of the Phones page.
+func (m *Model) installLabel() string {
+	if m.base == modePhones {
+		return "Install on phone: "
+	}
+	return "Install: "
 }

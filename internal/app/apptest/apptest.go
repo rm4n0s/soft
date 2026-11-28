@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/rm4n0s/soft/internal/app"
+	"github.com/rm4n0s/soft/internal/core/android"
 	"github.com/rm4n0s/soft/internal/core/pkgarg"
 	"github.com/rm4n0s/soft/internal/core/settings"
 	"github.com/rm4n0s/soft/internal/core/storage"
@@ -97,8 +98,18 @@ type Fake struct {
 	// OnFeatured and OnSearch, when set, run in place of the fake's own Featured and Search.
 	OnFeatured func(ctx context.Context) (app.Results, error)
 	OnSearch   func(ctx context.Context, words string, all bool, page int) (app.Results, error)
+	// OnAndroidPhones, OnAndroidInstall, OnAndroidCheck, OnAndroidUpdate, OnAndroidRemove and
+	// OnAndroidOpen, when set, run in place of the fake's own.
+	OnAndroidPhones  func(ctx context.Context) ([]android.Phone, error)
+	OnAndroidInstall func(ctx context.Context, device string, args []string, opts app.AndroidInstallOptions, progress app.Progress) ([]app.AndroidResult, error)
+	OnAndroidCheck   func(ctx context.Context, device string, names []string, progress app.Progress) ([]app.CheckResult, error)
+	OnAndroidUpdate  func(ctx context.Context, device string, names []string, confirm app.AndroidConfirm, progress app.Progress) ([]app.AndroidResult, error)
+	OnAndroidRemove  func(ctx context.Context, device string, names []string, progress app.Progress) ([]string, error)
+	OnAndroidOpen    func(ctx context.Context, device, name string) error
 
 	mu          sync.Mutex
+	phones      []android.Phone
+	phoneApps   map[string][]app.AndroidApp
 	programs    []app.Program
 	programsErr func() error
 	calls       []string

@@ -1,0 +1,24 @@
+Phones  3 phones
+
+● Pixel 9 (PIXEL9A1), Android 15 · ready
+○ Galaxy S24 (R5CX12AB), Android 14 · ready
+○ ZX1G22 · not allowed yet: accept the prompt on the phone
+
+  NAME    VERSION  STATE                      LABEL
+  clock   v1.0.0                              clock
+> editor  v2.3.0   missing                    Editor
+  notes   v1.3.0                              Notes
+  viewer  v1.0.0   update available (v1.1.0)  Viewer
+
+
+
+
+
+
+
+
+
+
+
+installed clock v1.0.0 on Pixel 9
+tab phone  i install  c check  u update  U all  d remove  o open  esc back

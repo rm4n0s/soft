@@ -13,6 +13,7 @@ Keys
   a           find out about the selected program and its developer (asks)
   o           open the selected program (in a new terminal when it needs one)
   /           discover: Soft's featured applications, and a search of GitHub
+  p           phones: the apps Soft installed on a phone (Tab chooses the phone)
   l           the whole output of the last install, check, update or remove
   s           settings
   ?           these keys
@@ -20,5 +21,4 @@ Keys
   q  Ctrl+C   quit (asks while something runs; quitting cancels it)
 
   One install, check, update or remove runs at a time.
-  Soft never installs an update by itself; see s for when it looks for them.
 ↑↓ scroll  esc back  q quit

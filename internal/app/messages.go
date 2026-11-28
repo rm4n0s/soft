@@ -361,6 +361,7 @@ var messages = map[string]string{
 	"GoPackagesCancelled":               "Listing the programs of the module was cancelled.",
 	"ReviewDeclined":                    "Nothing was sent.",
 	"TUIQuestionCancelled":              "The question was cancelled, so nothing was sent.",
+	"TUIAndroidQuestionCancelled":       "The question was cancelled, so nothing was built.",
 	"TUIPickCancelled":                  "The question which programs to install went away with its install.",
 	"GUIQuestionCancelled":              "The question was cancelled, so nothing was sent.",
 	"GUIPickCancelled":                  "The question which programs to install went away with its install.",

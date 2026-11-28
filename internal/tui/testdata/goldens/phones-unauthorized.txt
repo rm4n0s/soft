@@ -1,0 +1,20 @@
+Phones  1 phone
+
+● ZX1G22 · not allowed yet: accept the prompt on the phone
+
+  NAME    VERSION  STATE                      LABEL
+> editor  v2.3.0   missing                    Editor
+  notes   v1.3.0                              Notes
+  viewer  v1.0.0   update available (v1.1.0)  Viewer
+
+
+
+
+
+
+
+
+
+
+
+i install  c check  u update  U all  d remove  o open  p ask again  esc back

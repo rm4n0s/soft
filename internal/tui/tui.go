@@ -11,6 +11,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/rm4n0s/errors"
 	"github.com/rm4n0s/soft/internal/app"
+	"github.com/rm4n0s/soft/internal/core/android"
 	"github.com/rm4n0s/soft/internal/core/settings"
 	"github.com/rm4n0s/soft/internal/core/store"
 )
@@ -46,6 +47,13 @@ type Application interface {
 	GitHubTokenStatus(ctx context.Context) (bool, error)
 	SetGitHubToken(ctx context.Context, token string) error
 	RemoveGitHubToken(ctx context.Context) (bool, error)
+	AndroidPhones(ctx context.Context) ([]android.Phone, error)
+	AndroidApps(ctx context.Context, device string) ([]app.AndroidApp, error)
+	AndroidInstall(ctx context.Context, device string, args []string, opts app.AndroidInstallOptions, progress app.Progress) ([]app.AndroidResult, error)
+	AndroidCheck(ctx context.Context, device string, names []string, progress app.Progress) ([]app.CheckResult, error)
+	AndroidUpdate(ctx context.Context, device string, names []string, confirm app.AndroidConfirm, progress app.Progress) ([]app.AndroidResult, error)
+	AndroidRemove(ctx context.Context, device string, names []string, progress app.Progress) ([]string, error)
+	AndroidOpen(ctx context.Context, device, name string) error
 }
 
 // Options are what a Model is made with.
@@ -90,6 +98,10 @@ const (
 	modeText
 	// modeDiscover: the Discover page.
 	modeDiscover
+	// modePhones: the Phones page.
+	modePhones
+	// modeAndroidAsk: the question before a build for a phone.
+	modeAndroidAsk
 )
 
 // Model is the TUI's state, a tea.Model.
@@ -171,6 +183,14 @@ type Model struct {
 	// disc is the Discover page; back is the page a report's page goes back to.
 	disc discover
 	back mode
+
+	// ph is the Phones page; base is the page that the install field, the remove question and
+	// the quit question are drawn over and go back to: the list or the Phones page.
+	ph   phones
+	base mode
+	// androidQuestion is the question before a build for a phone that waits for its answer, nil
+	// when none.
+	androidQuestion *androidQuestionMsg
 }
 
 // noticeLine is a line of the notice.
@@ -237,6 +257,12 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.receiveQuestion(msg)
 	case pickMsg:
 		return m, m.receivePick(msg)
+	case androidQuestionMsg:
+		return m, m.receiveAndroidQuestion(msg)
+	case phonesMsg:
+		return m, m.receivePhones(msg)
+	case phoneAppsMsg:
+		m.receivePhoneApps(msg)
 	case openedMsg:
 		m.receiveOpened(msg)
 	case discoverMsg:
@@ -330,20 +356,29 @@ func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
 	case modeAsk:
 		m.answer(k == "y")
 		return nil
+	case modeAndroidAsk:
+		m.answerAndroid(k == "y")
+		return nil
 	case modeRemove:
-		m.mode = modeList
-		if k == "y" {
+		m.mode = m.base
+		switch {
+		case k != "y":
+		case m.base == modePhones:
+			return m.startAndroidRemove(m.removing)
+		default:
 			return m.startRemove(m.removing)
 		}
 		return nil
 	case modeQuit:
-		m.mode = modeList
+		m.mode = m.base
 		if k == "y" || k == "ctrl+c" {
 			return m.cancelAndQuit()
 		}
 		switch {
 		case m.question != nil:
 			m.mode = modeAsk // the question still waits for its answer
+		case m.androidQuestion != nil:
+			m.mode = modeAndroidAsk
 		case m.picking != nil:
 			m.mode = modePick
 		}
@@ -372,6 +407,8 @@ func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
 		return m.settingsKey(k)
 	case modeDiscover:
 		return m.discoverKey(msg)
+	case modePhones:
+		return m.phonesKey(k)
 	}
 	switch k {
 	case "q":
@@ -403,6 +440,8 @@ func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
 		}
 	case "/":
 		return m.openDiscover()
+	case "p":
+		return m.openPhones()
 	case "?":
 		m.mode, m.helpOffset = modeHelp, 0
 	case "i", "c", "u", "U", "d", "r", "a":
@@ -417,7 +456,7 @@ func (m *Model) pageKey(k string, offset *int, lines int, follow bool) tea.Cmd {
 	opener := map[mode]string{modeOutput: "l", modeHelp: "?", modeDetails: "enter"}
 	if k == "esc" || k == opener[m.mode] {
 		from := m.mode
-		m.mode = modeList
+		m.mode = m.base
 		if from == modeReport && m.back == modeDiscover {
 			m.mode = modeDiscover // a report of a search's result goes back to the results
 		}
@@ -497,13 +536,16 @@ func (m *Model) cancelAndQuit() tea.Cmd {
 func (m *Model) installKey(msg tea.KeyPressMsg) tea.Cmd {
 	switch msg.String() {
 	case "esc":
-		m.mode = modeList
+		m.mode = m.base
 	case "enter":
 		args := fields(string(m.field))
 		if len(args) == 0 {
 			return nil
 		}
-		m.mode = modeList
+		m.mode = m.base
+		if m.base == modePhones {
+			return m.startAndroidInstall(args)
+		}
 		return m.startInstall(args)
 	case "backspace":
 		if len(m.field) > 0 {

@@ -22,6 +22,8 @@ const nothingPicked = "Nothing was picked, so nothing was installed."
 type asks struct {
 	confirm app.Confirm
 	pick    app.Pick
+	// android asks before a build for a phone.
+	android app.AndroidConfirm
 }
 
 // pickMsg is the picking question of the operation id; the packages picked go back on answer,
@@ -121,7 +123,7 @@ func (m *Model) answerPick(packages []string) {
 		m.op.declined = nothingPicked
 	}
 	m.picking = nil
-	m.mode = modeList
+	m.mode = m.base
 }
 
 // pickPage draws the picker: the module, then a checkbox for each program, the selected one
@@ -162,6 +164,8 @@ func (m *Model) pickPage() string {
 type openedMsg struct {
 	opened app.Opened
 	err    error
+	// phone names the phone an app was started on; empty for a program of this computer.
+	phone string
 }
 
 // open returns the command that opens the program name away from the UI thread. Opening is no
@@ -183,6 +187,10 @@ func (m *Model) open(name string) tea.Cmd {
 func (m *Model) receiveOpened(msg openedMsg) {
 	if msg.err != nil {
 		m.fail(msg.err)
+		return
+	}
+	if msg.phone != "" {
+		m.notice = []noticeLine{{text: "Started " + sanitize.Display(msg.opened.Name, maxCell) + " on " + msg.phone + "."}}
 		return
 	}
 	m.notice = []noticeLine{{text: app.OpenWords(msg.opened)}}

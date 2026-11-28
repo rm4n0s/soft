@@ -1,0 +1,45 @@
+{
+  "info": {
+    "arguments": [
+      "devicectl",
+      "device",
+      "info",
+      "apps",
+      "--device",
+      "00008101-000A1B2C3D4E001E",
+      "--bundle-id",
+      "io.example.hello",
+      "--json-output",
+      "/tmp/answer.json"
+    ],
+    "commandType": "devicectl.device.info.apps",
+    "environment": {},
+    "jsonVersion": 5,
+    "outcome": "success",
+    "version": "651.32"
+  },
+  "result": {
+    "apps": [
+      {
+        "appClip": false,
+        "builtByDeveloper": true,
+        "bundleIdentifier": "io.example.hello",
+        "bundleVersion": "1.0.0",
+        "containerAccessible": true,
+        "defaultApp": false,
+        "hidden": false,
+        "internalApp": false,
+        "name": "Hello",
+        "removable": true,
+        "url": "file:///private/var/containers/Bundle/Application/3B893B62-D34C-4A38-94DE-0D7FE8F23923/HelloDev.app/",
+        "version": "1.0.0"
+      }
+    ],
+    "defaultAppsIncluded": false,
+    "deviceIdentifier": "11111111-2222-4333-8444-555555555555",
+    "hiddenAppsIncluded": false,
+    "internalAppsIncluded": false,
+    "matchingBundleIdentifier": "io.example.hello",
+    "removableAppsIncluded": true
+  }
+}

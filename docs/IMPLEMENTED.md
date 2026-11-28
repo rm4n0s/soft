@@ -755,3 +755,32 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Manual checks**: none
 - **Glutter issues**: none
 
+## Step 17.2: Xcode, the devices and the team
+- **Date**: 2026-11-28
+- **Branch**: feat/step-17.2-xcode-devices
+- **Summary**: The new package `internal/core/ios` is the only one that starts Xcode's programs, `/usr/bin/security` for certificates and profiles, and `/usr/bin/open` for the Simulator app (archtest rule 6). It provides:
+  - `Find`;
+  - `Devices`: devicectl's JSON, read from its `properties` and falling back to the deprecated fields, giving the states of §23.2; the iPhone and iPad Simulators of the newest iOS runtime, and those kept;
+  - `Boot`, `AppInstalled`, `Install`, `Uninstall` and `Launch`. `Launch` detects an app whose developer is not trusted yet (`IOSLaunchUntrusted`) from the error chain of devicectl's answer;
+  - `Teams`: the public Apple Development certificates, read with `crypto/x509`, so the keychain never asks for a password;
+  - `ReadProfile` and `Profile.Check`;
+  - a property-list reader of Soft's own, with limits.
+
+  Every devicectl command writes its answer to a file of the work folder, and the file is removed after it is read. `Exec` runs each program in its own process group. `ios/iostest` is a fake Xcode:
+  - devices and Simulators in every state, with their apps and refusals;
+  - certificates and profiles made by the test;
+  - the developer not trusted yet.
+
+  The spec §7.7 now names `--json-output`, the words of a refusal, the `IOSPlist…` Tags, and the fact that `simctl uninstall` of an app that is not there never ends.
+- **Decisions**: none new.
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests as a release build, error tags).
+- **Tests**:
+  - `TestDevicesAsXcodeListsThem`: the recordings of this Mac's devicectl and simctl in `testdata`, with the names, UDIDs and paths made up, including Developer Mode off;
+  - `TestDeviceStates`, `TestOnlyTheNewestSimulatorsAndThoseKept`, `TestHostileDevices`, `TestDevicesRefuse`, `TestBoot`;
+  - `TestAnAppOnADevice` and `TestAnAppOnASimulator` (each command as sent), `TestAppsAsXcodeAnswers` (the recorded refusal of an untrusted launch), `TestTheRefusalsOfADevice`, `TestTheRefusalsOfASimulator`, `TestCancelled`, `TestArgumentsSoftDoesNotGive`;
+  - `TestTeams`, `TestReadProfile`, `TestReadProfileRefuses`, `TestReadPlist`, `TestReadPlistRefuses`;
+  - `TestExec`, `TestSupported`, `TestSimulatorSupported`.
+- **Proof**: none (the step has no proof item). Outside the tests, on the real iPhone 12 (iOS 18.7.3) with a free team, a probe app was built, installed and, once the user had trusted the developer, launched by devicectl. Before the trust, the launch was refused with exactly the error that `IOSLaunchUntrusted` detects.
+- **Manual checks**: none
+- **Glutter issues**: none
+

@@ -27,16 +27,15 @@ type profilesState struct {
 	removing string
 }
 
-// profileForm is the form of a profile: its login, a token (never drawn, overwritten when the
-// form closes) and, for a profile with a token, whether to remove it.
+// profileForm is the form of a profile: its login and a token (never drawn, overwritten when the
+// form closes). A stored token is removed from the list, with t.
 type profileForm struct {
 	// editing is the login of the edited profile; empty when one is added.
 	editing  string
 	hasToken bool
 	login    []rune
 	token    []rune
-	remove   bool
-	// focus is the field the keys type into: 0 the login, 1 the token, 2 the remove switch.
+	// focus is the field the keys type into: 0 the login, 1 the token.
 	focus int
 }
 
@@ -114,6 +113,14 @@ func (m *Model) profilesKey(k string) tea.Cmd {
 			p.removing = pr.Login
 			m.mode = modeProfileRemove
 		}
+	case "t":
+		// The selected profile's token goes at once (docs/SPEC.md D47).
+		if pr, ok := m.selectedProfile(); ok && pr.HasToken {
+			login := pr.Login
+			return m.changeProfiles("removed the token of "+login, func() error {
+				return m.app.EditProfile(m.ctx, login, app.ProfileEdit{RemoveToken: true})
+			})
+		}
 	}
 	return nil
 }
@@ -140,10 +147,7 @@ func (m *Model) profileRemoveKey(k string) tea.Cmd {
 // profileFormKey handles a key in the profile form.
 func (m *Model) profileFormKey(msg tea.KeyPressMsg) tea.Cmd {
 	f := m.prof.form
-	fields := 2
-	if f.hasToken {
-		fields = 3
-	}
+	const fields = 2
 	switch msg.String() {
 	case "esc":
 		m.closeProfileForm()
@@ -165,10 +169,6 @@ func (m *Model) profileFormKey(msg tea.KeyPressMsg) tea.Cmd {
 				f.token[len(f.token)-1] = 0
 				f.token = f.token[:len(f.token)-1]
 			}
-		}
-	case "space":
-		if f.focus == 2 {
-			f.remove = !f.remove
 		}
 	case "ctrl+u":
 		switch f.focus {
@@ -216,12 +216,12 @@ func (m *Model) closeProfileForm() {
 func (m *Model) saveProfileForm() tea.Cmd {
 	f := m.prof.form
 	login, token := string(f.login), string(f.token)
-	editing, remove := f.editing, f.remove && f.hasToken
+	editing := f.editing
 	m.closeProfileForm()
 	if editing == "" {
 		return m.changeProfiles("added the profile "+login, func() error { return m.app.AddProfile(m.ctx, login, token) })
 	}
-	edit := app.ProfileEdit{Token: token, RemoveToken: remove && token == ""}
+	edit := app.ProfileEdit{Token: token}
 	if login != editing {
 		edit.Login = login
 	}
@@ -292,6 +292,9 @@ func (m *Model) profilesPage() string {
 	default:
 		lines = append(lines, m.profileListLines()...)
 		keys = [][2]string{{"a", "add"}, {"e", "edit"}, {"d", "remove"}, {"esc", "back"}}
+		if pr, ok := m.selectedProfile(); ok && pr.HasToken {
+			keys = [][2]string{{"a", "add"}, {"e", "edit"}, {"t", "remove token"}, {"d", "remove"}, {"esc", "back"}}
+		}
 		if len(p.list) == 0 {
 			keys = [][2]string{{"a", "add"}, {"esc", "back"}}
 		}
@@ -366,7 +369,7 @@ func (m *Model) profileFormLines() []string {
 	}
 	tokenHint := "optional: lists the private repositories too; kept in the keyring"
 	if f.hasToken {
-		tokenHint = "empty keeps the stored token; a new one replaces it"
+		tokenHint = "empty keeps it; a new one replaces it; t on the list removes it"
 	}
 	lines := []string{
 		m.styles.heading.Render(cut(heading, m.width)),
@@ -375,13 +378,6 @@ func (m *Model) profileFormLines() []string {
 		m.styles.dim.Render(cut("    a GitHub user's or organization's login, such as rm4n0s", m.width)),
 		cut(mark(1)+m.styles.key.Render("Token: ")+strings.Repeat("•", len(f.token))+cursor(1), m.width),
 		m.styles.dim.Render(cut("    "+tokenHint, m.width)),
-	}
-	if f.hasToken {
-		box := "[ ]"
-		if f.remove {
-			box = "[x]"
-		}
-		lines = append(lines, cut(mark(2)+box+" Remove the stored token", m.width), m.styles.dim.Render(cut("    space ticks", m.width)))
 	}
 	return lines
 }

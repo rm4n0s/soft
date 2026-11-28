@@ -54,9 +54,15 @@ func TestProfilesGolden(t *testing.T) {
 		t.Errorf("the page after the add:\n%s", h.screen())
 	}
 	h.press("down") // someone, who has a token
+	if !strings.Contains(h.screen(), "t remove token") {
+		t.Errorf("the keys of a profile with a token lack t:\n%s", h.screen())
+	}
 	h.press("e")
 	golden(t, "profiles-edit", h.screen())
-	h.press("tab", "tab", "space", "enter")
+	h.press("esc", "t") // t on the list removes the token at once
+	if !strings.Contains(h.screen(), "Removed the token of someone.") {
+		t.Errorf("the page after t:\n%s", h.screen())
+	}
 	h.press("d")
 	golden(t, "profiles-remove", h.screen())
 	h.press("y")
@@ -78,12 +84,14 @@ func TestProfilesKeys(t *testing.T) {
 	h.press("backspace", "backspace", "backspace", "backspace", "backspace", "backspace", "backspace")
 	h.typeText("other")
 	h.press("enter")
-	h.press("a", "esc")                             // a form closed with Esc changes nothing
-	h.press("d", "n")                               // a question answered no keeps the profile
-	h.press("e", "shift+tab", "space", "shift+tab") // the remove switch ticked, then the token
+	h.press("a", "esc")       // a form closed with Esc changes nothing
+	h.press("d", "n")         // a question answered no keeps the profile
+	h.press("t")              // removes the token of other
+	h.press("t")              // other has no token left: nothing to remove
+	h.press("e", "shift+tab") // from the login back to the token
 	h.typeText("ghp_new")
-	h.press("enter") // a new token wins over the remove switch
-	want := []string{"FromProfiles", `EditProfile someone other`, "EditProfile other  token"}
+	h.press("enter")
+	want := []string{"FromProfiles", `EditProfile someone other`, "EditProfile other  no token", "EditProfile other  token"}
 	if got := changes(fake); !slices.Equal(got, want) {
 		t.Errorf("calls %q, want %q", got, want)
 	}

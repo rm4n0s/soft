@@ -490,3 +490,13 @@ The user, 2026-11-28: "I have put a github token for rm4n0s profile and it doesn
 - **Tasks**: `keyring`: a prompt is answered within `PromptTimeout` (2 minutes) or dismissed, `KeyringPromptTimedOut`. `app`: `Results.Tokens` (`TokenFound`: each token's results and private ones) and `TokenFoundWords`. `gsoft`: "· token" on a profile's chip, a line in its dialog that says whether a token is stored, a line while a change of the profiles runs, and what each token reads under the chips (a warning when none). `tsoft` and `soft search`: what each token reads. The guide says what a token needs.
 - **Tests**: the prompt's time limit (dismissed, by its route); `TokenFound` of the profiles' searches and its words; the goldens of the chips, the dialog and `tsoft`'s Discover; the line while a change runs; `soft search` with tokens.
 - **Finish**: the last step of M14: set `devVersion` to `0.16.0-dev`, publish `v0.15.0`.
+
+## M15: Removing a token
+
+The user, 2026-11-28: "whe checkbox to remove the token+save and not just a remove button ?". Decision D47.
+
+### Step 15.1: Remove a token at once
+- **Read**: SPEC §22.4, D47.
+- **Tasks**: `gsoft`: the profile dialog's switch "Remove the stored token" goes; "Remove the token" on the line that says a token is stored closes the dialog and removes it, saying so. `tsoft`: the form's tick box goes; `t` on the Profiles page removes the selected profile's token (shown in its keys when it has one). The guide.
+- **Tests**: Remove the token removes it at once and says so; a profile without a token has no such button; `t` removes, and does nothing without a token; the goldens of the dialog and the form.
+- **Finish**: the last step of M15: set `devVersion` to `0.17.0-dev`, publish `v0.16.0`.

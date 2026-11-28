@@ -8,8 +8,8 @@ import (
 	"github.com/rm4n0s/soft/internal/app"
 )
 
-// profileRequest is what the profile dialog closes with: the login, a token (empty keeps the
-// stored one, or adds none) and whether to remove the stored token.
+// profileRequest is what the profile dialog closes with: the login and a token (empty keeps the
+// stored one, or adds none) on Save, or removeToken on "Remove the token".
 type profileRequest struct {
 	login, token string
 	removeToken  bool
@@ -56,15 +56,22 @@ func (s *softState) saveProfile(bc m.BuildContext, p app.Profile, req profileReq
 	w := s.Widget()
 	done := "The profile " + safe(req.login) + " was added."
 	change := func(ctx context.Context) error { return w.app.AddProfile(ctx, req.login, req.token) }
-	if p.Login != "" {
-		edit := app.ProfileEdit{Token: req.token, RemoveToken: req.removeToken && req.token == ""}
+	title := "Saving the profile"
+	switch {
+	case p.Login != "" && req.removeToken:
+		title, done = "Removing the token", "The token of "+safe(p.Login)+" was removed."
+		change = func(ctx context.Context) error {
+			return w.app.EditProfile(ctx, p.Login, app.ProfileEdit{RemoveToken: true})
+		}
+	case p.Login != "":
+		edit := app.ProfileEdit{Token: req.token}
 		if req.login != p.Login {
 			edit.Login = req.login
 		}
 		done = "The profile " + safe(p.Login) + " was changed."
 		change = func(ctx context.Context) error { return w.app.EditProfile(ctx, p.Login, edit) }
 	}
-	s.changeProfiles(bc, "Saving the profile", done, change)
+	s.changeProfiles(bc, title, done, change)
 }
 
 // askRemoveProfile asks whether to remove a profile, and removes it.
@@ -173,8 +180,8 @@ func (s *softState) buildProfiles(bc m.BuildContext) m.Widget {
 	return m.NewColumn(rows, m.ColumnOpts{CrossAxisAlignment: m.CrossAxisAlignmentStart, MainAxisSize: m.MainAxisSizeMin})
 }
 
-// profileDialog asks for a profile's login and token, and for a profile with a token whether to
-// remove it.
+// profileDialog asks for a profile's login and token; a profile with a token has "Remove the
+// token", which removes it at once.
 type profileDialog struct {
 	m.StatefulWidget
 	// profile is the edited profile; an empty login adds one.
@@ -188,7 +195,6 @@ func (d *profileDialog) CreateState() m.State { return &profileDialogState{} }
 type profileDialogState struct {
 	m.StateOf[*profileDialog]
 	login, token *m.TextEditingController
-	removeToken  bool
 }
 
 // InitState makes the controllers of the fields, the login's with the edited profile's.
@@ -215,7 +221,7 @@ func (s *profileDialogState) submit(bc m.BuildContext) {
 	}
 	token := strings.TrimSpace(s.token.Text())
 	s.token.SetText("")
-	m.NavigatorPop(bc, profileRequest{login: login, token: token, removeToken: s.removeToken})
+	m.NavigatorPop(bc, profileRequest{login: login, token: token})
 }
 
 // Build builds the dialog.
@@ -244,29 +250,29 @@ func (s *profileDialogState) Build(bc m.BuildContext) m.Widget {
 	})
 	stored := "No token is stored: Discover lists its public repositories."
 	if p.HasToken {
-		stored = "A token is stored in the keyring. It is never shown: the field below stays empty."
+		stored = "A token is stored in the keyring (it is never shown)."
 	}
 	var fields []m.Widget
 	if p.Login != "" {
-		fields = append(fields, m.NewRow([]m.Widget{
+		row := []m.Widget{
 			m.NewIcon(m.Icons.Key(), m.IconOpts{Size: m.Some(18.0)}),
 			m.NewSizedBox(nil, m.SizedBoxOpts{Width: m.Some(8.0)}),
-			m.NewFlexible(m.NewText(stored)),
-		}), m.NewSizedBox(nil, m.SizedBoxOpts{Height: m.Some(12.0)}))
+			m.NewExpanded(m.NewText(stored)),
+		}
+		if p.HasToken {
+			row = append(row, m.NewSizedBox(nil, m.SizedBoxOpts{Width: m.Some(8.0)}),
+				m.NewOutlinedButtonIcon(func() {
+					s.token.SetText("")
+					m.NavigatorPop(bc, profileRequest{login: p.Login, removeToken: true})
+				}, m.NewText("Remove the token"), m.OutlinedButtonIconOpts{Icon: m.NewIcon(m.Icons.DeleteOutline())}))
+		}
+		fields = append(fields, m.NewRow(row), m.NewSizedBox(nil, m.SizedBoxOpts{Height: m.Some(12.0)}))
 	}
 	fields = append(fields,
 		m.NewTextField(m.TextFieldOpts{Controller: s.login, Autofocus: true, Decoration: &loginDecoration, MaxLength: m.Some(39), OnSubmitted: func(string) { s.submit(bc) }}),
 		m.NewSizedBox(nil, m.SizedBoxOpts{Height: m.Some(8.0)}),
 		m.NewTextField(m.TextFieldOpts{Controller: s.token, ObscureText: true, Decoration: &tokenDecoration, OnSubmitted: func(string) { s.submit(bc) }}),
 	)
-	if p.HasToken {
-		fields = append(fields, m.NewSizedBox(nil, m.SizedBoxOpts{Height: m.Some(8.0)}),
-			m.NewSwitchListTile(s.removeToken, func(v bool) { s.SetState(func() { s.removeToken = v }) }, m.SwitchListTileOpts{
-				Title:          m.NewText("Remove the stored token"),
-				Subtitle:       m.NewText("Discover then lists the public repositories only"),
-				ContentPadding: m.NewEdgeInsetsAll(0),
-			}))
-	}
 	return m.NewAlertDialog(m.AlertDialogOpts{
 		Title:   m.NewText(title),
 		Content: m.NewSizedBox(m.NewColumn(fields, m.ColumnOpts{MainAxisSize: m.MainAxisSizeMin}), m.SizedBoxOpts{Width: m.Some(460.0)}),

@@ -721,3 +721,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: none (the step has no proof item)
 - **Manual checks**: pending, see docs/MANUAL-CHECKS.md (the token of rm4n0s on the real keyring)
 - **Glutter issues**: none
+
+## Step 15.1: Remove a token at once
+- **Date**: 2026-11-28
+- **Branch**: feat/step-15.1-remove-token
+- **Summary**: `gsoft`: the profile dialog has no switch "Remove the stored token"; the line that says a token is stored has "Remove the token", which closes the dialog and removes the token at once ("Removing the token…" while the keyring works, then "The token of someone was removed."); a profile without a token has no such button; Save sets or replaces a token, or renames. `tsoft`: the form has no tick box; `t` on the Profiles page removes the selected profile's token at once (the keys show `t remove token` for a profile with one; without one, `t` does nothing); the form's hint says so. The guide says how.
+- **Decisions**: D47.
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests as a release build, error tags).
+- **Tests**: `TestTheProfilesButtons` (gui: Remove the token at once, its snack, the dialog closed, no button without a token, then a rename with Save), `TestProfilesGolden` and `TestProfilesKeys` (tui: `t` removes and says so, does nothing without a token, its key shown); the goldens `profile-edit` (light and dark) and `profiles-edit` were looked at.
+- **Proof**: none (the step has no proof item)
+- **Manual checks**: none
+- **Glutter issues**: none

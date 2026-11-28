@@ -89,9 +89,25 @@ func TestTheProfilesButtons(t *testing.T) {
 	}
 	finds(t, tester, "The profile acme was added.")
 
+	// "Remove the token" removes it at once, with no Save.
 	tap(tester, gluttertest.ByText("someone · token"))
+	tap(tester, gluttertest.ByText("Remove the token"))
+	testutil.Settle(t, tester, func() bool {
+		return !s.disc.loading && s.disc.saving == "" && slices.ContainsFunc(s.disc.profiles, func(p app.Profile) bool { return p.Login == "someone" && !p.HasToken })
+	})
+	// The snack of the add goes first: snacks wait their turn.
+	testutil.WaitFor(t, tester, "the snack of the removed token", func() bool {
+		tester.Pump(500 * time.Millisecond)
+		return tester.Exists(gluttertest.ByText("The token of someone was removed."))
+	})
+	if tester.Exists(gluttertest.ByType[*profileDialog]()) {
+		t.Error("the dialog stays open after Remove the token")
+	}
+	tap(tester, gluttertest.ByText("someone"))
+	if tester.Exists(gluttertest.ByText("Remove the token")) {
+		t.Error("a profile without a token has Remove the token")
+	}
 	tester.EnterText(gluttertest.First(fields(tester)), "other")
-	tap(tester, gluttertest.ByText("Remove the stored token"))
 	tap(tester, gluttertest.ByText("Save"))
 	testutil.Settle(t, tester, func() bool {
 		return !s.disc.loading && slices.ContainsFunc(s.disc.profiles, func(p app.Profile) bool { return p.Login == "other" })
@@ -105,7 +121,7 @@ func TestTheProfilesButtons(t *testing.T) {
 	tap(tester, gluttertest.ByText("Remove"))
 	testutil.Settle(t, tester, func() bool { return !s.disc.loading && len(s.disc.profiles) == 2 })
 
-	want := []string{"FromProfiles", "AddProfile acme token", "FromProfiles", "EditProfile someone other no token", "FromProfiles", "RemoveProfile rm4n0s", "FromProfiles"}
+	want := []string{"FromProfiles", "AddProfile acme token", "FromProfiles", "EditProfile someone  no token", "FromProfiles", "EditProfile someone other", "FromProfiles", "RemoveProfile rm4n0s", "FromProfiles"}
 	if got := profileChanges(fake); !slices.Equal(got, want) {
 		t.Errorf("calls %q, want %q", got, want)
 	}

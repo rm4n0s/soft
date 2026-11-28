@@ -5,9 +5,9 @@ Edit the profile someone
 > Login: someone█
     a GitHub user's or organization's login, such as rm4n0s
   Token:
-    empty keeps the stored token; a new one replaces it
-  [ ] Remove the stored token
-    space ticks
+    empty keeps it; a new one replaces it; t on the list removes it
+
+
 
 
 

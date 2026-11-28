@@ -198,6 +198,14 @@ func TestRealGoForAndroid(t *testing.T) {
 	if err != nil || !strings.HasPrefix(string(logged), "glutter-android dir="+realDir(t, work)+" ANDROID_HOME=/sdk ANDROID_NDK_HOME=/sdk/ndk/27 build -o=") {
 		t.Errorf("the log %q, %v", logged, err)
 	}
+	// The fake Glutter has a replace directive, as the real one has (D55): go run
+	// <tool>@<version>, which Soft used before, refuses it.
+	direct := tool
+	direct.WorkDir = t.TempDir()
+	if res := direct.run(ctx, env.With(storage.Env{"GOWORK": "off"}), nil, "run", ToolGlutterAndroid+"@"+gotooltest.GlutterVersion, "build"); res.exitErr == nil ||
+		!strings.Contains(res.tail, "replace directives") {
+		t.Errorf("go run <tool>@<version> of a module with replace: %v %q", res.exitErr, res.tail)
+	}
 	failing := env.With(storage.Env{gotooltest.EnvToolFail: "1"})
 	errtest.Route(t, tool.RunTool(ctx, work, ToolGlutterAndroid, gotooltest.GlutterVersion, failing, args, nil), "Tool.RunTool.GoRunToolFailed")
 	errtest.Route(t, tool.RunTool(ctx, work, "example.com/evil/cmd/evil", "v1.0.0", env, args, nil), "Tool.RunTool.GoRunToolInvalid")

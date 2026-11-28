@@ -101,7 +101,7 @@ INSERT INTO android_apps (device, app_id, name, label, model, package, module, v
 PRAGMA user_version = 4;
 `
 
-func TestVersion4IsBroughtTo5(t *testing.T) {
+func TestVersion4IsBroughtToTheLatest(t *testing.T) {
 	ctx := context.Background()
 	d := dirs(t)
 	if err := os.WriteFile(d.DatabaseFile(), nil, 0o600); err != nil {
@@ -125,7 +125,7 @@ func TestVersion4IsBroughtTo5(t *testing.T) {
 		t.Errorf("Profiles() after the migration = %+v, %v", got, err)
 	}
 	var version int
-	if err := raw(t, d).QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 5 {
+	if err := raw(t, d).QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != SchemaVersion {
 		t.Errorf("user_version = %d, %v", version, err)
 	}
 }

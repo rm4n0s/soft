@@ -36,7 +36,7 @@ func TestDefaults(t *testing.T) {
 			t.Errorf("Lookup(%s) failed", d.Key)
 		}
 	}
-	if !reflect.DeepEqual(keys, []string{TrayEnabled, LoginStart, UpdatesCheck, NotifyUpdates, UITheme, TerminalCommand, LLMModel}) {
+	if !reflect.DeepEqual(keys, []string{TrayEnabled, LoginStart, UpdatesCheck, NotifyUpdates, UITheme, TerminalCommand, IOSTeam, LLMModel}) {
 		t.Errorf("Schema() = %v", keys)
 	}
 }
@@ -157,5 +157,35 @@ func TestTheTextSetting(t *testing.T) {
 	meta := errtest.Route(t, err, "Parse.SettingTextInvalid")
 	if meta["want"] != "one line of at most 200 characters" {
 		t.Errorf("metadata = %v", meta)
+	}
+}
+
+func TestTheTeamSetting(t *testing.T) {
+	if Default().String(IOSTeam) != "" {
+		t.Error("ios.team has a default")
+	}
+	for _, value := range []string{"Q7W3E9R2T5", "ABCDE12345", ""} {
+		text, err := Encode(IOSTeam, value)
+		if err != nil {
+			t.Fatalf("Encode(%q): %v", value, err)
+		}
+		if s, problems := FromSaved(map[string]string{IOSTeam: text}); len(problems) != 0 || s.String(IOSTeam) != value {
+			t.Errorf("%q read back as %q, %v", value, s.String(IOSTeam), problems)
+		}
+		if got, err := Parse(IOSTeam, value); err != nil || got != value {
+			t.Errorf("Parse(%q) = %v, %v", value, got, err)
+		}
+	}
+	for _, value := range []string{"q7w3e9r2t5", "Q7W3E9R2T", "Q7W3E9R2T5X", "Q7W3E9R2T-", " Q7W3E9R2T", "-Q7W3E9R2T"} {
+		_, err := Encode(IOSTeam, value)
+		errtest.Route(t, err, "Encode.SettingInvalid")
+	}
+	_, err := Parse(IOSTeam, "team")
+	if meta := errtest.Route(t, err, "Parse.SettingTextInvalid"); meta["want"] != "ten characters of A-Z and 0-9, or nothing" {
+		t.Errorf("metadata = %v", meta)
+	}
+	// A saved value that no longer fits goes back to the default.
+	if s, problems := FromSaved(map[string]string{IOSTeam: `"--team"`}); len(problems) != 1 || s.String(IOSTeam) != "" {
+		t.Errorf("a bad saved team: %q, %v", s.String(IOSTeam), problems)
 	}
 }

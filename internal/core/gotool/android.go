@@ -30,13 +30,15 @@ const (
 	TagRunToolCancelled     = "GoRunToolCancelled"
 )
 
-// The Android tools that RunTool runs, by the path of their command (docs/SPEC.md §21.1): no
+// The tools that RunTool runs, by the path of their command (docs/SPEC.md §21.1, §23.1): no
 // other program is ever given to go run.
 const (
 	// ToolGlutterAndroid is Glutter's Android tool.
 	ToolGlutterAndroid = "github.com/rm4n0s/glutter/cmd/glutter-android"
 	// ToolGomobile is gomobile.
 	ToolGomobile = "golang.org/x/mobile/cmd/gomobile"
+	// ToolGlutterIOS is Glutter's iOS tool.
+	ToolGlutterIOS = "github.com/rm4n0s/glutter/cmd/glutter-ios"
 )
 
 // maxDepsBytes bounds the answer of go list -deps: a package for each line of a big program.
@@ -137,20 +139,23 @@ func (t Tool) Deps(ctx context.Context, dir, pkg string, env storage.Env, out Ou
 	return deps, nil
 }
 
-// RunTool runs one of the Android tools, at the version the module requires, in dir: go run
-// <tool>@<version> <args>, with the variables of env. tool is ToolGlutterAndroid or
-// ToolGomobile; no argument starts with "-" but Soft's own flags, which carry their values after
-// "=" so that a value is never read as a flag.
+// RunTool runs one of the tools of an application inside dir, the copy of its module, at the
+// version the module requires (docs/SPEC.md D55): go run -mod=mod <tool> <args>, with the
+// variables of env. go run <tool>@<version> is not used: the Go command refuses it for a tool
+// whose module has a replace directive, and Glutter's has one. version is the version the module
+// requires, which errors name. tool is ToolGlutterAndroid, ToolGomobile or ToolGlutterIOS; no
+// argument starts with "-" but Soft's own flags, which carry their values after "=" so that a
+// value is never read as a flag.
 func (t Tool) RunTool(ctx context.Context, dir, tool, version string, env storage.Env, args []string, out Output) error {
-	if tool != ToolGlutterAndroid && tool != ToolGomobile {
-		return errors.New(TagRunToolInvalid, "go run is given no program but the two Android tools", "tool", tool)
+	if tool != ToolGlutterAndroid && tool != ToolGomobile && tool != ToolGlutterIOS {
+		return errors.New(TagRunToolInvalid, "go run is given no program but the Android and iOS tools", "tool", tool)
 	}
 	if !filepath.IsAbs(dir) || bad(version) || !toolArgsValid(args) {
-		return errors.New(TagRunToolArgInvalid, "the folder, version or arguments of an Android tool are not ones Soft gives", "dir", dir, "version", version)
+		return errors.New(TagRunToolArgInvalid, "the folder, version or arguments of a tool are not ones Soft gives", "dir", dir, "version", version)
 	}
 	in := t
 	in.WorkDir = dir
-	res := in.run(ctx, env.With(storage.Env{"GOWORK": "off"}), out, append([]string{"run", tool + "@" + version}, args...)...)
+	res := in.run(ctx, env.With(storage.Env{"GOWORK": "off"}), out, append([]string{"run", "-mod=mod", tool}, args...)...)
 	switch {
 	case ctx.Err() != nil:
 		return errors.NewErr(TagRunToolCancelled, ctx.Err()).SetMetadata("tool", tool)
@@ -162,7 +167,7 @@ func (t Tool) RunTool(ctx context.Context, dir, tool, version string, env storag
 	return nil
 }
 
-// toolArgsValid says whether the arguments of an Android tool are ones Soft gives: each a word
+// toolArgsValid says whether the arguments of a tool are ones Soft gives: each a word
 // without a control character, and each that starts with "-" a flag with its value after "=" (or
 // none).
 func toolArgsValid(args []string) bool {

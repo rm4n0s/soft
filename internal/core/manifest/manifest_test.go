@@ -188,6 +188,11 @@ func TestReadRefuses(t *testing.T) {
 		{"an Android ID with a -", app + "id = \"io.my-app\"\nplatforms = [\"android\"]", nil, "readApp->readPlatforms.ManifestAndroidIDInvalid"},
 		{"an Android ID with an empty part", app + "id = \"io..app\"\nplatforms = [\"android\"]", nil, "readApp->readPlatforms.ManifestAndroidIDInvalid"},
 		{"an Android ID ending in .", app + "id = \"io.app.\"\nplatforms = [\"android\"]", nil, "readApp->readPlatforms.ManifestAndroidIDInvalid"},
+		{"ios without an id", app + "platforms = [\"ios\"]", nil, "readApp->readPlatforms.ManifestIOSIDMissing"},
+		{"a bundle ID of one part", app + "id = \"app\"\nplatforms = [\"ios\"]", nil, "readApp->readPlatforms.ManifestIOSIDInvalid"},
+		{"a bundle ID with an empty part", app + "id = \"io..app\"\nplatforms = [\"ios\"]", nil, "readApp->readPlatforms.ManifestIOSIDInvalid"},
+		{"a bundle ID part starting with -", app + "id = \"io.-app\"\nplatforms = [\"ios\"]", nil, "readApp->readPlatforms.ManifestIOSIDInvalid"},
+		{"a bundle ID with _", app + "id = \"io.my_app\"\nplatforms = [\"ios\"]", nil, "readApp->readPlatforms.ManifestIOSIDInvalid"},
 		{"permissions not a list", app + "id = \"io.app\"\nplatforms = [\"android\"]\nandroid-permissions = \"x\"", nil, "readApp->readPlatforms->listField.ManifestListTypeInvalid"},
 		{"too many permissions", app + "id = \"io.app\"\nplatforms = [\"android\"]\nandroid-permissions = [" + strings.Repeat("\"p\",", MaxPermissions+1) + "]", nil, "readApp->readPlatforms.ManifestTooManyPermissions"},
 		{"an empty permission", app + "id = \"io.app\"\nplatforms = [\"android\"]\nandroid-permissions = [\"\"]", nil, "readApp->readPlatforms.ManifestPermissionInvalid"},
@@ -354,8 +359,11 @@ func TestPlatforms(t *testing.T) {
 		{"android only", app + "id = \"io.example.app\"\nplatforms = [\"android\"]", []string{PlatformAndroid}, nil, nil},
 		{"a platform of a newer Soft", app + "id = \"io.example.app\"\nplatforms = [\"linux\", \"windows\", \"android\", \"linux\"]",
 			[]string{PlatformLinux, PlatformAndroid}, nil, []string{`soft.toml: the platform "windows" of an [[app]] is not known to this Soft and is left out`}},
-		{"only platforms of a newer Soft", app + "platforms = [\"ios\"]", []string{},
-			nil, []string{`soft.toml: the platform "ios" of an [[app]] is not known to this Soft and is left out`}},
+		{"only platforms of a newer Soft", app + "platforms = [\"windows\"]", []string{},
+			nil, []string{`soft.toml: the platform "windows" of an [[app]] is not known to this Soft and is left out`}},
+		{"ios only", app + "id = \"io.example.my-app\"\nplatforms = [\"ios\"]", []string{PlatformIOS}, nil, nil},
+		{"every platform", app + "id = \"io.example.app\"\nplatforms = [\"linux\", \"macos\", \"android\", \"ios\"]",
+			[]string{PlatformLinux, PlatformMacOS, PlatformAndroid, PlatformIOS}, nil, nil},
 		{"no platform", app + "platforms = []", []string{}, nil, nil},
 		{"permissions without android", app + "android-permissions = [\"android.permission.INTERNET\"]", []string{Computer},
 			nil, []string{`soft.toml: android-permissions is left out, since the [[app]] App is not for android`}},
@@ -378,7 +386,7 @@ func TestPlatforms(t *testing.T) {
 			if !reflect.DeepEqual(texts, tt.warnings) {
 				t.Errorf("warnings %q, want %q", texts, tt.warnings)
 			}
-			for _, p := range []string{PlatformLinux, PlatformAndroid} {
+			for _, p := range []string{PlatformLinux, PlatformAndroid, PlatformIOS} {
 				if apps[0].RunsOn(p) != slices.Contains(tt.platforms, p) {
 					t.Errorf("RunsOn(%s) = %v", p, apps[0].RunsOn(p))
 				}

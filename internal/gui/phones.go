@@ -8,6 +8,7 @@ import (
 	m "github.com/rm4n0s/glutter/material"
 	"github.com/rm4n0s/soft/internal/app"
 	"github.com/rm4n0s/soft/internal/core/android"
+	"github.com/rm4n0s/soft/internal/core/ios"
 )
 
 // tagAndroidQuestionCancelled is the error of a question before a build for a phone that the end
@@ -17,116 +18,201 @@ const tagAndroidQuestionCancelled = "GUIAndroidQuestionCancelled"
 // nothingBuilt is what the window says when the question before a build was answered no.
 const nothingBuilt = "Nothing was built."
 
-// phonesState is the state of the Phones page (docs/SPEC.md §21.6).
+// phonesState is the state of the Phones page (docs/SPEC.md §21.6, §23.6).
 type phonesState struct {
-	// loaded says that adb was asked once; loading that it is being asked, seq numbers the
-	// questions so that an older answer is left out.
+	// loaded says that adb and Xcode were asked once; loading that they are being asked, seq
+	// numbers the questions so that an older answer is left out.
 	loaded, loading bool
 	seq             int
 	// list are the phones adb sees; failure the sentence of why they could not be listed.
 	list    []android.Phone
 	failure string
-	// serial is the chosen phone's serial.
-	serial string
-	// apps are the apps Soft installed on the chosen phone; appsFailure why they could not be
-	// read; appsSeq numbers the reads.
+	// iosList are the iOS devices and Simulators Xcode sees, iosFailure why they could not be
+	// listed; iosAsked is false where iOS is not supported, and the page says nothing of it.
+	iosList    []ios.Device
+	iosFailure string
+	iosAsked   bool
+	// chosen is the chosen device's id (device.id).
+	chosen string
+	// apps are the apps Soft installed on the chosen phone, iosApps on the chosen iOS device;
+	// appsFailure why they could not be read; appsSeq numbers the reads.
 	apps        []app.AndroidApp
+	iosApps     []app.IOSApp
 	appsLoaded  bool
 	appsFailure string
 	appsSeq     int
 }
 
-// loadPhones asks adb for the phones on a goroutine, then reads the chosen phone's list. The page
-// asks when it is shown and on Refresh: Soft does not watch USB.
+// device is an Android phone or an iOS device or Simulator of the Phones page.
+type device struct {
+	phone android.Phone
+	ios   ios.Device
+	isIOS bool
+}
+
+// id tells the device from every other of the page, of either kind.
+func (d device) id() string {
+	if d.isIOS {
+		return "ios:" + d.ios.UDID
+	}
+	return "android:" + d.phone.Serial
+}
+
+// usable says whether apps can be installed on the device now.
+func (d device) usable() bool {
+	if d.isIOS {
+		return d.ios.Usable()
+	}
+	return d.phone.State == android.StateDevice
+}
+
+// words names the device in the menu, with its model and system: a Simulator is marked as one.
+func (d device) words() string {
+	if d.isIOS {
+		return app.IOSDeviceWords(d.ios)
+	}
+	return app.PhoneWords(d.phone)
+}
+
+// devices are the page's devices: the Android phones, then the iOS devices and Simulators.
+func (s *softState) devices() []device {
+	out := make([]device, 0, len(s.ph.list)+len(s.ph.iosList))
+	for _, p := range s.ph.list {
+		out = append(out, device{phone: p})
+	}
+	for _, d := range s.ph.iosList {
+		out = append(out, device{ios: d, isIOS: true})
+	}
+	return out
+}
+
+// chosenDevice is the chosen device; ok is false when there is none.
+func (s *softState) chosenDevice() (device, bool) {
+	for _, d := range s.devices() {
+		if d.id() == s.ph.chosen {
+			return d, true
+		}
+	}
+	return device{}, false
+}
+
+// loadPhones asks adb and Xcode for the devices, each on a goroutine, then reads the chosen
+// device's list. The page asks when it is shown and on Refresh: Soft does not watch USB.
 func (s *softState) loadPhones() {
 	w := s.Widget()
 	s.ph.seq++
 	seq := s.ph.seq
 	s.SetState(func() { s.ph.loading = true })
 	var list []android.Phone
+	var devices []ios.Device
+	var androidErr, iosErr error
+	left := 2
+	done := func() {
+		if seq != s.ph.seq {
+			return // an older answer: a newer question was asked since
+		}
+		if left--; left > 0 {
+			return
+		}
+		s.SetState(func() { s.receivePhones(list, devices, androidErr, iosErr) })
+		s.loadPhoneApps()
+	}
 	s.GoErr(func(ctx context.Context) error {
 		var err error
 		list, err = w.app.AndroidPhones(ctx)
 		return err
-	}, func(err error) {
-		if seq != s.ph.seq {
-			return // an older answer: a newer question was asked since
-		}
-		s.SetState(func() {
-			p := &s.ph
-			p.loading, p.loaded = false, true
-			if err != nil {
-				w.opts.Logger.Warn("the phones cannot be listed", "err", err)
-				s.lastErr = err
-				p.failure, p.list, p.serial, p.apps, p.appsFailure = app.Message(err), nil, "", nil, ""
-				return
-			}
-			p.failure, p.list = "", list
-			if _, ok := s.chosenPhone(); !ok {
-				p.serial, p.apps, p.appsLoaded = "", nil, false
-				for _, ph := range list {
-					if ph.State == android.StateDevice {
-						p.serial = ph.Serial // a phone that is ready before one that is not
-						break
-					}
-				}
-				if p.serial == "" && len(list) > 0 {
-					p.serial = list[0].Serial
-				}
-			}
-		})
-		s.loadPhoneApps()
-	})
+	}, func(err error) { androidErr = err; done() })
+	s.GoErr(func(ctx context.Context) error {
+		var err error
+		devices, err = w.app.IOSDevices(ctx)
+		return err
+	}, func(err error) { iosErr = err; done() })
 }
 
-// choosePhone chooses the phone serial and reads its list.
-func (s *softState) choosePhone(serial string) {
-	if serial == s.ph.serial {
+// receivePhones keeps what adb and Xcode said, and chooses a device when the chosen one is gone:
+// one that is ready before one that is not.
+func (s *softState) receivePhones(list []android.Phone, devices []ios.Device, androidErr, iosErr error) {
+	w := s.Widget()
+	p := &s.ph
+	p.loading, p.loaded = false, true
+	p.list, p.failure, p.iosList, p.iosFailure = list, "", devices, ""
+	if androidErr != nil {
+		w.opts.Logger.Warn("the phones cannot be listed", "err", androidErr)
+		s.lastErr = androidErr
+		p.failure, p.list = app.Message(androidErr), nil
+	}
+	e, _ := errors.FromError(iosErr)
+	p.iosAsked = e == nil || e.Tag != ios.TagNotOnThisSystem
+	switch {
+	case !p.iosAsked:
+		p.iosList = nil
+	case iosErr != nil:
+		w.opts.Logger.Warn("the iOS devices cannot be listed", "err", iosErr)
+		s.lastErr = iosErr
+		p.iosFailure, p.iosList = app.Message(iosErr), nil
+	}
+	if _, ok := s.chosenDevice(); ok {
 		return
 	}
-	s.SetState(func() { s.ph.serial, s.ph.apps, s.ph.appsLoaded, s.ph.appsFailure = serial, nil, false, "" })
+	p.chosen, p.apps, p.iosApps, p.appsLoaded, p.appsFailure = "", nil, nil, false, ""
+	all := s.devices()
+	for _, d := range all {
+		if d.usable() {
+			p.chosen = d.id()
+			return
+		}
+	}
+	if len(all) > 0 {
+		p.chosen = all[0].id()
+	}
+}
+
+// choosePhone chooses the device id and reads its list.
+func (s *softState) choosePhone(id string) {
+	if id == s.ph.chosen {
+		return
+	}
+	s.SetState(func() {
+		s.ph.chosen, s.ph.apps, s.ph.iosApps, s.ph.appsLoaded, s.ph.appsFailure = id, nil, nil, false, ""
+	})
 	s.loadPhoneApps()
 }
 
-// loadPhoneApps reads the chosen phone's list on a goroutine.
+// loadPhoneApps reads the chosen device's list on a goroutine.
 func (s *softState) loadPhoneApps() {
 	w := s.Widget()
-	serial := s.ph.serial
-	if serial == "" {
+	d, ok := s.chosenDevice()
+	if !ok {
 		return
 	}
+	id := d.id()
 	s.ph.appsSeq++
 	seq := s.ph.appsSeq
 	var apps []app.AndroidApp
+	var iosApps []app.IOSApp
 	s.GoErr(func(ctx context.Context) error {
 		var err error
-		apps, err = w.app.AndroidApps(ctx, serial)
+		if d.isIOS {
+			iosApps, err = w.app.IOSApps(ctx, d.ios.UDID)
+		} else {
+			apps, err = w.app.AndroidApps(ctx, d.phone.Serial)
+		}
 		return err
 	}, func(err error) {
-		if seq != s.ph.appsSeq || serial != s.ph.serial {
+		if seq != s.ph.appsSeq || id != s.ph.chosen {
 			return
 		}
 		s.SetState(func() {
 			s.ph.appsLoaded = true
 			if err != nil {
-				w.opts.Logger.Warn("the list of a phone cannot be read", "serial", serial, "err", err)
+				w.opts.Logger.Warn("the list of a device cannot be read", "device", id, "err", err)
 				s.lastErr = err
-				s.ph.appsFailure, s.ph.apps = app.Message(err), nil
+				s.ph.appsFailure, s.ph.apps, s.ph.iosApps = app.Message(err), nil, nil
 				return
 			}
-			s.ph.appsFailure, s.ph.apps = "", apps
+			s.ph.appsFailure, s.ph.apps, s.ph.iosApps = "", apps, iosApps
 		})
 	})
-}
-
-// chosenPhone is the chosen phone; ok is false when there is none.
-func (s *softState) chosenPhone() (android.Phone, bool) {
-	for _, p := range s.ph.list {
-		if p.Serial == s.ph.serial {
-			return p, true
-		}
-	}
-	return android.Phone{}, false
 }
 
 // appArg is how an operation names an app of the chosen phone's list: its name, or its ID when
@@ -158,7 +244,7 @@ func appTitle(a app.AndroidApp) string {
 
 // askAndroidInstall opens the install dialog of the chosen phone and installs what it asks for.
 func (s *softState) askAndroidInstall(bc m.BuildContext, phone android.Phone) {
-	result := showDialog(bc, func(bc m.BuildContext) m.Widget { return newInstallDialog(phoneName(phone)) })
+	result := showDialog(bc, func(bc m.BuildContext) m.Widget { return newInstallDialog(phoneName(phone), "android") })
 	s.Go(func(ctx context.Context) {
 		select {
 		case v := <-result:
@@ -267,7 +353,9 @@ func (s *softState) androidOpen(bc m.BuildContext, phone android.Phone, name str
 func (s *softState) androidConfirmOn(bc m.BuildContext, op *operation) app.AndroidConfirm {
 	return func(ctx context.Context, q app.AndroidQuestion) (bool, error) {
 		answer := make(chan bool, 1) // room for the answer: the UI thread never waits
-		s.post(func() { s.askAndroidQuestion(bc, op, q, answer) })
+		s.post(func() {
+			s.askBuildQuestion(bc, op, func(bc m.BuildContext) m.Widget { return androidQuestionDialog(bc, q) }, answer)
+		})
 		select {
 		case yes := <-answer:
 			return yes, nil
@@ -277,10 +365,10 @@ func (s *softState) androidConfirmOn(bc m.BuildContext, op *operation) app.Andro
 	}
 }
 
-// askAndroidQuestion shows the question before a build; "Build and install" answers yes,
-// Cancel or a tap beside the dialog no.
-func (s *softState) askAndroidQuestion(bc m.BuildContext, op *operation, q app.AndroidQuestion, answer chan<- bool) {
-	result := showDialog(bc, func(bc m.BuildContext) m.Widget { return androidQuestionDialog(bc, q) })
+// askBuildQuestion shows the question before a build for a phone or an iOS device, which dialog
+// builds; "Build and install" answers yes, Cancel or a tap beside the dialog no.
+func (s *softState) askBuildQuestion(bc m.BuildContext, op *operation, dialog func(bc m.BuildContext) m.Widget, answer chan<- bool) {
+	result := showDialog(bc, dialog)
 	s.Go(func(ctx context.Context) {
 		select {
 		case v := <-result:
@@ -309,33 +397,47 @@ func androidQuestionDialog(bc m.BuildContext, q app.AndroidQuestion) m.Widget {
 	})
 }
 
-// buildPhones builds the Phones page: its title and bar (the phone, Install on phone…, Check for
-// updates, Refresh), the chosen phone's apps or what stands for them, and the running operation.
+// buildPhones builds the Phones page: its title and bar (the device, Install on phone…, Check
+// for updates, Refresh), the chosen device's apps or what stands for them, and the running
+// operation.
 func (s *softState) buildPhones(bc m.BuildContext) m.Widget {
 	t := m.ThemeOf(bc)
 	p := &s.ph
-	phone, chosen := s.chosenPhone()
+	all := s.devices()
+	d, chosen := s.chosenDevice()
+	muted := t.TextTheme.BodyMedium.CopyWith(m.TextStyleOpts{Color: m.Some(t.ColorScheme.OnSurfaceVariant())})
 	var content m.Widget
 	switch {
-	case p.failure != "":
-		content = s.message(bc, m.Icons.ErrorOutline(), "The phones cannot be listed", p.failure)
 	case !p.loaded:
 		content = m.NewCenter(m.NewCircularProgressIndicator())
-	case len(p.list) == 0:
-		content = s.message(bc, m.Icons.PhoneAndroidOutlined(), "Connect a phone", app.NoPhonesWords+"\nThen press Refresh.")
+	case len(all) == 0 && (p.failure != "" || p.iosFailure != ""):
+		content = s.message(bc, m.Icons.ErrorOutline(), "The phones cannot be listed", strings.Join(s.noDeviceLines(), "\n"))
+	case len(all) == 0:
+		content = s.message(bc, m.Icons.PhoneAndroidOutlined(), "Connect a phone", strings.Join(s.noDeviceLines(), "\n")+"\nThen press Refresh.")
+	case d.isIOS:
+		content = s.iosDeviceApps(bc, d.ios)
 	default:
-		content = s.phoneApps(bc, phone)
+		content = s.phoneApps(bc, d.phone)
 	}
 	header := []m.Widget{m.NewText("Phones", m.TextOpts{Style: t.TextTheme.HeadlineSmall})}
-	if p.loaded && p.failure == "" {
-		header = append(header, m.NewSizedBox(nil, m.SizedBoxOpts{Width: m.Some(12.0)}),
-			m.NewText(plural(len(p.list), "phone", "phones"), m.TextOpts{Style: t.TextTheme.BodyMedium.CopyWith(m.TextStyleOpts{Color: m.Some(t.ColorScheme.OnSurfaceVariant())})}))
+	if p.loaded && (len(all) > 0 || p.failure == "" && p.iosFailure == "") {
+		count := plural(len(all), "phone", "phones")
+		if len(p.iosList) > 0 {
+			count = plural(len(all), "device", "devices")
+		}
+		header = append(header, m.NewSizedBox(nil, m.SizedBoxOpts{Width: m.Some(12.0)}), m.NewText(count, m.TextOpts{Style: muted}))
 	}
 	var install, check func()
-	if chosen {
-		install = s.idle(func() { s.askAndroidInstall(bc, phone) })
+	switch {
+	case chosen && d.isIOS:
+		install = s.idle(func() { s.askIOSInstall(bc, d.ios) })
+		if len(p.iosApps) > 0 {
+			check = s.idle(func() { s.iosCheck(bc, d.ios) })
+		}
+	case chosen:
+		install = s.idle(func() { s.askAndroidInstall(bc, d.phone) })
 		if len(p.apps) > 0 {
-			check = s.idle(func() { s.androidCheck(bc, phone) })
+			check = s.idle(func() { s.androidCheck(bc, d.phone) })
 		}
 	}
 	var refresh func()
@@ -343,16 +445,16 @@ func (s *softState) buildPhones(bc m.BuildContext) m.Widget {
 		refresh = s.loadPhones
 	}
 	var menu m.Widget
-	if len(p.list) > 1 {
-		items := make([]*m.DropdownMenuItem[string], 0, len(p.list))
-		for _, ph := range p.list {
-			items = append(items, m.NewDropdownMenuItem(m.NewText(app.PhoneWords(ph)), m.DropdownMenuItemOpts[string]{Value: m.Some(ph.Serial)}))
+	if len(all) > 1 {
+		items := make([]*m.DropdownMenuItem[string], 0, len(all))
+		for _, d := range all {
+			items = append(items, m.NewDropdownMenuItem(m.NewText(d.words()), m.DropdownMenuItemOpts[string]{Value: m.Some(d.id())}))
 		}
 		menu = m.NewPadding(m.NewEdgeInsetsFromLTRB(24, 8, 24, 0), m.NewAlign(m.NewDropdownButton(items, func(v m.Opt[string]) {
-			if serial, ok := v.Get(); ok {
-				s.choosePhone(serial)
+			if id, ok := v.Get(); ok {
+				s.choosePhone(id)
 			}
-		}, m.DropdownButtonOpts[string]{Value: m.Some(p.serial)}), m.AlignOpts{Alignment: m.AlignmentCenterLeft}))
+		}, m.DropdownButtonOpts[string]{Value: m.Some(p.chosen)}), m.AlignOpts{Alignment: m.AlignmentCenterLeft}))
 	}
 	bar := []m.Widget{
 		m.NewFilledButtonIcon(install, m.NewText("Install on phone…"), m.FilledButtonIconOpts{Icon: m.NewIcon(m.Icons.Add())}),
@@ -365,14 +467,41 @@ func (s *softState) buildPhones(bc m.BuildContext) m.Widget {
 	if menu != nil {
 		children = append(children, menu)
 	}
-	children = append(children,
-		m.NewPadding(m.NewEdgeInsetsFromLTRB(24, 12, 24, 4), m.NewWrap(bar, m.WrapOpts{Spacing: 8, RunSpacing: 8})),
-		m.NewExpanded(content),
-	)
+	children = append(children, m.NewPadding(m.NewEdgeInsetsFromLTRB(24, 12, 24, 4), m.NewWrap(bar, m.WrapOpts{Spacing: 8, RunSpacing: 8})))
+	if len(all) > 0 {
+		// A listing that failed while the other listed devices: said under the bar, dimmed.
+		for _, failure := range []string{p.failure, p.iosFailure} {
+			if failure != "" {
+				children = append(children, m.NewPadding(m.NewEdgeInsetsFromLTRB(24, 4, 24, 4), m.NewRow([]m.Widget{
+					m.NewIcon(m.Icons.InfoOutline(), m.IconOpts{Size: m.Some(18.0), Color: m.Some(t.ColorScheme.OnSurfaceVariant())}),
+					m.NewSizedBox(nil, m.SizedBoxOpts{Width: m.Some(12.0)}),
+					m.NewExpanded(m.NewText(failure, m.TextOpts{Style: muted})),
+				})))
+			}
+		}
+	}
+	children = append(children, m.NewExpanded(content))
 	if s.op != nil {
 		children = append(children, s.buildProgress(bc))
 	}
 	return m.NewColumn(children, m.ColumnOpts{CrossAxisAlignment: m.CrossAxisAlignmentStretch})
+}
+
+// noDeviceLines say why the page lists no device: of adb, then of Xcode where iOS is supported.
+func (s *softState) noDeviceLines() []string {
+	p := &s.ph
+	lines := []string{app.NoPhonesWords}
+	if p.failure != "" {
+		lines[0] = p.failure
+	}
+	switch {
+	case !p.iosAsked:
+	case p.iosFailure != "":
+		lines = append(lines, p.iosFailure)
+	default:
+		lines = append(lines, app.NoIOSDevicesWords)
+	}
+	return lines
 }
 
 // phoneApps builds what the page shows of the chosen phone: a sentence when it is not ready, then

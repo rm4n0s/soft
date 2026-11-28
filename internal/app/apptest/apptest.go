@@ -110,6 +110,8 @@ type Fake struct {
 	// OnIOSDevices and OnIOSOpen, when set, run in place of the fake's own.
 	OnIOSDevices func(ctx context.Context) ([]ios.Device, error)
 	OnIOSOpen    func(ctx context.Context, device, name string) error
+	// OnIOSTeam, when set, answers IOSTeam instead of the team SetIOSTeam gave.
+	OnIOSTeam func(ctx context.Context) (app.IOSTeamInfo, error)
 
 	mu          sync.Mutex
 	phones      []android.Phone

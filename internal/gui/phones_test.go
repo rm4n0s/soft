@@ -36,7 +36,7 @@ func phoneCalls(t *testing.T, fake *apptest.Fake, want ...string) {
 	for _, c := range fake.Calls() {
 		switch {
 		case c == "Programs", c == "Settings", c == "KeyStatus", c == "GitHubTokenStatus", c == "SigningKeyStatus", c == "AndroidPhones",
-			strings.HasPrefix(c, "AndroidApps "), strings.HasPrefix(c, "Reports "): // reads
+			c == "IOSDevices", c == "IOSTeam", strings.HasPrefix(c, "AndroidApps "), strings.HasPrefix(c, "IOSApps "), strings.HasPrefix(c, "Reports "): // reads
 		default:
 			got = append(got, c)
 		}
@@ -57,7 +57,7 @@ func openPhones(t *testing.T, tester *gluttertest.Tester, s *softState) {
 func phonesSettle(t *testing.T, tester *gluttertest.Tester, s *softState) {
 	t.Helper()
 	testutil.Settle(t, tester, func() bool {
-		return s.op == nil && !s.reading && s.ph.loaded && !s.ph.loading && (s.ph.serial == "" || s.ph.appsLoaded)
+		return s.op == nil && !s.reading && s.ph.loaded && !s.ph.loading && (s.ph.chosen == "" || s.ph.appsLoaded)
 	})
 }
 
@@ -158,8 +158,8 @@ func TestChoosingAPhone(t *testing.T) {
 	tap(tester, gluttertest.ByType[*m.DropdownButton[string]]())
 	tap(tester, gluttertest.Last(gluttertest.ByText("Galaxy S24 (R5CX12AB), Android 14")))
 	phonesSettle(t, tester, s)
-	if s.ph.serial != apptest.GalaxySerial {
-		t.Fatalf("chosen %q, want the Galaxy", s.ph.serial)
+	if s.ph.chosen != "android:"+apptest.GalaxySerial {
+		t.Fatalf("chosen %q, want the Galaxy", s.ph.chosen)
 	}
 	tap(tester, gluttertest.ByTooltip("Open Notes"))
 	phonesSettle(t, tester, s)
@@ -290,6 +290,7 @@ func openSigningKey(t *testing.T, stored bool) (*gluttertest.Tester, *gluttertes
 	t.Helper()
 	fake := apptest.NewFake(nil)
 	fake.SetSigningKey(stored)
+	fake.SetIOSTeam(app.IOSTeamInfo{Team: apptest.FakeTeam, Found: []string{apptest.FakeTeam}})
 	tester, fd := testutil.NewWithDesktop(t, 900, 2000)
 	s := pump(t, tester, fake)
 	openSettings(t, tester, s)

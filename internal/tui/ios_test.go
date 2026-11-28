@@ -169,7 +169,7 @@ func TestTheRemoveQuestionOfAnIPhone(t *testing.T) {
 func TestOnLinuxThereIsNoIOS(t *testing.T) {
 	fake := phoneFake()
 	fake.OnIOSDevices = func(context.Context) ([]ios.Device, error) {
-		return nil, errors.New(app.TagIOSNotSupported, "iOS apps are built on macOS only")
+		return nil, errors.New(ios.TagNotOnThisSystem, "iOS apps are built on macOS only")
 	}
 	h := iosHarness(t, fake)
 	if strings.Contains(h.screen(), "iPhone") || strings.Contains(h.screen(), "macOS") {

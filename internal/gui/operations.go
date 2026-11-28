@@ -59,7 +59,7 @@ func (s *softState) start(bc m.BuildContext, noun, title string, w work) *operat
 	ctx, cancel := context.WithCancel(context.Background())
 	op := &operation{noun: noun, title: title, ctx: ctx, cancel: cancel}
 	s.SetState(func() { s.op, s.outputOpen = op, false })
-	ask := asks{confirm: s.confirmOn(bc, op), pick: s.pickOn(bc, op), android: s.androidConfirmOn(bc, op)}
+	ask := asks{confirm: s.confirmOn(bc, op), pick: s.pickOn(bc, op), android: s.androidConfirmOn(bc, op), ios: s.iosConfirmOn(bc, op)}
 	var lines []string
 	s.GoErr(func(ctx context.Context) error {
 		ctx, stop := context.WithCancel(ctx)

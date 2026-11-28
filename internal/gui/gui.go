@@ -12,6 +12,7 @@ import (
 	"github.com/rm4n0s/glutter/ui"
 	"github.com/rm4n0s/soft/internal/app"
 	"github.com/rm4n0s/soft/internal/core/android"
+	"github.com/rm4n0s/soft/internal/core/ios"
 	"github.com/rm4n0s/soft/internal/core/settings"
 	"github.com/rm4n0s/soft/internal/core/storage"
 )
@@ -57,6 +58,14 @@ type Application interface {
 	AndroidUpdate(ctx context.Context, device string, names []string, confirm app.AndroidConfirm, progress app.Progress) ([]app.AndroidResult, error)
 	AndroidRemove(ctx context.Context, device string, names []string, progress app.Progress) ([]string, error)
 	AndroidOpen(ctx context.Context, device, name string) error
+	IOSDevices(ctx context.Context) ([]ios.Device, error)
+	IOSApps(ctx context.Context, device string) ([]app.IOSApp, error)
+	IOSInstall(ctx context.Context, device string, args []string, opts app.IOSInstallOptions, progress app.Progress) ([]app.IOSResult, error)
+	IOSCheck(ctx context.Context, device string, names []string, progress app.Progress) ([]app.CheckResult, error)
+	IOSUpdate(ctx context.Context, device string, names []string, confirm app.IOSConfirm, progress app.Progress) ([]app.IOSResult, error)
+	IOSRemove(ctx context.Context, device string, names []string, progress app.Progress) ([]string, error)
+	IOSOpen(ctx context.Context, device, name string) error
+	IOSTeam(ctx context.Context) (app.IOSTeamInfo, error)
 	SigningKeyStatus(ctx context.Context) (bool, error)
 	ExportSigningKey(ctx context.Context, path string) error
 	ImportSigningKey(ctx context.Context, path string, replace bool) error
@@ -223,6 +232,17 @@ type softState struct {
 	// signingStored is its answer, signingFailure why it could not answer.
 	signingKnown, signingStored bool
 	signingFailure              string
+	// teamController is the text of the field of ios.team, teamSynced the value it was last
+	// filled with, as the Terminal field's. team is the team Xcode's certificates and the
+	// setting give; teamKnown says that it was asked, teamFailure why it is not known, and
+	// iosHere that iOS is supported on this system (the iOS group is shown only then); teamErr
+	// is the error of the last question, for the tests of its route.
+	teamController     *m.TextEditingController
+	teamSynced         string
+	team               app.IOSTeamInfo
+	teamKnown, iosHere bool
+	teamFailure        string
+	teamErr            error
 }
 
 // InitState reads the list and the settings; the settings are read again whenever the window
@@ -237,6 +257,8 @@ func (s *softState) InitState() {
 	s.terminalController.AddListener(func() { s.SetState(func() {}) })
 	s.tokenController = m.NewTextEditingController()
 	s.tokenController.AddListener(func() { s.SetState(func() {}) })
+	s.teamController = m.NewTextEditingController()
+	s.teamController.AddListener(func() { s.SetState(func() {}) })
 	s.disc.field = m.NewTextEditingController()
 	s.outputScroll = m.NewScrollController()
 	s.binding = m.WidgetsBindingOf(s.Context())
@@ -296,6 +318,7 @@ func (s *softState) Dispose() {
 	s.keyController.Dispose()
 	s.outputScroll.Dispose()
 	s.terminalController.Dispose()
+	s.teamController.Dispose()
 	s.tokenController.Dispose()
 	s.disc.field.Dispose()
 }
@@ -383,6 +406,7 @@ func (s *softState) buildHome(bc m.BuildContext) m.Widget {
 						s.loadKeyStatus()
 						s.loadTokenStatus()
 						s.loadSigningStatus()
+						s.loadIOSTeam()
 					case pageDiscover:
 						s.openDiscover()
 					case pagePhones:

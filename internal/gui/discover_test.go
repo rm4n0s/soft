@@ -177,10 +177,10 @@ func TestTheGitHubToken(t *testing.T) {
 	openSettings(t, tester, s)
 	testutil.Settle(t, tester, func() bool { return s.tokenKnown })
 	finds(t, tester, "No token is stored: GitHub allows 10 searches a minute. A token needs no scope.")
-	field := gluttertest.Last(gluttertest.ByType[*m.TextField]())
+	field := gluttertest.At(gluttertest.ByType[*m.TextField](), 2) // terminal, key, token, team
 	tester.EnterText(field, token)
 	tester.PumpAndSettle()
-	tap(tester, gluttertest.Last(gluttertest.ByText("Save")))
+	tap(tester, gluttertest.At(gluttertest.ByText("Save"), 2))
 	testutil.Settle(t, tester, func() bool { return s.tokenStored })
 	if fake.GitHubToken() != token || fake.Key() != "" || s.tokenController.Text() != "" {
 		t.Errorf("token %q, key %q, field %q after Save", fake.GitHubToken(), fake.Key(), s.tokenController.Text())

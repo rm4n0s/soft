@@ -490,3 +490,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: [9.3-discover.txt](implemented-proof-images/9.3-discover.txt) (golden)
 - **Manual checks**: none
 - **Glutter issues**: none
+
+## Step 9.4: The desktop app
+- **Date**: 2026-11-28
+- **Branch**: feat/step-9.4-gui
+- **Summary**: the rail has a Discover destination between Programs and Settings. The page has a search field (256 characters at most), a filter chip "All Go repositories" and Refresh; the first time it is opened it reads the featured list (and the results' `soft.toml` and `go.mod`), and it keeps its results while the app runs. Each result is a card: its name and address (shown, never opened), description, a star icon with the stars, last update, license, archived, its apps and their platforms (or "no soft.toml", or why it is refused, in the error color), the module when it differs, and Install, Review… and About…, which are off for a result without a readable `go.mod`. Install goes to the Programs page and installs the module through the picker; Review… and About… ask the same question as for an installed program, naming the module, and show the report in a dialog that leaves the page on Discover. A failure of GitHub, such as its rate limit, is said on the page and logged. Settings has a GitHub group after the language model: whether a token is stored and how many searches GitHub allows, a field that hides what is typed (emptied before the token is stored), Save and Remove.
+- **Decisions**: the operations of a card use the context below the navigator, as the tray's do, because the card is gone when the page changes; the stars are an icon, since a ★ in text depends on the font.
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests as a release build, error tags).
+- **Tests**: goldens of the featured list and of the results, light and dark; the featured list read once and again on Refresh; the chip and a search with no result; a rate limit (route and sentence); an install from a result through the picker; a result without a module (buttons off, the install refused with its sentence); a review and an about of a result and the page after the report; the token (stored, in no text, kept apart from the Claude key, removed); every golden again with the new rail destination, and the settings goldens with the GitHub group.
+- **Proof**: [9.4-discover.png](implemented-proof-images/9.4-discover.png) (golden)
+- **Manual checks**: none
+- **Glutter issues**: none

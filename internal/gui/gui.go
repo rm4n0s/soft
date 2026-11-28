@@ -36,6 +36,14 @@ type Application interface {
 	SetKey(ctx context.Context, key string) error
 	RemoveKey(ctx context.Context) (bool, error)
 	Open(ctx context.Context, name string) (app.Opened, error)
+	Featured(ctx context.Context) (app.Results, error)
+	Search(ctx context.Context, words string, all bool, page int) (app.Results, error)
+	Inspect(ctx context.Context, results []app.Result) []app.Result
+	ReviewModule(ctx context.Context, module, version string, confirm app.Confirm, progress app.Progress) (app.Report, error)
+	AboutModule(ctx context.Context, module, version string, confirm app.Confirm, progress app.Progress) (app.Report, error)
+	GitHubTokenStatus(ctx context.Context) (bool, error)
+	SetGitHubToken(ctx context.Context, token string) error
+	RemoveGitHubToken(ctx context.Context) (bool, error)
 }
 
 // Options are what the desktop UI is made with.
@@ -92,6 +100,8 @@ type page int
 const (
 	// pagePrograms is the list of installed programs.
 	pagePrograms page = iota
+	// pageDiscover is GitHub's search.
+	pageDiscover
 	// pageSettings is the settings.
 	pageSettings
 )
@@ -171,6 +181,13 @@ type softState struct {
 	// the user has not changed it.
 	terminalController *m.TextEditingController
 	terminalSynced     string
+	// tokenController is the GitHub token's field, cleared as soon as the token is saved;
+	// tokenKnown, tokenStored and tokenFailure are the token's like the key's.
+	tokenController         *m.TextEditingController
+	tokenKnown, tokenStored bool
+	tokenFailure            string
+	// disc is the Discover page.
+	disc discoverState
 }
 
 // InitState reads the list and the settings; the settings are read again whenever the window
@@ -183,6 +200,9 @@ func (s *softState) InitState() {
 	s.keyController.AddListener(func() { s.SetState(func() {}) }) // Save follows the text
 	s.terminalController = m.NewTextEditingController()
 	s.terminalController.AddListener(func() { s.SetState(func() {}) })
+	s.tokenController = m.NewTextEditingController()
+	s.tokenController.AddListener(func() { s.SetState(func() {}) })
+	s.disc.field = m.NewTextEditingController()
 	s.binding = m.WidgetsBindingOf(s.Context())
 	s.lifecycle = m.NewAppLifecycleListener(s.binding, m.AppLifecycleListenerOpts{
 		OnResume:        func() { s.loadSettings(nil) },
@@ -238,6 +258,8 @@ func (s *softState) Dispose() {
 	s.lifecycle.Dispose()
 	s.keyController.Dispose()
 	s.terminalController.Dispose()
+	s.tokenController.Dispose()
+	s.disc.field.Dispose()
 }
 
 // load reads the list and the icons on a goroutine and shows them.
@@ -294,6 +316,8 @@ func (s *softState) buildHome(bc m.BuildContext) m.Widget {
 	switch s.page {
 	case pageSettings:
 		body = s.buildSettings(bc)
+	case pageDiscover:
+		body = s.buildDiscover(bc)
 	default:
 		body = s.buildPrograms(bc)
 	}
@@ -302,16 +326,22 @@ func (s *softState) buildHome(bc m.BuildContext) m.Widget {
 			m.NewNavigationRail([]m.NavigationRailDestination{
 				m.NewNavigationRailDestination(m.NewIcon(m.Icons.AppsOutlined()), m.NewText("Programs"),
 					m.NavigationRailDestinationOpts{SelectedIcon: m.NewIcon(m.Icons.Apps())}),
+				m.NewNavigationRailDestination(m.NewIcon(m.Icons.ExploreOutlined()), m.NewText("Discover"),
+					m.NavigationRailDestinationOpts{SelectedIcon: m.NewIcon(m.Icons.Explore())}),
 				m.NewNavigationRailDestination(m.NewIcon(m.Icons.SettingsOutlined()), m.NewText("Settings"),
 					m.NavigationRailDestinationOpts{SelectedIcon: m.NewIcon(m.Icons.Settings())}),
 			}, m.Some(int(s.page)), m.NavigationRailOpts{
 				LabelType: m.NavigationRailLabelTypeAll,
 				OnDestinationSelected: func(i int) {
 					s.SetState(func() { s.page = page(i) })
-					if page(i) == pageSettings {
+					switch page(i) {
+					case pageSettings:
 						s.loadSettings(nil)
 						s.loadProgramsDir()
 						s.loadKeyStatus()
+						s.loadTokenStatus()
+					case pageDiscover:
+						s.openDiscover()
 					}
 				},
 			}),

@@ -190,7 +190,7 @@ func TestTheModel(t *testing.T) {
 func TestTheKey(t *testing.T) {
 	const key = "sk-ant-api03-secret"
 	fake := apptest.NewFake(nil)
-	tester := testutil.New(t, 900, 1800)
+	tester := testutil.New(t, 900, 2000)
 	s := pump(t, tester, fake)
 	openSettings(t, tester, s)
 	testutil.Settle(t, tester, func() bool { return s.keyKnown })
@@ -198,12 +198,12 @@ func TestTheKey(t *testing.T) {
 	if enabled(tester, "Save") || enabled(tester, "Remove") {
 		t.Error("Save or Remove can be pressed with nothing to save or remove")
 	}
-	tester.EnterText(gluttertest.Last(gluttertest.ByType[*m.TextField]()), key)
+	tester.EnterText(gluttertest.At(gluttertest.ByType[*m.TextField](), 1), key)
 	tester.PumpAndSettle()
 	if !enabled(tester, "Save") {
 		t.Fatal("Save cannot be pressed with a key typed")
 	}
-	tap(tester, gluttertest.Last(gluttertest.ByText("Save"))) // the key's, after the terminal's
+	tap(tester, gluttertest.At(gluttertest.ByText("Save"), 1)) // the key's: the terminal's, the key's, the token's
 	testutil.Settle(t, tester, func() bool { return s.keyStored })
 	if fake.Key() != key || s.keyController.Text() != "" {
 		t.Errorf("key %q, field %q after Save", fake.Key(), s.keyController.Text())
@@ -215,7 +215,7 @@ func TestTheKey(t *testing.T) {
 	}
 	finds(t, tester, "A key is stored in the keyring.")
 	finds(t, tester, "The key is stored in the keyring.")
-	tap(tester, gluttertest.ByText("Remove"))
+	tap(tester, gluttertest.At(gluttertest.ByText("Remove"), 0)) // the key's, before the token's
 	testutil.Settle(t, tester, func() bool { return !s.keyStored })
 	if fake.Key() != "" {
 		t.Errorf("key %q after Remove", fake.Key())
@@ -230,14 +230,14 @@ func TestAKeyringThatFails(t *testing.T) {
 	fake.OnSetKey = func(context.Context, string) error {
 		return errors.New(app.TagModelNotChosen, "refused")
 	}
-	tester := testutil.New(t, 900, 1800)
+	tester := testutil.New(t, 900, 2000)
 	s := pump(t, tester, fake)
 	openSettings(t, tester, s)
 	testutil.Settle(t, tester, func() bool { return s.keyKnown })
 	errtest.Route(t, s.lastErr, "TestAKeyringThatFails.func1.ReportUnreadable")
-	tester.EnterText(gluttertest.Last(gluttertest.ByType[*m.TextField]()), "sk-ant-x")
+	tester.EnterText(gluttertest.At(gluttertest.ByType[*m.TextField](), 1), "sk-ant-x")
 	tester.PumpAndSettle()
-	tap(tester, gluttertest.Last(gluttertest.ByText("Save"))) // the key's, after the terminal's
+	tap(tester, gluttertest.At(gluttertest.ByText("Save"), 1)) // the key's: the terminal's, the key's, the token's
 	testutil.Settle(t, tester, func() bool {
 		return tester.Exists(gluttertest.ByText(app.Message(errors.New(app.TagModelNotChosen, ""))))
 	})

@@ -177,6 +177,8 @@ func (s *softState) buildSettings(bc m.BuildContext) m.Widget {
 			section("Language model"),
 		)
 		children = append(children, s.buildLanguageModel(bc)...)
+		children = append(children, section("GitHub"))
+		children = append(children, s.buildGitHub(bc)...)
 	}
 	dirs := s.Widget().app.Dirs()
 	folder := func(label, path string) m.Widget {

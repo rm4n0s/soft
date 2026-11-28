@@ -52,9 +52,13 @@ func (s *softState) askQuestion(bc m.BuildContext, op *operation, q app.Question
 
 // questionDialog says what a review or about will send, and where, and asks.
 func questionDialog(bc m.BuildContext, q app.Question) m.Widget {
-	title := "Review the code of " + safe(q.Program) + "?"
+	name := q.Program
+	if name == "" {
+		name = q.Module // a module that is not installed
+	}
+	title := "Review the code of " + safe(name) + "?"
 	if q.Kind == store.ReportAbout {
-		title = "Find out about " + safe(q.Program) + "?"
+		title = "Find out about " + safe(name) + "?"
 	}
 	lines := app.QuestionWords(q)
 	texts := make([]m.Widget, 0, len(lines))

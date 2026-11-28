@@ -795,3 +795,35 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Manual checks**: none
 - **Glutter issues**: none
 
+
+## Step 17.3: The provisioning profile and the build
+- **Date**: 2026-11-28
+- **Branch**: feat/step-17.3-provision-build
+- **Summary**:
+  - `ios.StubProject` and `ios.WriteStub` write the stub project into the work folder: one app target of a one-line `main.c`, with the bundle identifier, the team, iOS 15 and automatic signing. Nothing of the module goes into it.
+  - `Tool.Provision` builds the stub project with `xcrun xcodebuild … -allowProvisioningUpdates -allowProvisioningDeviceRegistration`. It copies the profile the stub app embeds to `<work>/profile.mobileprovision`, then reads it and checks it against the team, the identifier, the device and the time.
+  - When xcodebuild fails, its output gives the cause, and each cause has its own Tag and sentence: no account (`IOSProvisioningNoAccount`), no device (`IOSProvisioningNoDevice`), the free team's limit (`IOSProvisioningLimit`), an identifier of another team (`IOSProvisioningIDTaken`), or xcodebuild's own words (`IOSProvisioningFailed`). xcodebuild's words are its `error:` lines, each given once, without the target they name.
+  - In `internal/app`, `chooseIOSTool` picks the tool from `go.mod`. It refuses a module with a replace (`IOSModuleReplaces`), one without Glutter (`IOSToolUnknown`) and one with a Glutter that is too old (`IOSToolTooOld`).
+  - `buildIOS` makes a work folder of mode 0700 and copies the module into it. The copy refuses links (`IOSModuleLink`) and anything over 512 MiB (`IOSModuleTooLarge`). For a device, the build gets the profile at the `Signing` stage. Then glutter-ios runs at the `Building` stage, with:
+    - the version as major.minor.patch;
+    - the largest square PNG icon of at least 167 px, or a warning;
+    - `-sim`, or `-team` and `-profile`.
+
+    The work folder is removed whatever happens. `launcherIcon` now takes its minimum size.
+  - `gotooltest`'s fake Glutter has a `glutter-ios` that writes a small bundle and records its arguments. `GlutterIOSApp` is a fixture application for iOS. The fake Xcode answers `xcodebuild` with a profile where Xcode embeds it.
+  - The spec's §7.7 and §23.3–23.4 name the causes and Tags, xcodebuild's words and the bundle's file name.
+- **Decisions**: none new.
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests as a release build, error tags).
+- **Tests**:
+  - `TestStubProject`: the stub project's text, kept as a golden file;
+  - `TestTheStubBuildsWithXcode`: the real xcodebuild builds the stub for the Simulator, without signing, with HOME in a temporary folder;
+  - `TestProvision`: each command as sent;
+  - `TestProvisioningFailures`: xcodebuild's outputs, with the names made up, each with its Tag and words;
+  - `TestProvisionRefuses`;
+  - `TestAnIOSBuildForTheSimulator` and `TestAnIOSBuildForADevice`: the real Go command and the proxy on disk, the fake glutter-ios's arguments, the bundle, the profile and the stages;
+  - `TestAnIOSAppWithoutABigIcon`;
+  - `TestTheIOSWorkFolderIsRemoved`: the tool fails, writes no app, is cancelled; the provisioning fails; the install fails;
+  - `TestTheIOSToolOfAModule` (a Glutter too old, no Glutter, a replace), `TestChooseIOSTool`, `TestIOSBuildPieces`, `TestIOSCopyModule` (too large, a link).
+- **Proof**: none (the step has no proof item).
+- **Manual checks**: none
+- **Glutter issues**: none

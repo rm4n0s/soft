@@ -94,6 +94,7 @@ This file breaks the milestones in `docs/SPEC.md` §22 into small steps. Each st
 | U | TUI capture | `scripts/tui-proof.sh <out.txt> [--size 100x30] [--proxy <fixture folder>] [--before '<command>']... [--keys '<tmux keys>' \| --text '<text>' \| --wait '<regex>']... -- [tsoft args]` (step 3.1): `soft` and `tsoft` are built, the `--before` commands set the run up (`soft install …` from the proxy of `--proxy`), the TUI runs isolated in a private `tmux` server, gets the keys, and the screen is saved as text |
 | G | Golden | A golden file made by a `Golden` test (PNG through Glutter's software renderer, text for the TUI and the menu entries), copied to the proofs folder by the step's command |
 | D | Desktop screenshot | `scripts/proof.sh <out.png> [--size 900x600] [--after <seconds>] [--x11] [--proxy <fixture folder>] [--before '<command>']... [--during '<command>']... -- [gsoft args]` (step 4.1): the desktop app runs isolated in a headless compositor and `grim` saves the screen. `--before` sets the run up (`soft install …`), `--during` acts while the window is shown; with `--x11` the app runs on Glutter's X11 backend under Xvfb, so that `--during` can click and type with `xdotool` (step 4.2: no tool here types into a Wayland window) |
+| S | Simulator screenshot | On macOS with Xcode: the step's script installs into a Simulator of this Mac through `scripts/isolated.sh` and saves its screen with `xcrun simctl io <udid> screenshot <out.png>`; the app is removed and the Simulator shut down afterwards, whatever happened |
 
 ### Traps
 
@@ -511,3 +512,44 @@ The user, 2026-11-28: "make github-projects/soft work on mac". Decision D48.
 - **Tests**: every test of the module passes on both systems; the new goldens (`Info.plist`, LaunchAgent) pass `plutil -lint`; the bundle's install, update, removal and refusals by their routes; the Keychain on a keychain of the test's own; the secret never on `security`'s command line; the AppleScript's quoting run without Terminal; the life of a desktop application with the real Go command on macOS.
 - **Finish**: the last step of M16: set `devVersion` to `0.18.0-dev`, publish `v0.17.0`.
 
+## M17: iOS
+
+The user, 2026-11-28: "Can you also make it install soft-app to iOS?", then "Ok make it for both" (a device and the Simulator). Decisions D49–D55.
+
+### Step 17.1: The tools run inside the module, the manifest's `ios` and the database version 6
+- **Read**: SPEC §7.2, §8.1, §8.3, §11, §21.4, §23.1, D55.
+- **Tasks**: `gotool.RunTool` runs `go run -mod=mod <tool> <args>` in the copy of the module (D55), for `glutter-android`, `gomobile` and `glutter-ios`; the Android build uses it. `manifest`: the platform `ios`, with `id` required and checked as a bundle identifier (`ManifestIOSIDInvalid`). `store` version 6: the table `ios_apps`, brought from version 5 in one transaction; `PutIOSApp`, `RemoveIOSApp`, `IOSApps(device)`, `IOSDevices()`, the check's record per device. The setting `ios.team`.
+- **Tests**: `RunTool`'s command as sent; with the real `go` and the proxy on disk, a fixture tool whose module has a `replace` directive runs (the case `@version` refused); the `ios` platform good and refused by its route; version 5 brought to 6 with its programs, apps, reports, settings and profiles; a device's apps kept, replaced, removed, listed; `ios.team` good and refused.
+
+### Step 17.2: Xcode, the devices and the team
+- **Read**: SPEC §4.2, §7.7, §23.2, §23.3; `xcrun devicectl help`, `xcrun simctl help` on this Mac.
+- **Tasks**: `internal/core/ios`: `Find`, `Devices` (devicectl's JSON for devices, simctl's for Simulators, the states of §23.2, read within bounds), `Boot`, `AppInstalled`, `Install`, `Uninstall`, `Launch`, `Teams` (certificates read with `crypto/x509`), `ReadProfile` and the property-list reader; output by lines and its tail; the process group killed when the `ctx` ends. Archtest rule 6 (`os/exec` in `ios`). `ios/iostest`: a fake runner with devices and Simulators in every state, their apps, certificates, profiles and refusals. `_darwin.go` and `_linux.go` (`IOSNotOnThisSystem`).
+- **Tests**: over the fake runner: each command as sent (no argument from a module or a user starting with `-`), devices in every state (from the real JSON of this Mac's devicectl and simctl, with names made up), answers too long or hostile, a team from one, none, several and expired certificates, a profile good, of another team, identifier or device, ended, hostile or too deep; a cancelled `ctx`.
+
+### Step 17.3: The provisioning profile and the build
+- **Read**: SPEC §23.3, §23.4 step 5; `glutter-ios` in the module cache (its `build` flags).
+- **Tasks**: the stub project written into the work folder (nothing of the module in it) and `Provision`, with the sentences of its failures; the choice of the tool from `go.mod` (`IOSToolUnknown`, `IOSToolTooOld`, `IOSModuleReplaces`); the build of §23.4 step 5 (the copy, the version, the icon, `-sim` or `-team`/`-profile`). `gotooltest`: a fixture module `github.com/rm4n0s/glutter` whose `glutter-ios` writes a small `.app` and records its arguments.
+- **Tests**: the stub project's text (golden; `plutil -lint` has no say on it, so it is built by the real `xcodebuild` for the Simulator without signing when Xcode is there); xcodebuild's failures from recorded outputs, each with its sentence; with the real `go` and the proxy on disk, a fixture built for the Simulator and for a device through the fake tool (the arguments it got), the work folder removed after a success, a failure and a cancellation; a module with `replace`, without Glutter, with a Glutter too old, too large, with a link.
+
+### Step 17.4: The operations and the command line
+- **Read**: SPEC §12, §13, §14, §23.4–23.6.
+- **Tasks**: `IOSDevices`, `IOSApps`, `IOSInstall` (the order of §23.4, the question), `IOSCheck` (versions and profile ends), `IOSUpdate` (renewals), `IOSRemove`, `IOSOpen`, `IOSTeam`; their sentences. `soft ios devices|install|list|update|remove|open|team`; the picker for a module (its `[[app]]` entries with `ios`).
+- **Tests**: over fakes of the devices and the tools: an install on a device and on a Simulator with its question (yes, no, `--yes`, no terminal), an app of somebody else refused before the build, a shut-down Simulator booted after the question, no device, two, an unpaired one, Developer Mode off; check without the device, an app expiring and one expired; an update that renews; a remove of an app already gone; Open of an expired app refused; the `soft` goldens.
+- **Proof** (G): `17.4-ios.txt` (the goldens of `soft ios`).
+
+### Step 17.5: The TUI
+- **Read**: SPEC §15, §21.6, §23.6.
+- **Tasks**: the Phones page lists the iOS devices and Simulators after the Android phones, with the same keys and question page; the states of an iOS device that is not available.
+- **Tests**: text goldens of the page with an iPhone, a Simulator, Developer Mode off, and of the question; the keys over the fake application.
+- **Proof** (G): `17.5-phones.txt` (goldens).
+
+### Step 17.6: The desktop app
+- **Read**: SPEC §16, §21.6, §23.6.
+- **Tasks**: the Phones page with iOS devices and Simulators in its menu, the same buttons and question dialog; the iOS group of Settings (`ios.team`, the team found).
+- **Tests**: PNG goldens of the page (an iPhone with apps, a Simulator, Developer Mode off; light and dark) and of the question; the buttons over the fake application.
+- **Proof** (G): `17.6-phones.png` (golden).
+
+### Step 17.7: The security pass of iOS, the guide, and a real Simulator
+- **Tasks**: `docs/SECURITY.md`: the rules of SPEC §17 about Xcode's programs, the stub project, a device's apps and signing, with the tests that prove their refusal; read every place that runs one once more. The README and the guide: what iOS needs (Xcode, an Apple ID in Xcode, Developer Mode), `soft.toml`'s `ios`, installing on a device and on the Simulator, renewing every 7 days. A proof on this Mac's real Simulator: `soft ios install` of a Glutter fixture on a Simulator, through `scripts/isolated.sh` with the network only for the Go proxy, the Simulator's picture taken, the app removed and the Simulator shut down. A manual check in docs/MANUAL-CHECKS.md: the user's iPhone, a Glutter application installed, opened, updated and removed.
+- **Proof** (S): `17.7-simulator.png` (`simctl io screenshot` of the installed app).
+- **Finish**: the last step of M17: set `devVersion` to `0.19.0-dev`, publish `v0.18.0`.

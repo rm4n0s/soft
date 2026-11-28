@@ -30,7 +30,7 @@ Soft downloads, installs and updates applications written in Go. It does what `g
 | D9 | `soft.toml` is read by a parser written in Soft, for the part of TOML a manifest needs (§8.2); no dependency for it | proposed here; follows "prefer the standard library" |
 | D10 | Soft never takes a command line from a module: the menu entry always starts the program Soft installed, and nothing else | §17 |
 | D11 | Soft manages only the programs it installed itself | proposed here |
-| D13 | The list of installed programs is a SQLite database, because Soft will later keep more than a list: what language models find out about applications (§23.2) | the user, 2026-11-27 ("it will have sqlite"; "I want to put sqlite because later on I want to add llms in soft") |
+| D13 | The list of installed programs is a SQLite database, because Soft will later keep more than a list: what language models find out about applications (§24.2) | the user, 2026-11-27 ("it will have sqlite"; "I want to put sqlite because later on I want to add llms in soft") |
 | D15 | Soft has settings. Two of them: the desktop app keeps an icon in the system tray for as long as it runs, and the desktop app starts when the user logs in | the user, 2026-11-27 ("put on the spec the settings of soft, like having system tray on always and starting the application when login") |
 | D16 | The other settings (`updates.check`, `notify.updates`, `ui.theme`), every default, and where settings are kept (a table of the database) | proposed here |
 | D17 | One `gsoft` at a time for a state folder; a second one asks the first to show its window | proposed here; follows D15: an app that sits in the tray is started again from the menu |
@@ -67,6 +67,13 @@ Soft downloads, installs and updates applications written in Go. It does what `g
 | D46 | A profile says whether it has a token: "· token" on its chip and a line in its dialog in `gsoft`, "(token)" in `tsoft`, the column TOKEN of `soft profile`. A change of the profiles says that it runs (the keyring may ask for its password), and a keyring's prompt is answered in 2 minutes or Soft dismisses it (`KeyringPromptTimedOut`). After the profiles' list, Soft says what each profile's token reads: how many private repositories, or none, with the access the token needs | the user, 2026-11-28 ("it continues to show me 7 repositories after refreshing. also it doesn't tell me if it has a token or not !!") |
 | D47 | A profile's token is removed with one action, at once: "Remove the token" on the line of its dialog that says a token is stored (`gsoft`), `t` on the Profiles page (`tsoft`), `soft profile edit --no-token`; no switch to tick before Save | the user, 2026-11-28 ("whe checkbox to remove the token+save and not just a remove button ?") |
 | D48 | Soft runs on macOS too (M16). The folders stay the XDG ones; a desktop application is an app bundle in `~/Applications` whose executable is a link to the installed program, with an `.icns` icon made from the module's PNGs (not scaled); the start at login is a LaunchAgent; the keys are in the login Keychain, through `/usr/bin/security`; a terminal is Terminal, through `osascript`. The manifest's platforms get `macos`; without `platforms` an application is for the computer Soft runs on. What depends on the system is in `_linux.go` and `_darwin.go` files | the user, 2026-11-28 ("make github-projects/soft work on mac") |
+| D49 | Soft also installs Go applications on iOS (M17): on an iPhone or iPad connected to this Mac, and on the iOS Simulator; installed, updated, removed and opened there, as on an Android phone | the user, 2026-11-28 ("Can you also make it install soft-app to iOS?"; "Ok make it for both", the device and the Simulator) |
+| D50 | Only an application whose `[[app]]` lists `ios` in its `platforms` goes to iOS; its `id` is the bundle identifier. Without `soft.toml`, or without `ios`, an application is not for iOS | proposed here; follows D28 |
+| D51 | The app is built by `glutter-ios`, at the version of Glutter that the module's `go.mod` requires; a `golang.org/x/mobile` application is not built for iOS in this version | proposed here: gomobile's iOS build signs through Xcode projects of its own, and no `soft-app` module needs it yet |
+| D52 | Soft reaches iOS through Xcode's programs: `xcrun devicectl` for a device, `xcrun simctl` for the Simulator, `xcodebuild` for the provisioning profile, `/usr/bin/security` to read the certificates and the profile. iOS needs macOS and Xcode | proposed here; follows D30 |
+| D53 | A device build is signed with the user's own Apple development team, as Xcode has it: a free Apple ID's Personal Team is enough. The team is read from the "Apple Development" certificates of the keychain (or the setting `ios.team`), and the provisioning profile is made by Xcode's automatic signing, which Soft runs (`xcodebuild -allowProvisioningUpdates`) on a small project it writes into the work folder. Soft keeps no Apple ID, password, certificate or key: they stay Xcode's and the keychain's | the user, 2026-11-28 (asked what a free Apple ID is, then "Ok make it for both"; "I connected ios and created certificate"); the way proposed here |
+| D54 | An app signed with a free team stops opening when its profile ends, 7 days after it was made. Soft keeps the end of each app's profile; a check says which apps end within 2 days, and an update renews them (builds and installs them again at the same version, with a new profile) | proposed here; follows D53 |
+| D55 | An application's own tool (`glutter-android`, `gomobile`, `glutter-ios`) is run inside the copy of the module, at the version the module requires (`go run -mod=mod <tool>`), not as `go run <tool>@<version>`: the Go command refuses `@version` for a tool whose module has a `replace` directive, and Glutter's has one. This replaces the command of §21.4 | found here, 2026-11-28: `go run github.com/rm4n0s/glutter/cmd/glutter-ios@v1.17.16` fails with "replace directives" |
 
 ## 3. Platforms and requirements
 
@@ -74,10 +81,11 @@ Soft downloads, installs and updates applications written in Go. It does what `g
 - **macOS** (D48), Apple silicon and Intel, 13 or newer: app bundles in `~/Applications` (§10.2), which Launchpad, Spotlight and the Finder show.
 - The **Go command** (`go`) in `PATH`, 1.21 or newer. Soft is built with Go 1.27.
 - For Android only (§21): the **Android SDK** with platform-tools (`adb`), build-tools (`zipalign`, `apksigner`) and an NDK; a **Java** runtime in `PATH` (`apksigner` is a Java program); a phone with a 64-bit processor (arm64 or x86-64), USB debugging on, and an Android version that the application's tool supports. Everything else works without them.
+- For iOS only (§23): **macOS** with **Xcode** (the full app) and its command-line tools selected; for a device, an Apple ID added in Xcode (a free one is enough) with an Apple Development certificate, and the iPhone or iPad connected by cable, trusted, with Developer Mode on and iOS 15 or newer; for the Simulator, a Mac with Apple silicon. Everything else works without them.
 - For the language model only: a **Secret Service** on the session bus (GNOME Keyring, KWallet 5.97 or newer, KeePassXC with its Secret Service on), on macOS the login Keychain, and a Claude API key. Everything else works without them.
 - `gsoft` needs what Glutter needs (Wayland or X11; Vulkan or OpenGL ES 3.0, else its software renderer; on macOS, Metal). `tsoft` needs a terminal. `soft` needs neither.
 - No cgo anywhere.
-- Other systems: not in this version (§23). Until then Soft is built for Linux and macOS only; what depends on the system is in `_linux.go` and `_darwin.go` files.
+- Other systems: not in this version (§24). Until then Soft is built for Linux and macOS only; what depends on the system is in `_linux.go` and `_darwin.go` files.
 
 ## 4. Architecture
 
@@ -105,6 +113,7 @@ cmd/gsoft ► internal/gui ──┘
 | `internal/core/launch` | Starts an installed program when the user asks (§12.7): detached, by its full path, in a terminal when it needs one. `launch/launchtest` fakes it |
 | `internal/core/github` | GitHub's search and the raw files of a repository (§22), over `net/http`. Tests use a fake server |
 | `internal/core/android` | The Android SDK (§7.4): finding it and what it lacks; `adb` (the phones, what is on them, install, uninstall); `zipalign` and `apksigner`; the signing key (§21.3). `android/androidtest` fakes the SDK and the phones for tests |
+| `internal/core/ios` | Xcode's programs (§7.7): finding Xcode; `devicectl` (devices, their apps, install, uninstall, launch), `simctl` (Simulators, boot, the same), `xcodebuild` (the provisioning profile), `security` (the teams of the certificates, the profiles). `ios/iostest` fakes them for tests |
 | `internal/core/claude` | The Claude API: one request with the source, its answer checked against a schema (§7.5). The only package that imports the SDK |
 | `internal/core/keyring` | The API key in the Secret Service (§7.6). The only package that imports godbus |
 | `internal/core/source` | What of a module's source is sent to the model, with its bounds (§7.5) |
@@ -125,7 +134,7 @@ cmd/gsoft ► internal/gui ──┘
 3. `internal/gui` and `internal/tui` never import each other. Glutter appears only under `internal/gui` and `cmd/gsoft`; Bubble Tea and Lip Gloss only under `internal/tui` and `cmd/tsoft`. `cmd/soft` imports no UI library, `internal/gui` or `internal/tui`.
 4. No file imports the standard library `errors`, and no non-test file calls `fmt.Errorf`.
 5. No file contains `import "C"`.
-6. Only `internal/core/gotool` starts the Go command (and, through `go run`, the Android tools of §21) only `internal/core/android` starts `adb`, `zipalign` and `apksigner`, only `internal/core/launch` starts an installed program or a terminal, and only `internal/core/keyring/keyring_darwin.go` starts macOS's `/usr/bin/security` (§7.6): `os/exec` is imported by no other non-test file under `internal` or `cmd`.
+6. Only `internal/core/gotool` starts the Go command (and, through `go run`, the Android tools of §21) only `internal/core/android` starts `adb`, `zipalign` and `apksigner`, only `internal/core/ios` starts Xcode's programs, `/usr/bin/security` for certificates and profiles, and `/usr/bin/open` for the Simulator (§7.7), only `internal/core/launch` starts an installed program or a terminal, and only `internal/core/keyring/keyring_darwin.go` starts macOS's `/usr/bin/security` (§7.6): `os/exec` is imported by no other non-test file under `internal` or `cmd`.
 7. The first argument of `errors.New`, `errors.NewErr` and `errors.NewErrf` is a string literal or a constant whose name starts with `Tag`/`tag`, and every Tag is asserted by a test (a route in `HasRoute`, a comparison with `.Tag`, or `errors.Is` with `&errors.Error{Tag: ...}`); `docs/ERROR-TAGS-UNTESTED.md` lists the exceptions with a reason each. A Tag is created at one place only: every failure case has its own. No error is created outside a function.
 8. The module's direct dependencies are those CLAUDE.md allows.
 9. No Go file contains an invisible character (a control or format character other than the newline and the tab) or invalid UTF-8: such a character is written as an escape (`"\u202E"`), so that what a reviewer sees is what the compiler gets.
@@ -223,7 +232,7 @@ An argument of install is `<path>[@<version>]`, where `<path>` is a **module** (
 | `Packages(dir)` | `go list -f '{{.ImportPath}} {{.Name}}' ./...` in `dir` (`-mod=readonly`) | the module's packages and which are `main`; it runs nothing of the module (it may download its dependencies) |
 | `Deps(dir, pkg, env)` | `go list -json -deps <pkg>` in `dir` with the given `GOOS`, `GOARCH` and `CGO_ENABLED` | the packages a build compiles and their cgo flags; it runs nothing |
 | `ModFile(dir)` | `go mod edit -json` in `dir` | the module's `go.mod`: its requirements (direct or indirect) and its `replace` directives; it runs nothing of the module |
-| `RunTool(dir, tool, version, args)` | `go run <tool>@<version> <args>` in `dir` | what the tool did; only the two Android tools of §21.1, whose module paths are Soft's own constants |
+| `RunTool(dir, tool, args)` | `go run -mod=mod <tool> <args>` in `dir`, the copy of the module (D55) | what the tool did, at the version the module requires; only the tools of §21.1 and §23.1, whose package paths are Soft's own constants |
 
 Each has its own Tag when the command cannot be started, fails, or answers something Soft cannot read.
 
@@ -269,6 +278,25 @@ The **review** asks for: a verdict (`no-concerns`, `concerns`, `dangerous`), a s
 - The **Android signing key** (§21.3) is another item of the same collection, with the label "Soft: Android signing key" and the attributes `application=soft`, `service=android-signing`; the same functions take the item they work on.
 - **On macOS** (D48) each item is a generic password of the login Keychain (`~/Library/Keychains/login.keychain-db`; `SOFT_KEYCHAIN` names another, for tests): the service is `soft.<service>` (`soft.claude-api`, `soft.github-token`, `soft.github-profile-token`, `soft.android-signing`) and the account the profile's login in lower case, else `soft`. Soft runs `/usr/bin/security` (only `internal/core/keyring/keyring_darwin.go` starts it): `find-generic-password` (with `-w` to read; exit status 44 is "not there"), `add-generic-password -U` and `delete-generic-password`. The secret is written base64 (a PEM key has lines) and goes to `security` on its standard input (`security -i`), never on its command line, which other users can see. A locked Keychain asks for its password in macOS's own dialog; one not answered in 2 minutes is `KeychainGetTimedOut` and the like. No Keychain is `KeychainMissing`; no `HOME` is `KeychainNoHome`. After `Set`, Soft reads the item's status back: one that is not stored is `KeychainNotKept`.
 
+### 7.7 Xcode (`internal/core/ios`)
+
+Run like the Go command (§7.1): only this package starts Xcode's programs, `/usr/bin/security` for the certificates and profiles, and `/usr/bin/open` for the Simulator app; with a `ctx`, killing the process group when the `ctx` ends; in the build's work folder or `<state>/work`; output passed on line by line, cut and made safe, its tail kept for errors. Arguments that come from a module or the user never start with `-`. A JSON answer is read within 4 MiB.
+
+| Function | Command | Result |
+|---|---|---|
+| `Find(env)` | `xcode-select -p`, `xcrun --find devicectl simctl xcodebuild` | the paths, or `IOSXcodeMissing` |
+| `Devices` | `xcrun devicectl list devices --json-output <file>` and `xcrun simctl list devices available --json` | §23.2 |
+| `Boot(udid)` | `xcrun simctl boot <udid>`, `xcrun simctl bootstatus <udid> -b` | a booted Simulator (one already booted is no error) |
+| `AppInstalled(device, id)` | device: `xcrun devicectl device info apps --device <udid> --bundle-id <id> --json-output <file>`; Simulator: `xcrun simctl get_app_container <udid> <id>` | whether an app of that identifier is there |
+| `Install(device, app)` | `xcrun devicectl device install app --device <udid> <app>`; `xcrun simctl install <udid> <app>` | `IOSInstallRefused` with the tool's words |
+| `Uninstall(device, id)` | `xcrun devicectl device uninstall app --device <udid> <id>`; `xcrun simctl uninstall <udid> <id>` | |
+| `Launch(device, id)` | `xcrun devicectl device process launch --device <udid> <id>`; `open -a Simulator --args -CurrentDeviceUDID <udid>`, `xcrun simctl launch <udid> <id>` | |
+| `Teams` | `security find-certificate -a -c "Apple Development" -p` | the teams of the certificates that have not expired (§23.3) |
+| `Provision(work, team, id, udid)` | `xcodebuild … -allowProvisioningUpdates -allowProvisioningDeviceRegistration … build` on the stub project (§23.3) | the profile's file |
+| `ReadProfile(file)` | `security cms -D -i <file>` | team, end, application identifier, devices (§23.3) |
+
+The property lists of a profile are read by a reader of Soft's own (`encoding/xml`): `dict`, `array`, `string`, `integer`, `real`, `true`, `false`, `date`, `data`; 256 KiB, 10 000 values and a depth of 16 at most; anything else is `IOSProfileInvalid`.
+
 ## 8. What a module says about its applications
 
 ### 8.1 The manifest
@@ -287,13 +315,13 @@ id         = "io.github.someone.app"         # optional: the name of the menu en
 wm-class   = "io.github.someone.app"         # optional: the application id or window class of its windows
 icon       = "packaging/logo.svg"            # optional: one icon file
 icons      = "packaging/icons/app-*.png"     # optional: more icon files, one string or a list
-platforms  = ["linux", "macos", "android"]   # optional: where the application runs; the computer Soft runs on when left out
+platforms  = ["linux", "macos", "android", "ios"]  # optional: where the application runs; the computer Soft runs on when left out
 android-permissions = ["android.permission.INTERNET"]  # optional: what the Android app asks for (Glutter applications)
 ```
 
 - One `[[app]]` for each desktop application of the module. A program of the module without an `[[app]]` is installed without a menu entry.
 - `cmd` and `name` are required. Two `[[app]]` with the same `cmd`, or with the same `id`, are an error.
-- `platforms` lists where the application runs: `linux`, `macos` (D48) and `android` (D28); another name is left out with a warning, so that a manifest written for a newer Soft still works. Left out, it is the computer's own (`linux` on Linux, `macos` on macOS). Without the computer's own, the application is installed on the computer without a menu entry. With `android`, `id` is required and is the Android application ID (§8.3), and the application can be installed on a phone (§21).
+- `platforms` lists where the application runs: `linux`, `macos` (D48), `android` (D28) and `ios` (D50); another name is left out with a warning, so that a manifest written for a newer Soft still works. Left out, it is the computer's own (`linux` on Linux, `macos` on macOS). Without the computer's own, the application is installed on the computer without a menu entry. With `android`, `id` is required and is the Android application ID (§8.3), and the application can be installed on a phone (§21). With `ios`, `id` is required and is the bundle identifier (§8.3), and the application can be installed on an iOS device or Simulator (§23).
 - `android-permissions` are the permissions the APK asks for, given to `glutter-android`; a `gomobile` application takes its own from its `AndroidManifest.xml` (§21.4), and the key is then left out with a warning.
 - A key or a table that Soft does not know is left out with a warning, so that a manifest written for a newer Soft still works.
 - `icon` and `icons` name files of the module, with `/` between folders; in `icons`, a `*` stands for any characters inside the last name (the folders are plain), and every other character for itself. A pattern that matches nothing is a warning; a plain path that does not exist is an error. A pattern that is only `*` is refused (it would take every file of the folder). A pattern leaves links and folders out; a plain path to one is refused.
@@ -312,6 +340,7 @@ Everything in a module is hostile (§17). An `[[app]]` is refused, with a Tag fo
 - `id` is 1 to 100 characters of `A-Z a-z 0-9 . _ -`, starts with a letter or a digit and does not end in `.desktop`.
 - every icon path is a path of plain names inside the module (no `..`, not absolute, no backslash), 32 files at most.
 - with `android` in `platforms`: `id` is an Android application ID, 1 to 100 characters, at least two parts separated by `.`, each part starting with a letter and made of `A-Z a-z 0-9 _` (`ManifestAndroidIDInvalid`); each of at most 32 `android-permissions` is 1 to 100 characters of `A-Z a-z 0-9 . _` (`ManifestPermissionInvalid`).
+- with `ios` in `platforms`: `id` is a bundle identifier, 1 to 100 characters of `A-Z a-z 0-9 . -`, at least two parts separated by `.`, none empty, none starting with `-` (`ManifestIOSIDInvalid`).
 
 ### 8.4 Without a manifest: the `packaging/` layout
 
@@ -359,7 +388,7 @@ X-Soft-Package=github.com/someone/app/cmd/app
 - **Never over somebody else's file.** When `<id>.desktop` or an icon file exists and is not a file that Soft's list holds for this very program, the install fails (`DesktopEntryExists`, `IconExists`) before anything is changed. `--no-desktop` installs the program without a menu entry.
 - After icons changed, the modification time of `<data>/icons/hicolor` is set to now, which is how toolkits learn that the theme changed. Soft starts no other program for this.
 - Removing: the files Soft's list holds for the program are removed, the menu entry only when it still has this program's `X-Soft-Program` line. A file that is gone already is no error. Folders are left.
-- The writing of menu entries is in `_linux.go` files; macOS has its own (§10.2), and another system gets its own files when it comes (§23.1).
+- The writing of menu entries is in `_linux.go` files; macOS has its own (§10.2), and another system gets its own files when it comes (§24.1).
 
 ### 10.1 The autostart entry
 
@@ -409,7 +438,7 @@ App.app/Contents/Resources/<id>.icns           the icon
 `<state>/soft.db` is a SQLite database (D13), opened through `database/sql` with the driver `modernc.org/sqlite` (D14). Only this package knows that it is one (§4.2 rule 10).
 
 ```sql
-PRAGMA user_version = 5;
+PRAGMA user_version = 6;
 
 CREATE TABLE programs (
   name             TEXT PRIMARY KEY,   -- the name of the program's file
@@ -472,6 +501,28 @@ CREATE TABLE android_apps (            -- what Soft installed on each phone (§2
   PRIMARY KEY (device, app_id)
 ) STRICT, WITHOUT ROWID;
 
+CREATE TABLE ios_apps (                -- what Soft installed on each iOS device and Simulator (§23)
+  device            TEXT NOT NULL,     -- the device's or Simulator's UDID
+  simulator         INTEGER NOT NULL,  -- 1 for a Simulator
+  app_id            TEXT NOT NULL,     -- the bundle identifier
+  name              TEXT NOT NULL,     -- the program's name: the last element of its package
+  label             TEXT NOT NULL,     -- the name under the icon
+  model             TEXT NOT NULL,     -- the device's name and model when it was last seen: Alex's iPhone (iPhone 12)
+  package           TEXT NOT NULL,
+  module            TEXT NOT NULL,
+  version           TEXT NOT NULL,
+  query             TEXT NOT NULL,
+  toolchain         TEXT NOT NULL,
+  tool              TEXT NOT NULL,     -- glutter-ios v1.17.16
+  team              TEXT NOT NULL,     -- the team that signed it; empty for a Simulator
+  expires_at        TEXT,              -- the end of its provisioning profile; NULL for a Simulator
+  installed_at      TEXT NOT NULL,
+  updated_at        TEXT NOT NULL,
+  available_version TEXT,
+  checked_at        TEXT,
+  PRIMARY KEY (device, app_id)
+) STRICT, WITHOUT ROWID;
+
 CREATE TABLE profiles (                -- the GitHub profiles of Discover (§22.4), in the user's order
   login    TEXT PRIMARY KEY COLLATE NOCASE,  -- rm4n0s: a user or an organization
   position INTEGER NOT NULL,
@@ -491,6 +542,7 @@ CREATE TABLE profiles (                -- the GitHub profiles of Discover (§22.
 - **Version 3** (from version 2, in one transaction): `reports` keyed by module instead of program (two programs of one module keep the newer report of each kind).
 - **Version 4** (from version 3, in one transaction): the table `android_apps` made (§21).
 - **Version 5** (from version 4, in one transaction): the table `profiles` made, with `rm4n0s` (D41). A new database has it too; without a database the list is `rm4n0s`. Putting the list is one transaction.
+- **Version 6** (from version 5, in one transaction): the table `ios_apps` made (§23).
 - **Phones.** A phone's apps are kept when the phone is not connected; putting one into a phone's list and taking one off are one transaction each.
 - **Versions.** `user_version` is the version of the schema. A database with a higher one, or a file that is not a SQLite database, is refused (`StoreVersionUnsupported`, `StoreOpenFailed`): Soft never guesses, and never deletes or makes the database anew. A later version of Soft brings an older database up to its schema in one transaction.
 - The rest of Soft gets `store.Program` values (the columns, with `Desktop` absent for a program without a menu entry, and `Files`), never rows or SQL.
@@ -593,7 +645,7 @@ It takes no lock (it changes no program) and builds nothing.
 `app.Open(ctx, Options) (*App, error)` resolves the folders, makes the state folder, and opens the log and the database. The Go command is found, and asked for the programs folder when no flag or variable gives it, when an operation first needs them, so that a list works without Go. `(*App).Close()` closes the database and the log. Opening takes no lock.
 
 - **Snapshot**: `Programs() ([]Program, error)` reads the list from the database (another Soft may have changed it) and adds, for each program, whether its file is still there.
-- **Operations**: `Install(ctx, args, InstallOptions, progress)`, `Check(ctx, names, progress)`, `Update(ctx, names, progress)`, `Remove(ctx, names, progress)`, `Review(ctx, name, confirm, progress)`, `About(ctx, name, confirm, progress)`; `Reports(ctx, name)` reads the kept reports (`ModuleReports(ctx, module)` for a module). `Open(ctx, name)` (§12.7). `FromProfiles`, `Search` and `Inspect` (§22); `Profiles`, `AddProfile`, `EditProfile`, `RemoveProfile` (§22.4). `ErrorText(err, output)` is the text a UI copies (D42). The Android operations are those of §21.5. `InstallOptions` has `Pick`, which asks which programs of a module to install (§12.1). Each returns its results and an `error` with a Tag: one failure is returned as it is, several are joined (`errors.All` reads both).
+- **Operations**: `Install(ctx, args, InstallOptions, progress)`, `Check(ctx, names, progress)`, `Update(ctx, names, progress)`, `Remove(ctx, names, progress)`, `Review(ctx, name, confirm, progress)`, `About(ctx, name, confirm, progress)`; `Reports(ctx, name)` reads the kept reports (`ModuleReports(ctx, module)` for a module). `Open(ctx, name)` (§12.7). `FromProfiles`, `Search` and `Inspect` (§22); `Profiles`, `AddProfile`, `EditProfile`, `RemoveProfile` (§22.4). `ErrorText(err, output)` is the text a UI copies (D42). The Android operations are those of §21.5, the iOS ones those of §23.5. `InstallOptions` has `Pick`, which asks which programs of a module to install (§12.1). Each returns its results and an `error` with a Tag: one failure is returned as it is, several are joined (`errors.All` reads both).
 - **Progress**: a `func(Event)`, called on the operation's goroutine: `Stage{Subject, Stage}` (`Resolving`, `Building`, `Reading`, `Installing`, `Removing`, `Done`, `Failed`) and `Output{Subject, Line}` (a line the Go command printed, already made safe). A nil function is allowed.
 - `app.Message(err)` turns an error into the sentence shown to the user: one table of sentences by Tag for the three programs, filled in from the error's metadata, every value made safe; an unknown Tag shows the error's own message. For a failed Go command the sentence is followed by the last lines it printed.
 - **Words** the three programs show are written once here: the state of a program (`up to date`, `update available`, `pinned`, `missing`), relative times, and the names of the stages.
@@ -612,6 +664,7 @@ It takes no lock (it changes no program) and builds nothing.
 | `notify.updates` | boolean | `true` | Desktop: a notification when a check that `updates.check` started found updates |
 | `ui.theme` | `system`, `light`, `dark` | `system` | Desktop: the theme |
 | `terminal.command` | text | empty | The terminal that opens command-line programs (§12.7), as a command line that the program's command is added to (`wezterm start --`); empty finds one. At most 200 characters, without control characters |
+| `ios.team` | text | empty | iOS: the Apple development team a device build is signed with (§23.3), ten characters of `A-Z 0-9`; empty takes it from the Apple Development certificates of the keychain |
 | `llm.model` | `none`, `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`, `claude-fable-5-2` | `none` | The Claude model of reviews and about (D23). With `none`, nothing is sent. The explanation of each choice says what it is good at (Opus: thorough reviews; Sonnet: cheaper, faster; Haiku: much cheaper, enough for about, weak for reviews; Fable: the most capable and the most expensive) |
 
 - The first two are the user's (D15); the others and all defaults are proposed (D16). The defaults keep Soft quiet: nothing stays running, starts by itself or uses the network until the user turns it on.
@@ -644,6 +697,13 @@ soft android update [--device <serial>] [--check] [--yes] [<name>...]
 soft android remove [--device <serial>] <name>...
 soft android open [--device <serial>] <name>
 soft android key [export <file> | import [--replace] <file>]
+soft ios devices
+soft ios install [--device <udid|name>] [--app <name>]... [--all] [--yes] <path>[@<version>]...
+soft ios list [--device <udid|name>] [--json]
+soft ios update [--device <udid|name>] [--check] [--yes] [<name>...]
+soft ios remove [--device <udid|name>] <name>...
+soft ios open [--device <udid|name>] <name>
+soft ios team
 soft version
 ```
 
@@ -652,7 +712,7 @@ soft version
 - `list` prints a table: name, version, query, menu name, and what the last check found (`update available (v1.5.0)`, with no network use: §12.2). `--json` prints the programs as JSON, with the names of §11's columns.
 - `info` prints everything the list holds about one program, its files among it.
 - `remove` prints `removed app` for each.
-- `android ...` works on a phone (§21.6).
+- `android ...` works on a phone (§21.6); `ios ...` on an iOS device or Simulator (§23.6).
 - **Picking** (§12.1): `install` with a module lists its programs and asks on a terminal (`Install which? (numbers separated by commas, or "all")`); `--app` (a program's name or an `id`, repeatable) and `--all` answer for scripts. Without a terminal and without them, a module of several programs fails with `InstallPickNeeded`, whose sentence lists them.
 - `open` starts an installed program (§12.7) and returns at once.
 - `search` without words lists the `soft-app` repositories of the profiles (§22.4); with words it searches (§22), among `soft-app` repositories, or all Go repositories with `--all`. It prints a table: stars, repository, description, and the apps and platforms its `soft.toml` gives. `--json` prints the results.
@@ -677,13 +737,13 @@ One page with the list of installed programs (name, version, state, menu name) i
 - With `updates.check` on, the TUI looks for updates when it starts (and, for `daily` and `weekly`, when the time has come while it runs), like `c`.
 - The list moves with the arrows, `j`/`k`, `PgUp`/`PgDn`, `Home`/`End`.
 - `r` reviews the selected program and `a` finds out about it (§12.5, §12.6): a question says what will be sent, `y` sends; the report is shown on a page and kept on the details page. Settings has `llm.model` and the key: `Enter` on it asks for the key in a field that shows `•` for each character (`Enter` stores it, an empty field removes it).
-- `p` opens the Phones page (§21.6). `o` opens the selected program (§12.7); a program that runs in a terminal opens in a new terminal window, since `tsoft` holds its own. `/` opens Discover (§22): the profiles and their repositories, a search field (`Tab` switches between `soft-app` and all Go repositories), `Enter` on a result installs it through the picker, `r` and `a` review it or find out about it; `Ctrl+P` (or `P` in the results) opens the Profiles page (§22.4): the list, `a` adds, `e` edits (the login, the token in a field that shows `•`, and a switch that removes a stored token), `d` removes (asks); Discover names the profiles above its results. Picking from a module (§12.1) is a page with a checkbox for each program (`Space` ticks, `Enter` goes on).
+- `p` opens the Phones page (§21.6, §23.6). `o` opens the selected program (§12.7); a program that runs in a terminal opens in a new terminal window, since `tsoft` holds its own. `/` opens Discover (§22): the profiles and their repositories, a search field (`Tab` switches between `soft-app` and all Go repositories), `Enter` on a result installs it through the picker, `r` and `a` review it or find out about it; `Ctrl+P` (or `P` in the results) opens the Profiles page (§22.4): the list, `a` adds, `e` edits (the login, the token in a field that shows `•`, and a switch that removes a stored token), `d` removes (asks); Discover names the profiles above its results. Picking from a module (§12.1) is a page with a checkbox for each program (`Space` ticks, `Enter` goes on).
 - Works from 60×16 cells; smaller shows "Terminal too small". Honors `NO_COLOR`. Columns are cut with `…`, never wrapped.
 - While the TUI runs, nothing is written to the terminal but the TUI; logs go to the file.
 
 ## 16. The desktop app (`gsoft`)
 
-Material 3, light and dark (`ui.theme`), one window (900×600 at first, at least 640×420) titled "Soft", with four pages: Programs, Discover (§22), Phones (§21.6) and Settings.
+Material 3, light and dark (`ui.theme`), one window (900×600 at first, at least 640×420) titled "Soft", with four pages: Programs, Discover (§22), Phones (§21.6, §23.6) and Settings.
 
 ### 16.1 Programs
 
@@ -701,7 +761,7 @@ Material 3, light and dark (`ui.theme`), one window (900×600 at first, at least
 
 ### 16.2 Settings, tray and closing
 
-- The Settings page has every setting of §13.1 in groups (Startup and tray, Updates, Appearance, Language model: the model and the key, with a field that hides what is typed, Save and Remove, and whether a key is stored; Terminal: `terminal.command`; GitHub: the token, with a field that hides what is typed, Save and Remove; Android: whether the signing key exists, Export… and Import…), each with a one-line explanation, then the paths of the state, data and programs folders and the version. A switch that cannot be turned on says why (no tray on this desktop). gsoft asks the desktop when it starts whether it shows tray icons (Glutter's `desktop.TrayAvailable`), and learns it too when it places its icon there and Glutter reports `TrayUnavailable`: from then on, for as long as it runs, the switch cannot be turned on and says why. A question that fails is logged and changes nothing.
+- The Settings page has every setting of §13.1 in groups (Startup and tray, Updates, Appearance, Language model: the model and the key, with a field that hides what is typed, Save and Remove, and whether a key is stored; Terminal: `terminal.command`; GitHub: the token, with a field that hides what is typed, Save and Remove; Android: whether the signing key exists, Export… and Import…; iOS: `ios.team` and the team found), each with a one-line explanation, then the paths of the state, data and programs folders and the version. A switch that cannot be turned on says why (no tray on this desktop). gsoft asks the desktop when it starts whether it shows tray icons (Glutter's `desktop.TrayAvailable`), and learns it too when it places its icon there and Glutter reports `TrayUnavailable`: from then on, for as long as it runs, the switch cannot be turned on and says why. A question that fails is logged and changes nothing.
 - **Tray.** With `tray.enabled` and a tray on the desktop, `gsoft` shows its icon there for as long as it runs. The icon says whether updates are available. Its menu: Show, Check for updates, Update all (when something is outdated), Quit.
 - **The close button.** With `tray.enabled` and a tray, the window hides and `gsoft` keeps running; "Quit" of the tray's menu ends it. Otherwise the close button quits. Quitting while an operation runs asks first ("An install is running. Quit and cancel it?"). The end of the desktop session quits without asking.
 - **Checks by itself.** As `updates.check` says, `gsoft` looks for updates when it starts and then at its interval, also while it is hidden in the tray. A check that found updates marks the tray icon and, with `notify.updates`, shows one notification ("3 updates are available"); clicking it shows the window. A check that fails is logged and shown nowhere but in the Programs page's state; it is tried again at the next interval. No check starts while an operation runs.
@@ -791,8 +851,9 @@ No test, proof or check touches the user's Soft folders, programs folder, menu, 
 3. On the phone, `Installed`: an app of that ID that the phone's list does not hold is somebody else's, and is refused (`AndroidAppExists`) before anything is built.
 4. **Ask** (`confirm`): "Soft will build App v1.4.2 for Android with glutter-android v1.17.16 (run with go run, from github.com/rm4n0s/glutter at that version), sign it with your Android key and install it on Pixel 9 (<serial>). It asks for: android.permission.INTERNET." A no ends with nothing built (`AndroidDeclined`). `soft` asks on a terminal; `--yes` answers; without both it fails with `AndroidNotConfirmed`.
 5. Take the lock. Make the work folder and copy the module's folder into it (links refused, 512 MiB at most: `AndroidModuleTooLarge`). Get the key, or make it (§21.3). Build for the phone's ABI (`arm64` before `amd64`):
-   - `glutter-android`: `go run github.com/rm4n0s/glutter/cmd/glutter-android@<version> build -o <work>/app.apk -abi <abi> -app-id <id> -label <name> -icon <png> -key <key> -cert <cert> [-permission <p>]... ./<cmd>`. The icon is the application's largest square PNG of at least 48 pixels; without one, a warning, and the tool's own icon.
-   - `gomobile`: `go run golang.org/x/mobile/cmd/gomobile@<version> build -target android/<abi> -o <work>/app.apk ./<cmd>`; its label, icon and permissions are its own (`AndroidManifest.xml`, `assets/icon.png`). Then `Align` and `Sign` with Soft's key, which replaces gomobile's debug signature.
+   - The tools run in the copy of the module, at the version it requires (D55).
+   - `glutter-android`: `go run -mod=mod github.com/rm4n0s/glutter/cmd/glutter-android build -o <work>/app.apk -abi <abi> -app-id <id> -label <name> -icon <png> -key <key> -cert <cert> [-permission <p>]... ./<cmd>`. The icon is the application's largest square PNG of at least 48 pixels; without one, a warning, and the tool's own icon.
+   - `gomobile`: `go run -mod=mod golang.org/x/mobile/cmd/gomobile build -target android/<abi> -o <work>/app.apk ./<cmd>`; its label, icon and permissions are its own (`AndroidManifest.xml`, `assets/icon.png`). Then `Align` and `Sign` with Soft's key, which replaces gomobile's debug signature.
    - `Signer` must name Soft's certificate (`AndroidSignatureWrong`).
 6. `Install` on the phone (`-r`: an update replaces the app and keeps its data). The phone's refusal is `AndroidInstallRefused`, whose sentence says the reason: `INSTALL_FAILED_UPDATE_INCOMPATIBLE` (the installed app was signed with another key), `INSTALL_FAILED_OLDER_SDK` (the phone's Android is too old for the app), `INSTALL_FAILED_INSUFFICIENT_STORAGE`, or the phone's own words.
 7. Put the app into the phone's list (§11), remove the work folder, release the lock. The progress stages are `Resolving`, `Building`, `Signing`, `Installing`, `Done`, and the tool's output comes as `Output` lines.
@@ -844,20 +905,74 @@ No test, proof or check touches the user's Soft folders, programs folder, menu, 
 - **A private result** (GitHub's `private`) is read through the API, never `raw.githubusercontent.com`: `GET api.github.com/repos/<owner>/<repo>/contents/<file>?ref=<branch>` with `Accept: application/vnd.github.raw+json` and the token that found it, 64 KiB at most. A public result is read as in §22.1.
 - **Installing a private module** is the Go command's, with the user's own git access (an SSH key or a credential helper): Soft gives the Go command `GOPRIVATE` with the user's own value (`go env GOPRIVATE`) followed by `github.com/<login>/*` for each profile with a token, so that those modules are fetched from their repository and their names go to no proxy or checksum database. The tokens never reach git or the Go command. A failure of git is the Go command's, with its output; the guide says how to give git access.
 
-## 23. Not in this version
+## 23. iOS (D49–D55)
 
-### 23.1 Left out
+### 23.1 Which applications
 
-Named so that nobody adds them by accident; each needs a spec change first: Windows; on macOS, signing or notarizing app bundles and a Dock or Launchpad of its own; iOS; Android for an application without `soft.toml`, from a pattern, or for a 32-bit phone; Android App Bundles; reaching a phone over Wi-Fi; other Android tools than the two of §21.1; installing from a folder of this computer; build flags (`-tags`, `-ldflags`) per program; taking over programs that `go install` put there before Soft; prebuilt programs from release pages; arguments, actions, file types (`MimeType`) or autostart in a menu entry; translated names; scaling or converting icons; a system-wide install; removing a module's source from the module cache; installing updates without being asked (Soft looks for them by itself only when `updates.check` says so, and never builds one by itself); a tray or a start at login for `tsoft`; moving to a new major version (`/v2`) of a module; applications in Rust (D25); reviewing dependencies; searching other hosts than GitHub; logos in Discover; keeping search results; an API key from the environment; other language models.
+- An `[[app]]` of `soft.toml` with `ios` in `platforms` (§8.1); its `id` is the bundle identifier (§8.3). Its iOS app is built from the module's source and is separate from the program on the computer and from its Android app.
+- **The tool** is chosen from the module's `go.mod` (`ModFile`): a direct requirement of `github.com/rm4n0s/glutter` means `glutter-ios`, v1.17.16 or newer (else `IOSToolTooOld`); without it, `IOSToolUnknown`, whose sentence says that only Glutter applications are built for iOS (D51). The tool runs at the version the module requires (D55). A `go.mod` with a `replace` directive is refused (`IOSModuleReplaces`), as for Android.
+- iOS needs macOS and Xcode (the full app, with its command-line tools selected: `xcode-select -p` names a folder inside an `.app`, and `xcrun --find devicectl`, `simctl` and `xcodebuild` answer). Without them, `IOSXcodeMissing`, whose sentence says to install Xcode from the App Store and open it once. On Linux the iOS operations fail with `IOSNotOnThisSystem`.
 
-### 23.2 Planned for later
+### 23.2 Devices and Simulators
 
-What the user wants Soft to do later with language models (the user, 2026-11-27: "later on I want to add llms in soft that will download no-golang github repo for applications and install it, or add logos to applications that don't have logos or check the code for vulnerabilities or for other information"). Reviews and about (D19), Discover (D37) and Android (D26) are in this version; these are not:
+- `Devices` (§7.7) lists them:
+  - **Devices**: the iPhones and iPads that `devicectl` knows (physical ones), with their UDID (the hardware one, which provisioning profiles name), name, model (`iPhone 12`), iOS version and state: `available`, `unpaired` (not trusted: its sentence says to unlock the device, connect it by cable and answer "Trust"), `developer-mode-off` (its sentence says Settings → Privacy & Security → Developer Mode, then restart), `disconnected`.
+  - **Simulators**: the available iPhone and iPad Simulators of the newest iOS runtime installed, and every other Simulator that holds an app of Soft's list, with their UDID, name, iOS version and state (`booted`, `shutdown`).
+- An operation names its device by UDID or by name (`--device`); a name that two devices share is `IOSDeviceAmbiguous`. Left out: the only `available` device; without one, the only booted Simulator; else `IOSNoDevice` (its sentence says to connect a device by cable, or to name a Simulator, which `soft ios devices` lists) or `IOSDeviceAmbiguous` (several). A device that is not `available` is refused with its state's Tag: `IOSDeviceUnpaired`, `IOSDeveloperModeOff`, `IOSDeviceDisconnected`.
+- A Simulator that is shut down is booted when an operation needs it (`simctl boot`, then `simctl bootstatus -b`), after the question of §23.4, and left running. The Simulator needs a Mac with Apple silicon, because `glutter-ios` builds for arm64 Simulators only (`IOSSimulatorUnsupported` on an Intel Mac).
+- What `devicectl` and `simctl` print about a device (its name, its model, a refusal) is a device's text: bounded and made safe before it is shown (§17). A device's name is the owner's ("Alex's iPhone"): it is shown and kept in the database, never sent anywhere.
+
+### 23.3 Signing (D53, D54)
+
+- A build for the Simulator is signed ad hoc by `glutter-ios`; it needs no team.
+- **The team.** The setting `ios.team` when set (ten characters, `A-Z 0-9`); else the organizational unit of the "Apple Development" certificates in the user's keychains that have not expired (`security find-certificate -a -c "Apple Development" -p`, read with `crypto/x509`; only the public certificates are read, so no keychain asks for a password). None is `IOSNoTeam`, whose sentence says: add your Apple ID in Xcode → Settings → Accounts, then Manage Certificates → + → Apple Development. Certificates of several teams are `IOSTeamAmbiguous`, whose sentence names them and the setting.
+- **The provisioning profile.** In the build's work folder Soft writes a project of one app target (`Stub.xcodeproj`, with a `main.c` of one line, the bundle identifier, the team, iOS 15, automatic signing) and runs `xcodebuild -project Stub.xcodeproj -scheme Stub -configuration Release -destination id=<udid> -derivedDataPath <work>/xcode -allowProvisioningUpdates -allowProvisioningDeviceRegistration DEVELOPMENT_TEAM=<team> PRODUCT_BUNDLE_IDENTIFIER=<id> build`. Xcode, with the account it has, registers the device and the bundle identifier with the team and makes or reuses a development profile; Soft takes the `embedded.mobileprovision` of the stub app that it built. Nothing of the module goes into that project. A failure is `IOSProvisioningFailed` with xcodebuild's output; its sentence says, from that output: no account in Xcode, a device that is not registered (connect it and turn on Developer Mode), the limit of a free team (3 apps on a device, 10 bundle identifiers a week), a bundle identifier that another team has, or xcodebuild's own words.
+- **What the profile says.** The profile is decoded with `security cms -D -i` and read as a property list (§7.7, 256 KiB at most): its team (`TeamIdentifier`), its end (`ExpirationDate`), its application identifier (`<team>.<id>`, or `<team>.*`) and its devices (`ProvisionedDevices`). A profile of another team, of another identifier, without the device or already ended is `IOSProfileWrong`.
+- **Its end.** The end is kept with the app (§11). A free team's profile lasts 7 days: an app whose profile ended no longer opens on the device until it is installed again. A check (§23.5) marks an app whose profile ends within 2 days `expiring`, and one whose profile ended `expired`; an update renews them.
+- Soft never sees the Apple ID's password, and the certificate's key stays in the keychain: `codesign`, run by `glutter-ios`, uses it, and the keychain may ask the user once whether `codesign` may use it.
+
+### 23.4 Install on an iOS device or Simulator
+
+`IOSInstall(ctx, device, args, confirm, progress)`, for each argument in order:
+
+1. Check the argument (§6). A module is picked from (§12.1), among its `[[app]]` entries with `ios` only. Find Xcode (`IOSXcodeMissing`) and the device (§23.2); for a device, the team (§23.3).
+2. Resolve the version (`Resolve`), download the module (`Download`), read `soft.toml` (§8). No `[[app]]` for the package with `ios` in `platforms` is `IOSNotSupported`. Choose the tool (§23.1).
+3. On a device, ask whether an app of that bundle identifier is there (`AppInstalled`): one that the device's list does not hold is somebody else's, and is refused (`IOSAppExists`) before anything is built. On a Simulator the same question is asked after the Simulator is booted (step 5), still before the build.
+4. **Ask** (`confirm`): "Soft will build App v1.4.2 for iOS with glutter-ios v1.17.16 (run with go run, from github.com/rm4n0s/glutter at that version), sign it with your Apple development team ABCDE12345 through Xcode, and install it on Alex's iPhone (iPhone 12, <udid>). An app of a free team stops opening after 7 days; `soft ios update` renews it." For a Simulator: "…, and install it on the Simulator iPhone 17 (iOS 27.2)." A no ends with nothing built (`IOSDeclined`). `soft` asks on a terminal; `--yes` answers; without both it fails with `IOSNotConfirmed`.
+5. Take the lock. Boot a Simulator that is shut down. Make the work folder (`0700`) and copy the module's folder into it (links refused, 512 MiB at most: `IOSModuleTooLarge`). For a device, get the profile (§23.3, stage `Signing`). Build (stage `Building`):
+   `go run -mod=mod github.com/rm4n0s/glutter/cmd/glutter-ios build -o <work>/app/<name>.app -id <id> -name <name> -version <version> -icon <png> (-sim | -team <team> -profile <work>/profile.mobileprovision) ./<cmd>`, in the copy. `-version` is the module version's `major.minor.patch` (`v1.4.2-0.2026…` gives `1.4.2`; `v0.0.0` for a version without them); the icon is the application's largest square PNG of at least 167 pixels; without one, a warning, and Glutter's icon.
+6. Install (stage `Installing`): on a device `devicectl device install app --device <udid> <app>`, on a Simulator `simctl install <udid> <app>`; an app of the same identifier is replaced and keeps its data. A refusal is `IOSInstallRefused`, with the tool's words.
+7. Put the app into the device's list (§11), with its profile's end for a device; remove the work folder, release the lock. The stages are `Resolving`, `Signing` (a device), `Building`, `Installing`, `Done`; the tools' output comes as `Output` lines.
+
+### 23.5 The other operations
+
+- `IOSDevices(ctx)`: the devices and Simulators (§23.2). `IOSApps(ctx, device)`: the device's list from the database (no device needed); with the device available, or the Simulator booted, an app that is no longer there is `missing`.
+- `IOSCheck(ctx, device, names, progress)`: §12.2 over the device's list (the same questions to the Go command, recorded per device), and the ends of the profiles (§23.3); no device needed.
+- `IOSUpdate(ctx, device, names, confirm, progress)`: what the check found, and the apps that are `expiring` or `expired`, installed as §23.4 with their query kept (a renewal keeps the version); the question is asked again and says which are renewals.
+- `IOSOpen(ctx, device, name)`: §12.7 on the device: `devicectl device process launch --device <udid> <id>`; on a Simulator, booted if needed, the Simulator app is opened on it (`open -a Simulator --args -CurrentDeviceUDID <udid>`) and `simctl launch <udid> <id>`. An `expired` app is not opened on a device (`IOSAppExpired`: its sentence says to update it).
+- `IOSRemove(ctx, device, names, progress)`: on a device `devicectl device uninstall app --device <udid> <id>`, on a Simulator (booted if needed) `simctl uninstall <udid> <id>`, of an app the device's list holds, then off the list; an app already gone is no error.
+- An app is named by its program's name, or by its bundle identifier when two apps of the device share a name (`IOSNameAmbiguous`).
+
+### 23.6 The three programs
+
+- `soft ios devices` prints the devices and the Simulators: UDID, name, model, iOS version, kind (`device`, `simulator`), state. `install` (with `--app` and `--all` as §14), `list`, `update` (`--check` only looks) and `remove` print as their Android counterparts do (§21.6), with the device's name; `list` shows each app's profile end (`expires in 5 days`, `expired`); `list --json` prints the device's list with the names of §11's columns. `open` starts an app. `team` prints the team Soft would sign with, and from where (the setting or the certificates).
+- `tsoft`: the Phones page (`p`) lists the Android phones, then the iOS devices and Simulators (`Tab` chooses one); the keys and the question page are those of §21.6.
+- `gsoft`: the Phones page lists them too, in its menu (a Simulator is marked as one), with the same buttons; "Install on phone…" installs on the chosen one. A sentence for an iOS device that is not available says what to do. The Settings page has an iOS group: the setting `ios.team` and the team found.
+
+## 24. Not in this version
+
+### 24.1 Left out
+
+Named so that nobody adds them by accident; each needs a spec change first: Windows; on macOS, signing or notarizing app bundles and a Dock or Launchpad of its own; iOS for an application without `soft.toml` or of `golang.org/x/mobile` (D51), a TestFlight or App Store build, an iOS device reached over Wi-Fi, an Apple ID or certificate kept by Soft; Android for an application without `soft.toml`, from a pattern, or for a 32-bit phone; Android App Bundles; reaching a phone over Wi-Fi; other Android tools than the two of §21.1; installing from a folder of this computer; build flags (`-tags`, `-ldflags`) per program; taking over programs that `go install` put there before Soft; prebuilt programs from release pages; arguments, actions, file types (`MimeType`) or autostart in a menu entry; translated names; scaling or converting icons; a system-wide install; removing a module's source from the module cache; installing updates without being asked (Soft looks for them by itself only when `updates.check` says so, and never builds one by itself); a tray or a start at login for `tsoft`; moving to a new major version (`/v2`) of a module; applications in Rust (D25); reviewing dependencies; searching other hosts than GitHub; logos in Discover; keeping search results; an API key from the environment; other language models.
+
+### 24.2 Planned for later
+
+What the user wants Soft to do later with language models (the user, 2026-11-27: "later on I want to add llms in soft that will download no-golang github repo for applications and install it, or add logos to applications that don't have logos or check the code for vulnerabilities or for other information"). Reviews and about (D19), Discover (D37), Android (D26) and iOS (D49) are in this version; these are not:
 
 - **Applications in other languages**: a language model reads a repository, works out how to build and install it, and Soft does so. This changes what may be run to build (D10, §17) and needs its own decisions.
 - **Logos**: an application without a logo gets one. Where a made logo is kept and how it is told from the author's (§9) needs its own decisions.
 
-## 24. Milestones
+## 25. Milestones
 
 | | Milestone | Result |
 |---|---|---|
@@ -878,3 +993,4 @@ What the user wants Soft to do later with language models (the user, 2026-11-27:
 | M14 | Tokens that show | Whether a profile has a token, a save that says it runs, the keyring's prompt within 2 minutes, what each token reads |
 | M15 | Removing a token | "Remove the token" in `gsoft`'s dialog and `t` in `tsoft`, at once, instead of a switch and Save |
 | M16 | macOS | Soft on macOS (D48): the folders, app bundles with their `.icns`, the LaunchAgent, the Keychain, Terminal, the `macos` platform; the three programs |
+| M17 | iOS | Xcode's programs, devices and Simulators, the team and the provisioning profile, the manifest's `ios`, the tools run inside the module (D55), the database version 6; installs, checks, updates (and renewals), removes and opens on an iOS device or Simulator in the three programs |

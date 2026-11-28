@@ -412,3 +412,11 @@ echo '{"ImportPath":"-evil","Name":"main"}'`)
 		errtest.Route(t, err, "Tool.Packages.GoPackagesCancelled")
 	})
 }
+
+func TestTheAnswerIsBounded(t *testing.T) {
+	tool := fakeGo(t, "head -c 2000000 /dev/zero")
+	res := tool.run(context.Background(), nil, nil, "env")
+	if res.exitErr != nil || len(res.stdout) != maxAnswerBytes {
+		t.Errorf("an answer of %d bytes, %v; want %d", len(res.stdout), res.exitErr, maxAnswerBytes)
+	}
+}

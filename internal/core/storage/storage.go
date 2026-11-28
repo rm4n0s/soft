@@ -56,6 +56,8 @@ const (
 	EnvDataDir  = "SOFT_DATA_DIR"
 	EnvBinDir   = "SOFT_BIN_DIR"
 	EnvGo       = "SOFT_GO"
+	// EnvAndroidSDK is the folder of the Android SDK (docs/SPEC.md §5.1).
+	EnvAndroidSDK = "SOFT_ANDROID_SDK"
 )
 
 // Env is an environment: the value of each variable by its name. Soft's packages read the

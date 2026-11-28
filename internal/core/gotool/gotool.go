@@ -344,19 +344,24 @@ func (b *tailBuffer) String() string {
 	return strings.Join(b.lines, "\n")
 }
 
-// limitedBuffer is a buffer that keeps at most max bytes and drops the rest.
+// limitedBuffer is a buffer that keeps at most max bytes and drops the rest. The buffer is a
+// field, not embedded: an embedded bytes.Buffer would give it ReadFrom, which io.Copy (and so
+// os/exec) calls in place of Write, past the limit.
 type limitedBuffer struct {
-	bytes.Buffer
+	buf bytes.Buffer
 	max int
 }
 
 func (b *limitedBuffer) Write(p []byte) (int, error) {
-	if room := b.max - b.Len(); room > 0 {
+	if room := b.max - b.buf.Len(); room > 0 {
 		if len(p) > room {
-			b.Buffer.Write(p[:room])
+			b.buf.Write(p[:room])
 		} else {
-			b.Buffer.Write(p)
+			b.buf.Write(p)
 		}
 	}
 	return len(p), nil
 }
+
+// Bytes returns what was kept.
+func (b *limitedBuffer) Bytes() []byte { return b.buf.Bytes() }

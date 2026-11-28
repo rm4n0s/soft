@@ -28,3 +28,6 @@ Every error Tag has a test that asserts its route (CLAUDE.md "Definition of done
 - `StoreAndroidDevicesReadFailed`: an error after the last row of a query that started needs the disk to fail in the middle of a read
 - `ReviewEncodeFailed`: `json.Marshal` of a report holds only strings, numbers and lists of them, which always encode
 - `SettingEncodeFailed`: `json.Marshal` of a string, which always encodes
+- `SigningKeyGenerateFailed`: since Go 1.26, `rsa.GenerateKey` takes its random bytes from the system whatever reader it is given, and fails for 3072 bits only when the system has none, when Go crashes instead
+- `SigningKeyMarshalFailed`: `x509.MarshalPKCS8PrivateKey` of an RSA key Go just made does not fail
+- `SigningCertCreateFailed`: `x509.CreateCertificate` of a template Soft fills, signed by the RSA key Go just made, does not fail

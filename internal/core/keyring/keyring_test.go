@@ -302,3 +302,63 @@ func TestTheTokenIsChecked(t *testing.T) {
 		})
 	}
 }
+
+func TestTheSigningKeyBesideTheKey(t *testing.T) {
+	const pemText = "-----BEGIN PRIVATE KEY-----\nMIIabc+/=\n-----END PRIVATE KEY-----\n-----BEGIN CERTIFICATE-----\nMIIdef\n-----END CERTIFICATE-----\n"
+	f, k := newFake(t)
+	ctx := ctxFor(t)
+	signing := k.For(AndroidSigning)
+	if err := k.Set(ctx, testKey); err != nil {
+		t.Fatal(err)
+	}
+	if err := signing.Set(ctx, pemText); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := signing.Get(ctx); got != pemText || err != nil {
+		t.Fatalf("the signing key's Get() = %q, %v", got, err)
+	}
+	if got, err := k.Get(ctx); got != testKey || err != nil {
+		t.Fatalf("the Claude key's Get() beside the signing key = %q, %v", got, err)
+	}
+	f.mu.Lock()
+	services := map[string]string{}
+	for _, i := range f.items {
+		services[i.attrs["service"]] = i.label
+	}
+	f.mu.Unlock()
+	if len(services) != 2 || services["android-signing"] != "Soft: Android signing key" || services["claude-api"] != "Soft: Claude API key" {
+		t.Errorf("the keyring holds %q", services)
+	}
+	// A key with a space, a tab or a line is not a Claude key, and PEM text is not a key.
+	if err := k.Set(ctx, pemText); err == nil {
+		t.Error("PEM text was stored as the Claude key")
+	}
+	for _, bad := range []string{"", "pem\x00", "pem\r\n", "café", strings.Repeat("p", MaxPEMBytes+1)} {
+		f, k := newFake(t)
+		err := k.For(AndroidSigning).Set(ctxFor(t), bad)
+		errtest.Route(t, err, "Keyring.Set.KeyringSigningKeyInvalid")
+		if bad != "" {
+			noKeyIn(t, err, bad)
+		}
+		if calls := f.callList(); len(calls) != 0 {
+			t.Errorf("the keyring was asked %v before the signing key was checked", calls)
+		}
+	}
+	t.Run("a stored signing key Soft cannot use", func(t *testing.T) {
+		f, k := newFake(t)
+		f.putItem(t, AndroidSigning, "binary\x00")
+		_, err := k.For(AndroidSigning).Get(ctxFor(t))
+		errtest.Route(t, err, "Keyring.Get.KeyringSecretUnreadable")
+	})
+}
+
+func TestValidPEM(t *testing.T) {
+	for text, want := range map[string]bool{
+		"-----BEGIN X-----\nAAAA\n-----END X-----\n": true, "a": true, strings.Repeat("p", MaxPEMBytes): true,
+		"": false, "a\tb": false, "a\rb": false, "\x1b[2J": false, "é": false, strings.Repeat("p", MaxPEMBytes+1): false,
+	} {
+		if got := ValidPEM(text); got != want {
+			t.Errorf("ValidPEM(%q) = %v, want %v", text, got, want)
+		}
+	}
+}

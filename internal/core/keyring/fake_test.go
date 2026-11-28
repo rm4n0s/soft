@@ -352,9 +352,15 @@ func (i fakeItemObject) Delete() (dbus.ObjectPath, *dbus.Error) {
 // put stores an item directly, as another program would have.
 func (f *fakeSecrets) put(t *testing.T, value string) {
 	t.Helper()
+	f.putItem(t, ClaudeKey, value)
+}
+
+// putItem stores a secret of an item as another program could have, without Soft's checks.
+func (f *fakeSecrets) putItem(t *testing.T, item Item, value string) {
+	t.Helper()
 	f.mu.Lock()
 	path := f.newPath("collection/login")
-	f.items[path] = &fakeItem{attrs: ClaudeKey.attributes(), label: ClaudeKey.label, value: []byte(value)}
+	f.items[path] = &fakeItem{attrs: item.attributes(), label: item.label, value: []byte(value)}
 	f.mu.Unlock()
 	if err := f.export(fakeItemObject{f: f, path: path}, path, ifaceItem); err != nil {
 		t.Fatal(err)

@@ -34,10 +34,14 @@ const (
 	TagDeleteFailed        = "KeyringDeleteFailed"
 	TagKeyMissing          = "KeyMissing"
 	TagKeyInvalid          = "KeyInvalid"
+	TagSigningKeyInvalid   = "KeyringSigningKeyInvalid"
 )
 
 // MaxKeyRunes is the longest key Soft stores.
 const MaxKeyRunes = 1000
+
+// MaxPEMBytes is the longest PEM text Soft stores: the Android signing key and its certificate.
+const MaxPEMBytes = 32 << 10
 
 // The names of the Secret Service API.
 const (
@@ -58,6 +62,8 @@ const (
 // service it is found by.
 type Item struct {
 	label, service string
+	// pem says that the secret is PEM text (ValidPEM), not a key (ValidKey).
+	pem bool
 }
 
 // The items of Soft's secrets.
@@ -66,7 +72,18 @@ var (
 	ClaudeKey = Item{label: "Soft: Claude API key", service: "claude-api"}
 	// GitHubToken is the GitHub token of Discover.
 	GitHubToken = Item{label: "Soft: GitHub token", service: "github-token"}
+	// AndroidSigning is the key that signs the APKs, with its certificate, as PEM (docs/SPEC.md
+	// §21.3).
+	AndroidSigning = Item{label: "Soft: Android signing key", service: "android-signing", pem: true}
 )
+
+// valid says whether a secret may be stored in the item.
+func (i Item) valid(secret string) bool {
+	if i.pem {
+		return ValidPEM(secret)
+	}
+	return ValidKey(secret)
+}
 
 // attributes are what the item is found by.
 func (i Item) attributes() map[string]string {
@@ -112,6 +129,20 @@ func ValidKey(key string) bool {
 	return n >= 1 && n <= MaxKeyRunes
 }
 
+// ValidPEM says whether a text is one Soft stores as PEM: 1 to MaxPEMBytes bytes of printable
+// ASCII, in lines. What the blocks hold is the reader's to check.
+func ValidPEM(text string) bool {
+	if len(text) == 0 || len(text) > MaxPEMBytes {
+		return false
+	}
+	for i := 0; i < len(text); i++ {
+		if c := text[i]; c != '\n' && (c < ' ' || c > '~') {
+			return false
+		}
+	}
+	return true
+}
+
 // Status says whether a key is stored, without reading it.
 func (k Keyring) Status(ctx context.Context) (bool, error) {
 	s, err := k.open(ctx)
@@ -154,7 +185,7 @@ func (k Keyring) Get(ctx context.Context) (string, error) {
 		return "", errors.NewErr(TagGetSecretFailed, err).SetMetadata("item", string(item))
 	}
 	key := string(sec.Value)
-	if !ValidKey(key) {
+	if !k.item.valid(key) {
 		return "", errors.New(TagSecretUnreadable, "the key in the keyring is not one Soft can use; store it again", "item", string(item))
 	}
 	return key, nil
@@ -162,7 +193,10 @@ func (k Keyring) Get(ctx context.Context) (string, error) {
 
 // Set stores the key in the keyring's default collection, replacing the one stored before.
 func (k Keyring) Set(ctx context.Context, key string) error {
-	if !ValidKey(key) {
+	switch {
+	case k.item.pem && !ValidPEM(key):
+		return errors.New(TagSigningKeyInvalid, "a signing key is PEM text of at most 32 KiB")
+	case !k.item.valid(key):
 		return errors.New(TagKeyInvalid, "a key is 1 to 1000 characters without spaces or control characters")
 	}
 	s, err := k.open(ctx)

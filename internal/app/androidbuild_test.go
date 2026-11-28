@@ -352,13 +352,13 @@ func TestBuildPieces(t *testing.T) {
 	}
 	small, big, wide := write("s.png", gotooltest.PNG(32)), write("b.png", gotooltest.PNG(128)), write("m.png", gotooltest.PNG(48))
 	svg := write("a.svg", `<svg xmlns="http://www.w3.org/2000/svg"/>`)
-	if data, ok, err := launcherIcon(context.Background(), manifest.App{Icons: []string{small, wide, big, svg}}); !ok || err != nil || string(data) != gotooltest.PNG(128) {
+	if data, ok, err := launcherIcon(context.Background(), manifest.App{Icons: []string{small, wide, big, svg}}, minIconSide); !ok || err != nil || string(data) != gotooltest.PNG(128) {
 		t.Errorf("launcherIcon chose %d bytes, %v, %v", len(data), ok, err)
 	}
-	if _, ok, err := launcherIcon(context.Background(), manifest.App{Icons: []string{small, svg}}); ok || err != nil {
+	if _, ok, err := launcherIcon(context.Background(), manifest.App{Icons: []string{small, svg}}, minIconSide); ok || err != nil {
 		t.Errorf("launcherIcon of a small PNG: %v, %v", ok, err)
 	}
-	if _, _, err := launcherIcon(context.Background(), manifest.App{Icons: []string{filepath.Join(dir, "missing.png")}}); err == nil {
+	if _, _, err := launcherIcon(context.Background(), manifest.App{Icons: []string{filepath.Join(dir, "missing.png")}}, minIconSide); err == nil {
 		t.Error("a missing icon was no error")
 	}
 	keyDir := filepath.Join(t.TempDir(), "key")

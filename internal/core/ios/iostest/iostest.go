@@ -79,6 +79,8 @@ type Fake struct {
 	xcode     string
 	calls     []string
 	launched  []string
+	// profileEnd is the end of the profiles xcodebuild makes.
+	profileEnd time.Time
 }
 
 // New returns a fake with the devices and Simulators, and Xcode installed.
@@ -189,6 +191,18 @@ func (f *Fake) SetCertificates(pemCerts ...[]byte) {
 	f.certs = bytes.Join(pemCerts, nil)
 }
 
+// SetProfileEnd sets the end of the profiles that xcodebuild makes; they end on
+// ProfileEnd otherwise.
+func (f *Fake) SetProfileEnd(end time.Time) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.profileEnd = end
+}
+
+// ProfileEnd is the end of the profiles that xcodebuild makes unless SetProfileEnd says
+// another: seven days after the tests' now, 2026-11-28 12:00 UTC.
+var ProfileEnd = time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)
+
 // Calls returns the commands run, each as its arguments joined by spaces (the program's base
 // name first).
 func (f *Fake) Calls() []string {
@@ -275,8 +289,53 @@ func (f *Fake) Run(ctx context.Context, c ios.Command, out ios.Output) ios.Resul
 		if len(args) > 0 && args[0] == "simctl" {
 			return f.simctl(args[1:])
 		}
+		if len(args) > 0 && args[0] == "xcodebuild" {
+			return f.xcodebuild(c.Dir, args[1:])
+		}
 	}
 	return ios.Result{Tail: "fake: unknown command " + line, ExitErr: errExit, ExitCode: 64}
+}
+
+// xcodebuild builds the stub project of dir for a device: it checks that the project is there,
+// that the destination is a device it knows, connected and in Developer Mode, and writes a
+// development profile of the team for the identifier and the device where Xcode embeds it.
+func (f *Fake) xcodebuild(dir string, args []string) ios.Result {
+	value := func(flag string) string {
+		if i := slices.Index(args, flag); i >= 0 && i+1 < len(args) {
+			return args[i+1]
+		}
+		return ""
+	}
+	setting := func(name string) string {
+		for _, a := range args {
+			if v, ok := strings.CutPrefix(a, name+"="); ok {
+				return v
+			}
+		}
+		return ""
+	}
+	if _, err := os.Stat(filepath.Join(dir, "Stub.xcodeproj", "project.pbxproj")); err != nil {
+		return ios.Result{Tail: "xcodebuild: error: 'Stub.xcodeproj' does not exist.", ExitErr: errExit, ExitCode: 66}
+	}
+	udid := strings.TrimPrefix(value("-destination"), "id=")
+	d, ok := f.device(udid)
+	if !ok || !d.Connected || !d.Paired || !d.DevMode {
+		return ios.Result{Tail: "xcodebuild: error: Unable to find a destination matching the provided destination specifier:\n\t\t{ id:" + udid + " }",
+			ExitErr: errExit, ExitCode: 70}
+	}
+	team, id, derived := setting("DEVELOPMENT_TEAM"), setting("PRODUCT_BUNDLE_IDENTIFIER"), value("-derivedDataPath")
+	app := filepath.Join(derived, "Build", "Products", "Release-iphoneos", "Stub.app")
+	if err := os.MkdirAll(app, 0o755); err != nil {
+		return ios.Result{Tail: "error: " + err.Error(), ExitErr: errExit, ExitCode: 65}
+	}
+	end := f.profileEnd
+	if end.IsZero() {
+		end = ProfileEnd
+	}
+	if err := os.WriteFile(filepath.Join(app, "embedded.mobileprovision"), []byte(profileText(team, team+"."+id, end, udid)), 0o644); err != nil {
+		return ios.Result{Tail: "error: " + err.Error(), ExitErr: errExit, ExitCode: 65}
+	}
+	return ios.Result{Stdout: []byte("** BUILD SUCCEEDED **\n")}
 }
 
 // security answers find-certificate and cms -D.
@@ -547,6 +606,15 @@ func CertificateNamed(t testing.TB, commonName, team string, notBefore, notAfter
 // returns its path.
 func Profile(t testing.TB, dir, team, appID string, expires time.Time, devices ...string) string {
 	t.Helper()
+	path := filepath.Join(dir, "profile.mobileprovision")
+	if err := os.WriteFile(path, []byte(profileText(team, appID, expires, devices...)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// profileText is the text of a provisioning profile, as security cms -D prints it.
+func profileText(team, appID string, expires time.Time, devices ...string) string {
 	var list strings.Builder
 	for _, d := range devices {
 		list.WriteString("<string>" + d + "</string>")
@@ -576,9 +644,5 @@ func Profile(t testing.TB, dir, team, appID string, expires time.Time, devices .
 </dict>
 </plist>
 `
-	path := filepath.Join(dir, "profile.mobileprovision")
-	if err := os.WriteFile(path, []byte(plist), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	return path
+	return plist
 }

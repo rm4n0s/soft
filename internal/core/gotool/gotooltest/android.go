@@ -32,6 +32,8 @@ const (
 	EnvToolFail = "SOFT_FAKE_TOOL_FAIL"
 	// EnvToolSleep makes the fake tools wait for an hour when it is "1", until they are killed.
 	EnvToolSleep = "SOFT_FAKE_TOOL_SLEEP"
+	// EnvToolNoApp makes the fake glutter-ios end well without writing the app when it is "1".
+	EnvToolNoApp = "SOFT_FAKE_TOOL_NO_APP"
 )
 
 // fakeToolCommon is the part of both fake tools that records and fails.
@@ -43,7 +45,10 @@ func record(name string) {
 	if path := os.Getenv("SOFT_FAKE_TOOL_LOG"); path != "" {
 		dir, _ := os.Getwd()
 		f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
-		if err == nil {
+		if err == nil && name == "glutter-ios" {
+			fmt.Fprintf(f, "%s dir=%s %s\n", name, dir, strings.Join(os.Args[1:], " "))
+			f.Close()
+		} else if err == nil {
 			fmt.Fprintf(f, "%s dir=%s ANDROID_HOME=%s ANDROID_NDK_HOME=%s %s\n", name, dir, os.Getenv("ANDROID_HOME"),
 				os.Getenv("ANDROID_NDK_HOME"), strings.Join(os.Args[1:], " "))
 			f.Close()
@@ -171,6 +176,7 @@ func glutterFiles() map[string]string {
 		"foundation/foundation.go":        "package foundation\n\n// Version says that this is a fake.\nconst Version = \"fake\"\n",
 		"cmd/glutter-android/main.go":     fakeGlutterAndroid,
 		"cmd/glutter-android/README.fake": "The fake glutter-android of Soft's tests.\n",
+		"cmd/glutter-ios/main.go":         fakeGlutterIOS,
 	}
 }
 

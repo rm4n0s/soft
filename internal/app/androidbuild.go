@@ -339,7 +339,7 @@ func (a *App) buildAPK(ctx context.Context, tool GoTool, sdk android.Tool, b and
 	var warnings []string
 	if b.tool.glutter() {
 		args := []string{"build", "-o=" + apk, "-abi=" + arch, "-app-id=" + b.app.ID, "-label=" + b.app.Name}
-		icon, ok, err := launcherIcon(ctx, b.app)
+		icon, ok, err := launcherIcon(ctx, b.app, minIconSide)
 		switch {
 		case err != nil:
 			a.log.Warn("the icons of an Android application cannot be read", "app", b.app.ID, "err", err)
@@ -407,9 +407,9 @@ func writeKeyFiles(dir string, key android.SigningKey) (keyFile, certFile string
 	return keyFile, certFile, nil
 }
 
-// launcherIcon returns the application's largest square PNG of at least 48 pixels, checked; ok is
-// false when it has none (docs/SPEC.md §21.4 step 5).
-func launcherIcon(ctx context.Context, app manifest.App) (data []byte, ok bool, err error) {
+// launcherIcon returns the application's largest square PNG of at least min pixels, checked; ok
+// is false when it has none (docs/SPEC.md §21.4 step 5, §23.4 step 5).
+func launcherIcon(ctx context.Context, app manifest.App, min int) (data []byte, ok bool, err error) {
 	if len(app.Icons) == 0 {
 		return nil, false, nil
 	}
@@ -419,7 +419,7 @@ func launcherIcon(ctx context.Context, app manifest.App) (data []byte, ok bool, 
 	}
 	var best *icons.File
 	for i, f := range set.Files {
-		if f.Kind == icons.PNG && f.Width == f.Height && f.Width >= minIconSide && (best == nil || f.Width > best.Width) {
+		if f.Kind == icons.PNG && f.Width == f.Height && f.Width >= min && (best == nil || f.Width > best.Width) {
 			best = &set.Files[i]
 		}
 	}

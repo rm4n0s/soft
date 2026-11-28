@@ -1,0 +1,6 @@
+Command line invocation:
+    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -project Stub.xcodeproj -scheme Stub -configuration Release -destination id=00008101-000A1B2C3D4E001E -derivedDataPath /tmp/work/xcode -allowProvisioningUpdates -allowProvisioningDeviceRegistration DEVELOPMENT_TEAM=ABCDE12345 PRODUCT_BUNDLE_IDENTIFIER=io.example.notes build
+
+/tmp/work/stub/Stub.xcodeproj: error: Signing for "Stub" requires a development team. Select a development team in the Signing & Capabilities editor. (in target 'Stub' from project 'Stub')
+/tmp/work/stub/Stub.xcodeproj: error: Signing for "Stub" requires a development team. Select a development team in the Signing & Capabilities editor. (in target 'Stub' from project 'Stub')
+** BUILD FAILED **

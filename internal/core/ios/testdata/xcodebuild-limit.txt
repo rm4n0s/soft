@@ -1,0 +1,6 @@
+Command line invocation:
+    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -project Stub.xcodeproj -scheme Stub -configuration Release -destination id=00008101-000A1B2C3D4E001E -derivedDataPath /tmp/work/xcode -allowProvisioningUpdates -allowProvisioningDeviceRegistration DEVELOPMENT_TEAM=ABCDE12345 PRODUCT_BUNDLE_IDENTIFIER=io.example.hello build
+
+/tmp/work/stub/Stub.xcodeproj: error: Communication with Apple failed. Your maximum App ID limit has been reached. You may create up to 10 App IDs every 7 days. (in target 'Stub' from project 'Stub')
+/tmp/work/stub/Stub.xcodeproj: error: No profiles for 'io.example.hello' were found: Xcode couldn't find any iOS App Development provisioning profiles matching 'io.example.hello'. (in target 'Stub' from project 'Stub')
+** BUILD FAILED **

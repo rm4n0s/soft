@@ -8,7 +8,6 @@ import (
 
 	"github.com/rm4n0s/errors"
 	"github.com/rm4n0s/soft/internal/core/errtest"
-	"github.com/rm4n0s/soft/internal/core/keyring"
 	"github.com/rm4n0s/soft/internal/core/storage"
 )
 
@@ -65,5 +64,5 @@ func TestTheDefaultKeyringIsTheEnvironmentsBus(t *testing.T) {
 	f := newFixture(t)
 	a := f.open(t, func(o *Options) { o.Keyring = nil; o.Env = o.Env.With(storage.Env{"DBUS_SESSION_BUS_ADDRESS": ""}) })
 	_, err := a.KeyStatus(context.Background())
-	errtest.Route(t, err, "Keyring.Status->Keyring.open."+keyring.TagNoBus)
+	errtest.Route(t, err, noKeyringRoute)
 }

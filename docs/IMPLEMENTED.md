@@ -732,3 +732,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: none (the step has no proof item)
 - **Manual checks**: none
 - **Glutter issues**: none
+
+## Step 16.1: Soft on macOS
+- **Date**: 2026-11-28
+- **Branch**: feat/step-16.1-macos
+- **Summary**: Soft (`soft`, `tsoft`, `gsoft`) runs on macOS 13 and later (D48); what depends on the system is in `_linux.go` and `_darwin.go` files. The state, data and runtime folders stay the XDG ones. A desktop program gets an app bundle `~/Applications/<Name>.app` (Info.plist, its executable a link to the installed program, an `.icns` made from the module's PNGs, not scaled), never over a bundle that is not Soft's; autostart is a LaunchAgent in `~/Library/LaunchAgents`. Tokens are in the login Keychain through `/usr/bin/security`, never with a prompt in the tests. A terminal program opens in Terminal through `osascript`, every word quoted. The Android SDK defaults to `~/Library/Android/sdk`. `manifest` picks the computer's own platform (`linux` or `macos`) when an app sets none. Both build without cgo; the menus, the goldens and the help say macOS where they differ. The spec (D48, §3, §5, §7.6, §8, §10.2, §12.7), the README, the guide and `docs/SECURITY.md` say how.
+- **Decisions**: D48.
+- **Checks**: `scripts/checks.sh` passed on macOS (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests as a release build, error tags). For Linux: `GOOS=linux` vet, cgo-free build and golangci-lint passed; the Linux tests were not run (no Linux computer in this session).
+- **Tests**: the macOS files' tests (`desktop_darwin_test.go`: bundles, their refusals, never over somebody else's, the LaunchAgent; `icns_test.go`; `keyring_darwin_test.go` with a fake `security`; `terminal_darwin_test.go` with `TestTerminalScriptQuotesEveryWord`; `storage_darwin_test.go`; `sdk_darwin_test.go`); `cmd/soft`'s life test with the bundle checked by `plutil -lint`; `TestAFailedOperation` starts the details' install itself (its route was racy on macOS); the goldens of `cmd/soft` and `failure-details` were looked at.
+- **Proof**: `gsoft` run on this Mac in an isolated home: the Programs page and Discover (the profile rm4n0s and its macOS apps) render; mardp has a `soft.toml` (platforms `macos`) and the topic `soft-app`.
+- **Manual checks**: pending, see docs/MANUAL-CHECKS.md (an app bundle, the Keychain, Terminal)
+- **Glutter issues**: none

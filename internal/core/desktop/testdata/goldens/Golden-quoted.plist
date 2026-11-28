@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key><string>en</string>
+	<key>CFBundleExecutable</key><string>odd</string>
+	<key>CFBundleIdentifier</key><string>odd-one</string>
+	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+	<key>CFBundleName</key><string>R&amp;D &lt;&quot;tools&quot;&gt;</string>
+	<key>CFBundleDisplayName</key><string>R&amp;D &lt;&quot;tools&quot;&gt;</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleGetInfoString</key><string>it&apos;s &apos;quoted&apos;</string>
+	<key>NSHighResolutionCapable</key><true/>
+	<key>NSPrincipalClass</key><string>NSApplication</string>
+	<key>SoftProgram</key><string>odd</string>
+	<key>SoftPackage</key><string>example.com/odd</string>
+</dict>
+</plist>

@@ -56,21 +56,29 @@ func TestStart(t *testing.T) {
 	errtest.Route(t, err, "Launcher.Start.LaunchStartFailed")
 }
 
+// terminalCase is a terminal that StartInTerminal starts: with the programs found in PATH and
+// the setting, the command it starts.
+type terminalCase struct {
+	name     string
+	found    map[string]string
+	terminal string
+	want     []string
+}
+
+// refusal is a terminal that StartInTerminal does not start, and the route of its error.
+type refusal struct {
+	name, path, terminal, route string
+	found                       map[string]string
+}
+
 func TestStartInTerminal(t *testing.T) {
 	const path, name = "/home/u/go/bin/my tool", `tool "$(touch x)"`
 	run := []string{"/bin/sh", "-c", script, "sh", path, name}
-	tests := []struct {
-		name     string
-		found    map[string]string
-		terminal string
-		want     []string
-	}{
+	tests := []terminalCase{
 		{"the setting", map[string]string{"wezterm": "/usr/bin/wezterm"}, "wezterm start --", append([]string{"/usr/bin/wezterm", "start", "--"}, run...)},
 		{"the setting, a full path", nil, "/opt/term/term -e", append([]string{"/opt/term/term", "-e"}, run...)},
-		{"xdg-terminal-exec", map[string]string{"xdg-terminal-exec": "/usr/bin/xdg-terminal-exec", "konsole": "/usr/bin/konsole"}, "", append([]string{"/usr/bin/xdg-terminal-exec"}, run...)},
-		{"the first of the list", map[string]string{"konsole": "/usr/bin/konsole", "xterm": "/usr/bin/xterm"}, "", append([]string{"/usr/bin/konsole", "-e"}, run...)},
-		{"a terminal without arguments", map[string]string{"foot": "/usr/bin/foot"}, "", append([]string{"/usr/bin/foot"}, run...)},
 	}
+	tests = append(tests, defaultTerminalCases(run)...)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			l, started := recorder(t, tt.found)
@@ -86,15 +94,11 @@ func TestStartInTerminal(t *testing.T) {
 			}
 		})
 	}
-	refusals := []struct {
-		name, path, terminal, route string
-		found                       map[string]string
-	}{
+	refusals := append([]refusal{
 		{"a relative path", "tool", "", "Launcher.StartInTerminal.LaunchTerminalProgramInvalid", nil},
-		{"no terminal", path, "", "Launcher.StartInTerminal.OpenNoTerminal", nil},
 		{"a setting that starts with -", path, "-e evil", "Launcher.StartInTerminal.LaunchTerminalInvalid", nil},
 		{"a setting not in PATH", path, "wezterm start", "Launcher.StartInTerminal.LaunchTerminalPathRelative", nil},
-	}
+	}, defaultTerminalRefusals(path)...)
 	for _, tt := range refusals {
 		t.Run(tt.name, func(t *testing.T) {
 			l, started := recorder(t, tt.found)
@@ -145,7 +149,11 @@ func TestTheScriptKeepsItsArgumentsArguments(t *testing.T) {
 }
 
 func TestStartDetachedStartsAndReaps(t *testing.T) {
-	dir := t.TempDir()
+	// The folder without links, as pwd prints it (macOS's /var is a link).
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	mark := filepath.Join(dir, "ran")
 	program := fixture(t, dir, "prog", `pwd > "`+mark+`"; echo "$SOFT_STATE_DIR" >> "`+mark+`"`)
 	l := New(storage.Env{"HOME": dir, "PATH": "/usr/bin:/bin", "SOFT_STATE_DIR": "/secret"})

@@ -257,7 +257,7 @@ func TestAnApplicationForAPhoneOnly(t *testing.T) {
 	f.go_.add("github.com/someone/pair", "v1.0.0", []string{"cmd/desk", "cmd/phone"}, map[string]string{
 		"go.mod": "module github.com/someone/pair",
 		"soft.toml": "[[app]]\ncmd = \"./cmd/phone\"\nname = \"Phone\"\nid = \"io.example.phone\"\nplatforms = [\"android\"]\n" +
-			"[[app]]\ncmd = \"./cmd/desk\"\nname = \"Desk\"\nid = \"io.example.desk\"\nplatforms = [\"linux\", \"android\"]\n",
+			"[[app]]\ncmd = \"./cmd/desk\"\nname = \"Desk\"\nid = \"io.example.desk\"\nplatforms = [\"linux\", \"macos\", \"android\"]\n",
 	})
 	a := f.open(t, nil)
 	k := &asked{answer: []int{0, 1}}

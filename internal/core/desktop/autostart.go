@@ -23,29 +23,10 @@ const (
 	TagAutostartStatFailed      = "AutostartStatFailed"
 )
 
-// AutostartFile is the name of Soft's autostart entry.
-const AutostartFile = "soft-gsoft.desktop"
-
-// AutostartMarker is the key that marks the autostart entry as Soft's.
-const AutostartMarker = "X-Soft-Autostart"
-
 // Autostart writes and removes the entry that starts gsoft at login (docs/SPEC.md §10.1).
 type Autostart struct {
 	// Dir is the autostart folder.
 	Dir string
-}
-
-// RenderAutostart writes the autostart entry for gsoft at program; icon is Soft's own icon's
-// name, or empty when it is not installed.
-func RenderAutostart(program, icon string) []byte {
-	var b strings.Builder
-	b.WriteString("[Desktop Entry]\nType=Application\nName=Soft\nComment=Install and update Go applications\n")
-	b.WriteString("Exec=" + execValue(program) + " --background\n")
-	if icon != "" {
-		b.WriteString("Icon=" + escapeString(icon) + "\n")
-	}
-	b.WriteString("Terminal=false\nX-GNOME-Autostart-enabled=true\n" + AutostartMarker + "=gsoft\n")
-	return []byte(b.String())
 }
 
 // path is the entry's file.
@@ -67,7 +48,7 @@ func (a Autostart) ours(ctx context.Context, path string) (exists, ours bool, co
 		return false, false, nil, err
 	}
 	for _, line := range strings.Split(string(data), "\n") {
-		if strings.TrimSpace(line) == AutostartMarker+"=gsoft" {
+		if strings.TrimSpace(line) == autostartMarkerLine {
 			return true, true, data, nil
 		}
 	}

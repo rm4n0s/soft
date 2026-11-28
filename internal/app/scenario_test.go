@@ -50,24 +50,10 @@ func TestScenarioInstallWithTheRealGoCommand(t *testing.T) {
 	if err != nil || strings.TrimSpace(string(out)) != "a viewer" {
 		t.Errorf("the installed program says %q, %v", out, err)
 	}
-	entry := filepath.Join(iso.Dirs.Data, "applications", "com.example.viewer.desktop")
-	data, err := os.ReadFile(entry)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, line := range []string{"Name=Viewer\n", "Exec=" + program + "\n", "Icon=com.example.viewer\n", "Categories=Graphics;\n", "X-Soft-Program=viewer\n"} {
-		if !strings.Contains(string(data), line) {
-			t.Errorf("the entry has no %q:\n%s", line, data)
-		}
-	}
+	checkMenuEntry(t, iso.Dirs, "com.example.viewer", "Viewer", program)
 	for _, icon := range []string{"48x48/apps/com.example.viewer.png", "scalable/apps/com.example.viewer.svg"} {
 		if _, err := os.Stat(filepath.Join(iso.Dirs.Data, "icons", "hicolor", icon)); err != nil {
 			t.Errorf("icon %s: %v", icon, err)
-		}
-	}
-	if tool, err := exec.LookPath("desktop-file-validate"); err == nil {
-		if out, err := exec.Command(tool, entry).CombinedOutput(); err != nil {
-			t.Errorf("desktop-file-validate: %v\n%s", err, out)
 		}
 	}
 }

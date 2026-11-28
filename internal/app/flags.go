@@ -138,7 +138,7 @@ func FoldersUsage() string {
 		"  data      $XDG_DATA_HOME, else ~/.local/share\n" +
 		"  programs  what go install uses: GOBIN, else the first folder of GOPATH with /bin\n" +
 		"The Android SDK, when neither --android-sdk nor SOFT_ANDROID_SDK names it: $ANDROID_HOME, else\n" +
-		"$ANDROID_SDK_ROOT, else ~/Android/Sdk\n"
+		"$ANDROID_SDK_ROOT, else ~/Android/Sdk (on macOS ~/Library/Android/sdk)\n"
 }
 
 // IsUsageError says whether err is a command line that cannot be used, for which the programs

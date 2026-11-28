@@ -11,12 +11,8 @@ import (
 
 	"github.com/rm4n0s/errors"
 	"github.com/rm4n0s/soft/internal/core/icons"
-	"github.com/rm4n0s/soft/internal/core/sanitize"
 	"github.com/rm4n0s/soft/internal/core/storage"
 )
-
-// maxEntryBytes bounds what is read of a menu entry before it is removed.
-const maxEntryBytes = 64 << 10
 
 // XDG writes menu entries and icons by the freedesktop.org specifications, under the data
 // folder.
@@ -37,31 +33,6 @@ func New(dirs storage.Dirs) Desktop {
 // entryPath is the file of a menu entry.
 func (x *XDG) entryPath(id string) string {
 	return filepath.Join(x.Dirs.ApplicationsDir(), id+".desktop")
-}
-
-// validEntry refuses an entry whose id or program could name a file elsewhere, or whose Exec
-// is not a clean absolute path on one line.
-func validEntry(e Entry) error {
-	if e.ID == "" || strings.ContainsAny(e.ID, `/\`) || strings.HasPrefix(e.ID, ".") {
-		return errors.New(TagIDInvalid, "the id cannot name a menu entry", "id", e.ID)
-	}
-	if e.Program == "" || strings.ContainsAny(e.Program, `/\`) || sanitize.HasUnsafe(e.Program) {
-		return errors.New(TagProgramNameInvalid, "the program's name is not a file name", "program", e.Program)
-	}
-	if !filepath.IsAbs(e.Exec) || filepath.Clean(e.Exec) != e.Exec || sanitize.HasUnsafe(e.Exec) {
-		return errors.New(TagExecPathInvalid, "the program's path must be a clean absolute path on one line", "exec", e.Exec)
-	}
-	for _, v := range append([]string{e.Name, e.Comment, e.WMClass, e.Icon, e.Package}, append(e.Categories, e.Keywords...)...) {
-		if sanitize.HasUnsafe(v) {
-			return errors.New(TagEntryValueInvalid, "a value of the menu entry holds a character that cannot be written", "id", e.ID)
-		}
-	}
-	return nil
-}
-
-// within says whether path is inside dir.
-func within(path, dir string) bool {
-	return strings.HasPrefix(path, dir+string(filepath.Separator))
 }
 
 // targets returns the files Install writes: the icons, then the entry.

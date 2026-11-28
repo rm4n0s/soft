@@ -74,4 +74,4 @@ The folders, when neither a flag nor SOFT_STATE_DIR, SOFT_DATA_DIR and SOFT_BIN_
   data      $XDG_DATA_HOME, else ~/.local/share
   programs  what go install uses: GOBIN, else the first folder of GOPATH with /bin
 The Android SDK, when neither --android-sdk nor SOFT_ANDROID_SDK names it: $ANDROID_HOME, else
-$ANDROID_SDK_ROOT, else ~/Android/Sdk
+$ANDROID_SDK_ROOT, else ~/Android/Sdk (on macOS ~/Library/Android/sdk)

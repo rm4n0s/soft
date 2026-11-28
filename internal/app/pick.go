@@ -138,8 +138,8 @@ func (a *App) choices(ctx context.Context, tool GoTool, module, version string, 
 	}
 	var choices []Choice
 	for _, app := range apps {
-		if !app.RunsOn(manifest.PlatformLinux) {
-			continue // a program for a phone only is listed with the other packages
+		if !app.RunsOn(manifest.Computer) {
+			continue // a program for a phone (or another computer) only is listed with the other packages
 		}
 		choices = append(choices, Choice{Package: app.Package, Program: pkgarg.ProgramName(app.Package), App: app.Name,
 			ID: app.ID, Comment: app.Comment, Terminal: app.Terminal, Icon: a.choiceIcon(ctx, app)})

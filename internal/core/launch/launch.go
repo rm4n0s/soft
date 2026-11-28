@@ -30,23 +30,6 @@ const (
 // text, so that nothing of them is read as a command.
 const script = `"$1"; s=$?; printf '\n%s ended (status %d). Press Enter to close.' "$2" "$s"; read -r _`
 
-// terminals are the terminals tried in order when neither the setting nor xdg-terminal-exec
-// gives one, each with the arguments that come before the command it runs.
-var terminals = []struct {
-	name   string
-	before []string
-}{
-	{"ptyxis", []string{"--new-window", "--"}},
-	{"kgx", []string{"--"}},
-	{"gnome-terminal", []string{"--"}},
-	{"konsole", []string{"-e"}},
-	{"xfce4-terminal", []string{"-x"}},
-	{"foot", nil},
-	{"kitty", nil},
-	{"alacritty", []string{"-e"}},
-	{"xterm", []string{"-e"}},
-}
-
 // Launcher starts programs. Its zero value is not usable: make it with New.
 type Launcher struct {
 	env  storage.Env
@@ -126,7 +109,7 @@ func (l Launcher) Start(_ context.Context, path string) error {
 
 // StartInTerminal starts the program at path in a terminal that stays open until Enter is
 // pressed. terminal is the setting terminal.command: words of a command line that the program's
-// command is added to; empty finds xdg-terminal-exec, else a terminal of the list.
+// command is added to; empty takes the system's terminal (defaultTerminal).
 func (l Launcher) StartInTerminal(_ context.Context, path, name, terminal string) error {
 	if !filepath.IsAbs(path) {
 		return errors.New(TagTerminalPathInvalid, "the program's path is not absolute", "path", path)
@@ -148,17 +131,8 @@ func (l Launcher) StartInTerminal(_ context.Context, path, name, terminal string
 			term = found
 		}
 	default:
-		if found, err := l.lookPath("xdg-terminal-exec"); err == nil {
-			term = found
-			break
-		}
-		for _, t := range terminals {
-			if found, err := l.lookPath(t.name); err == nil {
-				term, before = found, t.before
-				break
-			}
-		}
-		if term == "" {
+		var ok bool
+		if term, run, ok = l.defaultTerminal(run); !ok {
 			return errors.New(TagNoTerminal, "no terminal was found", "program", name)
 		}
 	}

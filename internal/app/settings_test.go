@@ -15,7 +15,12 @@ import (
 // executable makes a file that stands for the running gsoft.
 func executable(t *testing.T) string {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "gsoft")
+	// The folder without links: the app takes the program's real path (macOS's /var is a link).
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "gsoft")
 	if err := os.WriteFile(path, []byte("#!/bin/sh\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +91,7 @@ func TestLoginStart(t *testing.T) {
 			t.Fatal(err)
 		}
 		data, err := os.ReadFile(entryOf(f))
-		if err != nil || !strings.Contains(string(data), "Exec="+exe+" --background\n") || strings.Contains(string(data), "Icon=") {
+		if err != nil || !autostartStarts(data, exe) || !autostartIcon(data, "") {
 			t.Errorf("the entry: %s, %v", data, err)
 		}
 		if snap, _ := a.Settings(ctx); !snap.Bool(settings.LoginStart) {
@@ -113,7 +118,7 @@ func TestLoginStart(t *testing.T) {
 		}
 		data, _ := os.ReadFile(entryOf(f))
 		gsoft := filepath.Join(f.iso.Dirs.Bin, "gsoft")
-		if !strings.Contains(string(data), "Exec="+gsoft+" --background\n") || !strings.Contains(string(data), "Icon=io.github.rm4n0s.soft\n") {
+		if !autostartStarts(data, gsoft) || !autostartIcon(data, "io.github.rm4n0s.soft") {
 			t.Errorf("the entry: %s", data)
 		}
 	})
@@ -144,7 +149,7 @@ func TestLoginStart(t *testing.T) {
 			t.Fatal(err)
 		}
 		data, _ := os.ReadFile(entryOf(f))
-		if !strings.Contains(string(data), "Exec="+moved+" ") {
+		if !autostartStarts(data, moved) {
 			t.Errorf("the entry was not written again: %s", data)
 		}
 		if err := os.Remove(entryOf(f)); err != nil {

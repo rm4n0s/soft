@@ -15,6 +15,7 @@ import (
 
 	"github.com/rm4n0s/errors"
 	"github.com/rm4n0s/soft/internal/core/errtest"
+	"github.com/rm4n0s/soft/internal/core/manifest"
 	"github.com/rm4n0s/soft/internal/core/sanitize"
 	"github.com/rm4n0s/soft/internal/core/settings"
 	"github.com/rm4n0s/soft/internal/core/store"
@@ -207,7 +208,7 @@ func TestInspect(t *testing.T) {
 		t.Errorf("notes %+v", notes)
 	}
 	words := map[string]string{
-		"notes": "Notes (linux), Sync (linux)", "plain": "no soft.toml", "nomod": "X (linux)", "elsewhere": "no soft.toml",
+		"notes": "Notes (" + manifest.Computer + "), Sync (" + manifest.Computer + ")", "plain": "no soft.toml", "nomod": "X (" + manifest.Computer + ")", "elsewhere": "no soft.toml",
 		"phone": "Phone (android, linux), Pocket (android)", "nowhere": "Later (no platform this Soft knows)",
 		"refused": "soft.toml refused: The module's soft.toml: the cmd of application 1 must be \".\" or start with \"./\", not ./../evil",
 	}

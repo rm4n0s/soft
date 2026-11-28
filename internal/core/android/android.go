@@ -145,7 +145,8 @@ func (t Tool) run(ctx context.Context, path string, out Output, args ...string) 
 }
 
 // SDKDir returns the folder of the Android SDK by docs/SPEC.md §5.1: explicit (--android-sdk)
-// when given, else SOFT_ANDROID_SDK, else ANDROID_HOME, else ANDROID_SDK_ROOT, else ~/Android/Sdk.
+// when given, else SOFT_ANDROID_SDK, else ANDROID_HOME, else ANDROID_SDK_ROOT, else defaultSDK in
+// the home folder (Android Studio's folder: ~/Android/Sdk, on macOS ~/Library/Android/sdk).
 // The first two must be absolute paths; a relative ANDROID_HOME or ANDROID_SDK_ROOT is ignored.
 // It is empty when none is set and HOME is not either.
 func SDKDir(explicit string, env storage.Env) (string, error) {
@@ -164,7 +165,7 @@ func SDKDir(explicit string, env storage.Env) (string, error) {
 		}
 	}
 	if home := env["HOME"]; filepath.IsAbs(home) {
-		return filepath.Join(home, "Android", "Sdk"), nil
+		return filepath.Join(home, defaultSDK), nil
 	}
 	return "", nil
 }

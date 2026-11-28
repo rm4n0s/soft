@@ -4,7 +4,6 @@ import (
 	"context"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/rm4n0s/soft/internal/core/errtest"
@@ -21,16 +20,6 @@ func gsoftFile(t *testing.T) string {
 		t.Fatal(err)
 	}
 	return path
-}
-
-func TestAutostartGolden(t *testing.T) {
-	for name, data := range map[string][]byte{
-		"Golden-autostart.desktop":        RenderAutostart("/home/someone/go/bin/gsoft", "io.github.rm4n0s.soft"),
-		"Golden-autostart-quoted.desktop": RenderAutostart("/home/some one/bin/gsoft", ""),
-	} {
-		golden(t, name, data)
-		validate(t, data, "soft-gsoft")
-	}
 }
 
 func TestAutostart(t *testing.T) {
@@ -61,7 +50,7 @@ func TestAutostart(t *testing.T) {
 		t.Fatal(err)
 	}
 	data, _ := os.ReadFile(path)
-	if !strings.Contains(string(data), "Exec="+other+" --background\n") || strings.Contains(string(data), "Icon=") {
+	if !autostartRuns(data, other) {
 		t.Errorf("the entry is %s", data)
 	}
 	if err := a.Remove(ctx); err != nil {

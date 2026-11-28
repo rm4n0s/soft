@@ -84,8 +84,10 @@ const (
 
 // The platforms an application may run on (docs/SPEC.md §8.1).
 const (
-	// PlatformLinux is the computer: an application on it gets a menu entry.
+	// PlatformLinux is a Linux computer: an application on it gets a menu entry there.
 	PlatformLinux = "linux"
+	// PlatformMacOS is a Mac: an application on it gets an app bundle there (D48).
+	PlatformMacOS = "macos"
 	// PlatformAndroid is a phone: the application can be built into an APK (docs/SPEC.md §21).
 	PlatformAndroid = "android"
 )
@@ -123,8 +125,8 @@ type App struct {
 	WMClass string
 	// Icons are the icon files, absolute paths inside the module's folder, sorted.
 	Icons []string
-	// Platforms are where it runs, among PlatformLinux and PlatformAndroid, in the manifest's
-	// order; [PlatformLinux] when the manifest does not say.
+	// Platforms are where it runs, among PlatformLinux, PlatformMacOS and PlatformAndroid, in the
+	// manifest's order; [Computer] when the manifest does not say.
 	Platforms []string
 	// AndroidPermissions are the permissions its APK asks for; only with PlatformAndroid.
 	AndroidPermissions []string
@@ -322,7 +324,7 @@ func readPlatforms(app *App, t toml.Table, n int, hasID bool) ([]Warning, error)
 		return nil, err
 	}
 	if _, given := t["platforms"]; !given {
-		names = []string{PlatformLinux}
+		names = []string{Computer}
 	}
 	if len(names) > MaxPlatforms {
 		return nil, errors.New(TagTooManyPlatforms, "an application may name 8 platforms at most", "app", n, "count", len(names))
@@ -330,7 +332,7 @@ func readPlatforms(app *App, t toml.Table, n int, hasID bool) ([]Warning, error)
 	app.Platforms = []string{}
 	for _, p := range names {
 		switch {
-		case p != PlatformLinux && p != PlatformAndroid:
+		case p != PlatformLinux && p != PlatformMacOS && p != PlatformAndroid:
 			warnings = append(warnings, warnf("soft.toml: the platform %q of an [[app]] is not known to this Soft and is left out", p))
 		case !slices.Contains(app.Platforms, p):
 			app.Platforms = append(app.Platforms, p)

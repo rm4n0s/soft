@@ -78,7 +78,7 @@ func Fallback(ctx context.Context, moduleDir string, program Program) (*App, []W
 		Categories: desktopList(entry["Categories"]),
 		Keywords:   desktopList(entry["Keywords"]),
 		WMClass:    desktopString(entry["StartupWMClass"]),
-		Platforms:  []string{PlatformLinux}, // the packaging/ layout is for the computer only (docs/SPEC.md §8.4)
+		Platforms:  []string{Computer}, // the packaging/ layout is for the computer only (docs/SPEC.md §8.4)
 	}
 	switch entry["Terminal"] {
 	case "", "false":
@@ -159,7 +159,7 @@ func For(ctx context.Context, moduleDir, modulePath string, programs []Program) 
 	if found {
 		byPackage := map[string]App{}
 		for _, app := range apps {
-			if app.RunsOn(PlatformLinux) {
+			if app.RunsOn(Computer) {
 				byPackage[app.Package] = app
 			}
 		}

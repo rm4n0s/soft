@@ -204,6 +204,13 @@ func TestAFailedOperation(t *testing.T) {
 	settle(t, tester, s)
 	tester.MatchesGolden("failure")
 	errtest.Route(t, s.lastErr, "softState.start->", "->Fake.Install->", "TestInstallFailed")
+	// The route of the details is the stack of the UI thread when the install started, which
+	// depends on whether the dialog's answer came back during the tap or in a later frame (a
+	// goroutine hands it over). The install of the details' picture is started directly, so that
+	// its route is always the same.
+	tap(tester, gluttertest.ByText("Close"))
+	s.install(tester.Element(gluttertest.ByText("Install…")), []string{"example.com/app/cmd/app"}, false)
+	settle(t, tester, s)
 	tap(tester, gluttertest.ByText("Details"))
 	finds(t, tester, "main.go:2:1: syntax error")
 	tester.MatchesGolden("failure-details")

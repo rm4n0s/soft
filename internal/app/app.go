@@ -109,7 +109,7 @@ type Options struct {
 	// when empty. For tests, a fake server's.
 	GitHubAPI, GitHubRaw string
 	// AndroidSDK is the Android SDK's folder (--android-sdk); SOFT_ANDROID_SDK, ANDROID_HOME,
-	// ANDROID_SDK_ROOT or ~/Android/Sdk when empty (docs/SPEC.md §5.1).
+	// ANDROID_SDK_ROOT or Android Studio's folder when empty (docs/SPEC.md §5.1).
 	AndroidSDK string
 	// AndroidRunner runs the Android SDK's programs; android.Exec over Env when nil. For tests,
 	// androidtest's fake.

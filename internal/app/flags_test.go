@@ -69,6 +69,9 @@ func TestFlagsDirWithoutAWorkingFolder(t *testing.T) {
 	if err := os.Remove(dir); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := os.Getwd(); err == nil {
+		t.Skip("this system still knows the working folder after it was removed (macOS does)")
+	}
 	_, err = ParseFlags("tsoft", []string{"--state-dir", "rel"})
 	errtest.Route(t, err, "Flags.Finish.FlagsDirInvalid")
 }

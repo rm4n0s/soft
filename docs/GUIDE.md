@@ -23,7 +23,7 @@ id         = "io.github.someone.viewer"         # optional: names the menu entry
 wm-class   = "io.github.someone.viewer"         # optional: the application id or window class of its windows
 icon       = "packaging/viewer.svg"             # optional: one icon file
 icons      = ["packaging/icons/viewer-*.png"]   # optional: more icon files, one string or a list
-platforms  = ["linux", "android"]               # optional: where it runs; ["linux"] when left out
+platforms  = ["linux", "macos", "android"]      # optional: where it runs; the computer Soft runs on when left out
 android-permissions = ["android.permission.INTERNET"]  # optional: what its Android app asks for
 ```
 
@@ -45,7 +45,7 @@ The rules every value must keep (Soft refuses the application otherwise):
 | `id` | 1 to 100 letters, digits, `.`, `_` or `-`; starts with a letter or a digit; does not end in `.desktop` |
 | `wm-class` | at most 100 characters on one line |
 | `icon`, `icons` | paths of plain names inside the module, with `/` between folders, 32 files at most |
-| `platforms` | `linux` and `android`, each once, 8 names at most; another name is left out with a warning |
+| `platforms` | `linux`, `macos` and `android`, each once, 8 names at most; another name is left out with a warning |
 | `id` with `android` | required: an Android application ID, 1 to 100 characters, at least two parts separated by `.`, each starting with a letter and made of letters, digits and `_` |
 | `android-permissions` | 32 at most, each 1 to 100 letters, digits, `.` or `_` |
 
@@ -64,11 +64,12 @@ Comments, bare and quoted keys, `key = value`, `[tables]` and `[[arrays of table
 - Give at most one SVG; it goes into the theme's `scalable` folder.
 - PNGs of other sizes are left out with a warning, unless they are all you give: then the largest is used as it is.
 - Soft does not scale or convert images. An SVG and a 256-pixel PNG are a good pair.
+- On a Mac, the app bundle's icon (an `.icns`) is made from the square PNGs of 16, 32, 64, 128, 256, 512 or 1024 pixels; without one of these, the app has macOS's plain icon. Give a 512 or 1024-pixel PNG for a sharp icon in the Dock and Launchpad.
 - In `icons`, a `*` stands for any characters in the last name of a path (`packaging/icons/viewer-*.png`). A pattern that matches nothing is a warning; a plain path that does not exist is an error. A pattern that is only `*` is refused. Links and folders are refused.
 
 ### Android: `platforms`
 
-An `[[app]]` with `android` in `platforms` can also be installed on an Android phone (`soft android install`). Without `linux`, the application is only for phones: on the computer it is installed as a plain program without a menu entry. Only `soft.toml` makes an application one for phones; the `packaging/` layout gives `linux` only.
+An `[[app]]` with `android` in `platforms` can also be installed on an Android phone (`soft android install`). Without the computer's own platform (`linux` on Linux, `macos` on a Mac), the application is installed there as a plain program without a menu entry. Only `soft.toml` makes an application one for phones; the `packaging/` layout gives the computer's own platform only.
 
 - **The tool** comes from your `go.mod`: a direct requirement of `github.com/rm4n0s/glutter` (v1.17.16 or newer) means Glutter's `glutter-android`; else a direct requirement of `golang.org/x/mobile` means `gomobile`. Soft runs it with `go run <tool>@<version>`, at the version your `go.mod` requires. A `go.mod` with a `replace` directive is refused, as `go install <package>@<version>` refuses one.
 - **With `glutter-android`** the app's ID is your `id`, the name under its icon your `name`, its icon your largest square PNG of 48 pixels or more (without one, the tool's own icon and a warning), and its permissions your `android-permissions`.
@@ -134,7 +135,7 @@ soft review github.com/someone/viewer   # review a module before you install it
 ```
 
 - **A repository** is a module path without a package: Soft downloads it, reads its `soft.toml`, and lists its programs, the desktop applications first (their names, ids and comments) and then the command-line programs. One program is installed without asking; for several, `soft` asks on the terminal (`Install which?`, numbers separated by commas, or `all`), and `tsoft` and `gsoft` show a checkbox for each. Without a terminal, name them with `--app` (repeatable, by name or id) or take them all with `--all`. Listing a repository runs none of its code: it only asks the Go command for its packages.
-- **Open** starts an installed program, by its full path and with no arguments, only when you ask: `soft open <name>`, `o` in `tsoft`, the Open buttons of `gsoft`. A program whose `soft.toml` says `terminal = true`, or that has no menu entry, opens in a new terminal window, which stays open until you press Enter after the program ended. The terminal is the setting `terminal.command` when you set it (such as `wezterm start --`, `kitty` or `/opt/term/term -e`: Soft adds the program's command after it), else `xdg-terminal-exec`, else the first it finds of ptyxis, kgx, gnome-terminal, konsole, xfce4-terminal, foot, kitty, alacritty and xterm.
+- **Open** starts an installed program, by its full path and with no arguments, only when you ask: `soft open <name>`, `o` in `tsoft`, the Open buttons of `gsoft`. A program whose `soft.toml` says `terminal = true`, or that has no menu entry, opens in a new terminal window, which stays open until you press Enter after the program ended. The terminal is the setting `terminal.command` when you set it (such as `wezterm start --`, `kitty` or `/opt/term/term -e`: Soft adds the program's command after it), else `xdg-terminal-exec`, else the first it finds of ptyxis, kgx, gnome-terminal, konsole, xfce4-terminal, foot, kitty, alacritty and xterm. On a Mac it is Terminal (macOS may ask once whether Soft may control Terminal).
 - Soft remembers the version you asked for and asks the same question on every update: `latest` follows new releases, `v1` stays in v1, a branch follows the branch. An exact version pins the program; install it again with another version to change that.
 - `soft update` asks the Go command what each query means now (`go list -m`), through your own Go setup: by default the module proxy, or the repository itself for private modules. Only the module's path and the query leave your computer.
 - A program whose file was deleted is shown as `missing`; `soft update` installs it again.
@@ -147,7 +148,7 @@ An application whose `soft.toml` lists `android` among its platforms can be buil
 
 **What it needs**:
 
-1. **The Android SDK** with `platform-tools` (adb), `build-tools` (zipalign and apksigner) and the `ndk`. Install them with Android Studio's SDK Manager, or `sdkmanager "platform-tools" "build-tools;<version>" "ndk;<version>"`. Soft finds the SDK at `--android-sdk`, else `SOFT_ANDROID_SDK`, else `ANDROID_HOME`, else `ANDROID_SDK_ROOT`, else `~/Android/Sdk`; when something is missing, it says which `sdkmanager` package to install.
+1. **The Android SDK** with `platform-tools` (adb), `build-tools` (zipalign and apksigner) and the `ndk`. Install them with Android Studio's SDK Manager, or `sdkmanager "platform-tools" "build-tools;<version>" "ndk;<version>"`. Soft finds the SDK at `--android-sdk`, else `SOFT_ANDROID_SDK`, else `ANDROID_HOME`, else `ANDROID_SDK_ROOT`, else `~/Android/Sdk` (on a Mac `~/Library/Android/sdk`); when something is missing, it says which `sdkmanager` package to install.
 2. **A Java JDK**, with `java` in `PATH` (the Android tools need it).
 3. **The phone**: in its settings, About phone, tap "Build number" seven times to turn on the developer options; there, turn on "USB debugging". Connect it by USB and accept the prompt that asks whether this computer may debug it. `soft android devices` then says `ready`. A phone that says "not allowed yet" waits for that prompt. Only 64-bit phones are supported.
 
@@ -226,7 +227,7 @@ When you ask, Soft sends the source of an installed program to Claude, Anthropic
 Before you can ask:
 
 1. **Choose a model**: `soft settings llm.model claude-opus-5-5`, or in the settings of `tsoft` and `gsoft`. Opus gives thorough reviews; Sonnet is cheaper and faster; Haiku is much cheaper, enough for about but weak for reviews; Fable is the most capable and the most expensive. With `none`, the default, nothing is ever sent.
-2. **Store your API key** from [console.anthropic.com](https://console.anthropic.com): `soft key set` reads it without showing it, or paste it into the settings of `tsoft` or `gsoft`. It is kept in the desktop's keyring (GNOME Keyring, KWallet, or KeePassXC with its Secret Service on), and nowhere else. The requests are billed to your Anthropic account.
+2. **Store your API key** from [console.anthropic.com](https://console.anthropic.com): `soft key set` reads it without showing it, or paste it into the settings of `tsoft` or `gsoft`. It is kept in the desktop's keyring (GNOME Keyring, KWallet, or KeePassXC with its Secret Service on; on a Mac, the login Keychain), and nowhere else. The requests are billed to your Anthropic account.
 
 **What is sent**: the program's module as the module cache holds it, the text files only: the README, the license, `go.mod` and `soft.toml` first, then the other files, tests last. Links, binary files, files over 256 KiB and the folders `vendor`, `testdata`, `node_modules`, `target`, `.git` and every dot folder are left out. A review sends at most 1 MiB, about at most 256 KiB. Before anything leaves your computer, Soft says how many files, how large, about how many tokens, to which model, and what was left out, and asks; `soft` takes `--yes` for scripts, and without a terminal and without `--yes` it sends nothing.
 
@@ -296,8 +297,8 @@ soft settings updates.check daily   # change one
 | What | Where | Change it with |
 |---|---|---|
 | Programs | `GOBIN`, else the first folder of `GOPATH` with `/bin` (usually `~/go/bin`) | `--bin-dir`, `SOFT_BIN_DIR` |
-| Menu entries | `~/.local/share/applications` | `--data-dir`, `SOFT_DATA_DIR`, `XDG_DATA_HOME` |
+| Menu entries | `~/.local/share/applications`; on a Mac, app bundles in `~/Applications` | `--data-dir`, `SOFT_DATA_DIR`, `XDG_DATA_HOME` (Linux) |
 | Icons | `~/.local/share/icons/hicolor` | the same |
 | Soft's database, log and lock | `~/.local/state/soft` | `--state-dir`, `SOFT_STATE_DIR`, `XDG_STATE_HOME` |
 
-The Go command is `--go`, else `SOFT_GO`, else `go` in `PATH`. The Android SDK is `--android-sdk`, else `SOFT_ANDROID_SDK`, else `ANDROID_HOME`, else `ANDROID_SDK_ROOT`, else `~/Android/Sdk`. The list of apps on each phone is in Soft's database, beside the list of programs.
+The Go command is `--go`, else `SOFT_GO`, else `go` in `PATH`. The Android SDK is `--android-sdk`, else `SOFT_ANDROID_SDK`, else `ANDROID_HOME`, else `ANDROID_SDK_ROOT`, else `~/Android/Sdk` (on a Mac `~/Library/Android/sdk`). The list of apps on each phone is in Soft's database, beside the list of programs.

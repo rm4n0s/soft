@@ -195,7 +195,7 @@ func TestRealGoForAndroid(t *testing.T) {
 		t.Errorf("the APK %q, %v", data, err)
 	}
 	logged, err := os.ReadFile(log)
-	if err != nil || !strings.HasPrefix(string(logged), "glutter-android dir="+work+" ANDROID_HOME=/sdk ANDROID_NDK_HOME=/sdk/ndk/27 build -o=") {
+	if err != nil || !strings.HasPrefix(string(logged), "glutter-android dir="+realDir(t, work)+" ANDROID_HOME=/sdk ANDROID_NDK_HOME=/sdk/ndk/27 build -o=") {
 		t.Errorf("the log %q, %v", logged, err)
 	}
 	failing := env.With(storage.Env{gotooltest.EnvToolFail: "1"})

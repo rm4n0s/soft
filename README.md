@@ -11,7 +11,7 @@ soft remove viewer
 ```
 
 - Programs are built by your own Go command, exactly like `go install`, and go where `go install` puts them (`GOBIN`, else `~/go/bin`). Soft downloads nothing by itself: your proxy and checksum settings apply.
-- An application whose module says it is a desktop application gets a menu entry in `~/.local/share/applications` and its icons in the icon theme under `~/.local/share/icons`, so it shows up in GNOME, KDE Plasma, Xfce and the launchers of Sway and Hyprland.
+- An application whose module says it is a desktop application gets a menu entry in `~/.local/share/applications` and its icons in the icon theme under `~/.local/share/icons`, so it shows up in GNOME, KDE Plasma, Xfce and the launchers of Sway and Hyprland. On macOS it becomes an app bundle in `~/Applications`, with its icon, so Launchpad, Spotlight and the Finder show it.
 - Soft remembers what it installed and the version you asked for (`latest`, `v1`, a branch), and `soft update` asks the Go command what that means now. An exact version such as `@v1.4.2` pins a program.
 - Give it a repository and pick among its programs: the desktop applications first, with their names and logos, then the command-line programs. A package path works as with `go install`.
 - It opens what it installed when you ask, a command-line program in a terminal window.
@@ -21,7 +21,7 @@ soft remove viewer
 - An application whose `soft.toml` lists `android` among its platforms also goes onto an Android phone connected by USB: Soft builds it with the application's own Android tool (Glutter's `glutter-android`, or `gomobile`), signs it with your key and installs, updates, opens and removes it there through `adb`.
 - When you ask, Claude reviews an installed program's code for vulnerabilities and risky behavior, or finds out about the program and its developer. You choose the model, your API key stays in the desktop's keyring, and Soft says what it will send and asks before anything leaves your computer. In `gsoft` a report opens in its own window, organized by its parts, with its text ready to copy.
 
-Soft runs on Linux and needs Go 1.21 or newer in `PATH`. Installing on a phone also needs the Android SDK (platform-tools, build-tools, the NDK) and a Java JDK: [docs/GUIDE.md](docs/GUIDE.md#phones-installing-on-android) says what a phone needs.
+Soft runs on Linux and macOS and needs Go 1.21 or newer in `PATH`. Installing on a phone also needs the Android SDK (platform-tools, build-tools, the NDK) and a Java JDK: [docs/GUIDE.md](docs/GUIDE.md#phones-installing-on-android) says what a phone needs.
 
 ## Three programs
 
@@ -86,7 +86,7 @@ icons      = ["packaging/icons/viewer-*.png", "packaging/viewer.svg"]
 
 Set `terminal = true` on an `[[app]]` that runs in a terminal, so that Soft's Open starts it in one; a program without an `[[app]]` is taken for a command-line program.
 
-For an application that also runs on Android phones, add `platforms = ["linux", "android"]` and an `id` that is its Android application ID (`io.github.someone.viewer`); Soft builds it with `glutter-android` when your `go.mod` requires Glutter, or with `gomobile` when it requires `golang.org/x/mobile`.
+For an application that also runs on Android phones, add `platforms = ["linux", "macos", "android"]` and an `id` that is its Android application ID (`io.github.someone.viewer`); Soft builds it with `glutter-android` when your `go.mod` requires Glutter, or with `gomobile` when it requires `golang.org/x/mobile`.
 
 Without one, Soft reads `packaging/<program>.desktop` and the icons beside it. [docs/GUIDE.md](docs/GUIDE.md) has every key and rule.
 

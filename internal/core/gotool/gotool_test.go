@@ -137,7 +137,7 @@ func TestEnvWithAFakeGo(t *testing.T) {
 		if res.exitErr != nil || res.startErr != nil {
 			t.Fatal(res)
 		}
-		want := "env -json " + tool.WorkDir + " given"
+		want := "env -json " + realDir(t, tool.WorkDir) + " given"
 		if len(l.got) != 1 || l.got[0] != want {
 			t.Errorf("printed %q, want %q", l.got, want)
 		}
@@ -389,7 +389,7 @@ func TestDownloadWithAFakeGo(t *testing.T) {
 }
 
 func TestPackagesWithAFakeGo(t *testing.T) {
-	dir := t.TempDir()
+	dir := realDir(t, t.TempDir())
 	t.Run("the answer", func(t *testing.T) {
 		tool := fakeGo(t, `[ "$PWD" = "`+dir+`" ] || exit 9; [ "$GOWORK" = off ] || exit 8
 [ "$1 $2 $3 $4 $5" = "list -mod=readonly -e -json=ImportPath,Name ./..." ] || exit 7
@@ -492,4 +492,14 @@ func TestModFileAndDepsRead(t *testing.T) {
 	if err != nil || len(deps) != 2 || deps[0].CgoLDFLAGS[0] != "-lm" || !deps[1].Standard {
 		t.Errorf("Deps() = %+v, %v", deps, err)
 	}
+}
+
+// realDir is dir without links, as pwd prints it (macOS's /var is a link).
+func realDir(t *testing.T, dir string) string {
+	t.Helper()
+	real, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return real
 }

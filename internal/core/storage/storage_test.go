@@ -32,25 +32,25 @@ func TestResolve(t *testing.T) {
 		want Dirs
 	}{
 		{"from HOME", Options{}, Env{"HOME": "/home/u"},
-			Dirs{State: "/home/u/.local/state/soft", Data: "/home/u/.local/share", Autostart: "/home/u/.config/autostart", Runtime: "/home/u/.local/state/soft/run"}},
+			Dirs{State: "/home/u/.local/state/soft", Data: "/home/u/.local/share", Autostart: autostartFrom("/home/u", ""), Applications: applicationsFrom("/home/u"), Runtime: "/home/u/.local/state/soft/run"}},
 		{"from the XDG variables", Options{},
 			Env{"HOME": "/home/u", "XDG_STATE_HOME": "/x/state", "XDG_DATA_HOME": "/x/data", "XDG_CONFIG_HOME": "/x/config", "XDG_RUNTIME_DIR": "/run/user/7"},
-			Dirs{State: "/x/state/soft", Data: "/x/data", Autostart: "/x/config/autostart", Runtime: "/run/user/7/soft"}},
+			Dirs{State: "/x/state/soft", Data: "/x/data", Autostart: autostartFrom("/home/u", "/x/config"), Applications: applicationsFrom("/home/u"), Runtime: "/run/user/7/soft"}},
 		{"relative XDG variables are ignored", Options{},
 			Env{"HOME": "/home/u", "XDG_STATE_HOME": "state", "XDG_DATA_HOME": "./data", "XDG_CONFIG_HOME": "c", "XDG_RUNTIME_DIR": "r"},
-			Dirs{State: "/home/u/.local/state/soft", Data: "/home/u/.local/share", Autostart: "/home/u/.config/autostart", Runtime: "/home/u/.local/state/soft/run"}},
+			Dirs{State: "/home/u/.local/state/soft", Data: "/home/u/.local/share", Autostart: autostartFrom("/home/u", ""), Applications: applicationsFrom("/home/u"), Runtime: "/home/u/.local/state/soft/run"}},
 		{"the SOFT_ variables win over XDG", Options{},
 			Env{"HOME": "/home/u", "XDG_STATE_HOME": "/x/state", "XDG_DATA_HOME": "/x/data", EnvStateDir: "/s", EnvDataDir: "/d", EnvBinDir: "/b"},
-			Dirs{State: "/s", Data: "/d", Bin: "/b", Autostart: "/home/u/.config/autostart", Runtime: "/s/run"}},
+			Dirs{State: "/s", Data: "/d", Bin: "/b", Autostart: autostartFrom("/home/u", ""), Applications: applicationsFrom("/home/u"), Runtime: "/s/run"}},
 		{"the flags win over the SOFT_ variables", Options{StateDir: "/fs", DataDir: "/fd", BinDir: "/fb"},
 			Env{"HOME": "/home/u", EnvStateDir: "/s", EnvDataDir: "/d", EnvBinDir: "/b"},
-			Dirs{State: "/fs", Data: "/fd", Bin: "/fb", Autostart: "/home/u/.config/autostart", Runtime: "/fs/run"}},
+			Dirs{State: "/fs", Data: "/fd", Bin: "/fb", Autostart: autostartFrom("/home/u", ""), Applications: applicationsFrom("/home/u"), Runtime: "/fs/run"}},
 		{"one flag, the rest by rule", Options{DataDir: "/fd"}, Env{"HOME": "/home/u"},
-			Dirs{State: "/home/u/.local/state/soft", Data: "/fd", Autostart: "/home/u/.config/autostart", Runtime: "/home/u/.local/state/soft/run"}},
+			Dirs{State: "/home/u/.local/state/soft", Data: "/fd", Autostart: autostartFrom("/home/u", ""), Applications: applicationsFrom("/home/u"), Runtime: "/home/u/.local/state/soft/run"}},
 		{"no HOME, but both folders given", Options{StateDir: "/fs"}, Env{EnvDataDir: "/d"},
 			Dirs{State: "/fs", Data: "/d", Runtime: "/fs/run"}},
 		{"paths are cleaned", Options{StateDir: "/fs/../s/", BinDir: "/b//c/"}, Env{"HOME": "/home/u/"},
-			Dirs{State: "/s", Data: "/home/u/.local/share", Bin: "/b/c", Autostart: "/home/u/.config/autostart", Runtime: "/s/run"}},
+			Dirs{State: "/s", Data: "/home/u/.local/share", Bin: "/b/c", Autostart: autostartFrom("/home/u", ""), Applications: applicationsFrom("/home/u"), Runtime: "/s/run"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -96,7 +96,7 @@ func TestDirsFiles(t *testing.T) {
 		d.LogFile():         "/s/soft.log",
 		d.LockFile():        "/s/lock",
 		d.WorkDir():         "/s/work",
-		d.ApplicationsDir(): "/d/applications",
+		d.ApplicationsDir(): "/d/" + applicationsName,
 		d.IconThemeDir():    "/d/icons/hicolor",
 		d.OwnIconsDir():     "/d/soft/icons",
 	} {

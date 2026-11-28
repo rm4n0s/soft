@@ -21,8 +21,9 @@ of the `packaging/` layout gives only its name, comment, keywords, categories, W
 
 - [`TestFallback`](../internal/core/manifest/fallback_test.go): a `.desktop` file with `Exec`, `TryExec`, `Path`, `Icon`, `Actions` and an action group gives none of them.
 - [`TestInstallAPatternAndTheFallback`](../internal/app/install_test.go): a module's `Exec=evil` is left out with a warning, and the entry starts the installed program.
-- [`TestRefusals`](../internal/core/desktop/desktop_test.go): an entry whose `Exec` is relative, holds `..` or a second line is not written.
-- [`TestExecValue`](../internal/core/desktop/desktop_test.go): a path with spaces, quotes, `$`, `` ` ``, `\`, `%` or `;` is quoted so that it stays one path.
+- [`TestRefusals`](../internal/core/desktop/desktop_linux_test.go): an entry whose `Exec` is relative, holds `..` or a second line is not written.
+- [`TestExecValue`](../internal/core/desktop/desktop_linux_test.go): a path with spaces, quotes, `$`, `` ` ``, `\`, `%` or `;` is quoted so that it stays one path.
+- On macOS, [`TestTerminalScript`](../internal/core/desktop/desktop_darwin_test.go): the app bundle's executable is a link to the installed program, and a terminal program's script names its path quoted for the shell, with nothing of the module in it.
 - [`TestScenarioInstallWithTheRealGoCommand`](../internal/app/scenario_test.go) and [`TestLifeOfADesktopApplication`](../cmd/soft/life_test.go): the entry written for a real install has `Exec=<programs folder>/<program>`.
 
 ## A module never chooses where a file goes
@@ -36,7 +37,8 @@ absolute paths and links are refused.
 - [`TestIconsThatLeaveTheModule`](../internal/core/manifest/manifest_test.go): a link to a file outside the module, a file in a linked folder, a pattern in a linked folder, links left out of a pattern.
 - [`TestFallbackRefuses`](../internal/core/manifest/fallback_test.go): a program name that is no id, an icon that is a link.
 - [`TestLoadRefuses`](../internal/core/icons/icons_test.go): an icon that is a link or a folder.
-- [`TestRefusals`](../internal/core/desktop/desktop_test.go): an id with a slash, a hidden id, a program name with a slash, an icon planned outside the icon folders, a file to remove outside the menu and icon folders.
+- [`TestRefusals`](../internal/core/desktop/desktop_linux_test.go): an id with a slash, a hidden id, a program name with a slash, an icon planned outside the icon folders, a file to remove outside the menu and icon folders.
+- On macOS, [`TestBundleRefusals`](../internal/core/desktop/desktop_darwin_test.go): an id or program name with a slash, a relative `Exec`, a name on two lines, an icon planned outside the icon folders, a file to remove outside `~/Applications` and the icon folders.
 - [`TestAutostartRefuses`](../internal/core/desktop/autostart_test.go): an autostart entry for a path that is not clean, absolute and on one line.
 
 ## Soft never writes over what it did not write
@@ -44,7 +46,8 @@ absolute paths and links are refused.
 A menu entry or an icon that exists and that Soft's list does not hold for the program is left as
 it is, and the install stops; so is an autostart entry that Soft did not write.
 
-- [`TestNeverOverSomebodyElsesFile`](../internal/core/desktop/desktop_test.go): somebody else's menu entry, somebody else's icon, a link where an icon goes, and an entry that became somebody else's is not removed.
+- [`TestNeverOverSomebodyElsesFile`](../internal/core/desktop/desktop_linux_test.go): somebody else's menu entry, somebody else's icon, a link where an icon goes, and an entry that became somebody else's is not removed.
+- On macOS, [`TestBundleNeverOverSomebodyElses`](../internal/core/desktop/desktop_darwin_test.go): an app already in `~/Applications` under that name and somebody else's icon are not written over, and a bundle that became somebody else's (its `Info.plist` lost Soft's `SoftProgram` marker) is not removed.
 - [`TestAutostartNeverOverSomebodyElsesEntry`](../internal/core/desktop/autostart_test.go): somebody else's autostart entry is neither replaced nor removed.
 - [`TestInstallRefuses`](../internal/app/install_test.go): a program name taken by another package.
 
@@ -68,7 +71,7 @@ a value with one is refused, not cleaned.
 
 - [`TestReadRefuses`](../internal/core/manifest/manifest_test.go): a name with a newline, a comment with a tab, a keyword or category with `;`.
 - [`TestFallbackRefuses`](../internal/core/manifest/fallback_test.go): a `.desktop` file with a control character or invalid UTF-8, a name with an escaped newline, a keyword with an escaped `;`.
-- [`TestRefusals`](../internal/core/desktop/desktop_test.go): a name on two lines reaches no entry.
+- [`TestRefusals`](../internal/core/desktop/desktop_linux_test.go): a name on two lines reaches no entry.
 - [`TestHasUnsafe`](../internal/core/sanitize/sanitize_test.go): what counts as unsafe.
 
 ## Text is made safe before it is shown or logged
@@ -178,7 +181,7 @@ a stored key only when the user said so after the question that says what that c
 - [`TestABuildOfAGlutterApp`](../internal/app/androidbuild_test.go): the key's files are gone when the APK is installed.
 - [`TestNoKeyFileIsLeft`](../internal/app/androidbuild_test.go): after a failure, a cancellation and the phone's refusal, no file of the key and no work folder is left.
 - [`TestParseSigningKeyRefuses`](../internal/core/android/signing_test.go): every refusal of a key file, and none holds the key.
-- [`TestTheSigningKeyBesideTheKey`](../internal/core/keyring/keyring_test.go) and [`TestValidPEM`](../internal/core/keyring/keyring_test.go): the key is an item of its own, and what is not a PEM of at most 32 KiB is refused before the keyring is asked.
+- [`TestTheSigningKeyBesideTheKey`](../internal/core/keyring/keyring_linux_test.go) and [`TestValidPEM`](../internal/core/keyring/keyring_test.go): the key is an item of its own, and what is not a PEM of at most 32 KiB is refused before the keyring is asked.
 - [`TestTheSigningKey`](../internal/app/android_test.go): an export of mode `0600`, never over a file; an import that replaces only with `replace`; a file that is no key refused; the key in no log.
 - [`TestImportingTheSigningKey`](../internal/gui/phones_test.go): the desktop app replaces a stored key only after the question.
 - [`TestTheSigningKeyIsNeverInTheWindow`](../internal/gui/phones_test.go): the desktop app has no way to get the key and shows none.
@@ -269,7 +272,7 @@ keyring that cannot be read searches without a token.
 - [`TestSearch`](../internal/core/github/github_test.go), [`TestTheProfilesSearch`](../internal/core/github/github_test.go), [`TestRaw`](../internal/core/github/github_test.go) and [`TestContents`](../internal/core/github/github_test.go): the token is in the API's `Authorization` header, not in a raw file's request, and none is sent without one.
 - [`TestRedirectsAreNotFollowed`](../internal/core/github/github_test.go): a redirect of the API or of a raw file to another server is refused, and that server gets nothing.
 - [`TestSearchFailures`](../internal/core/github/github_test.go): the token is in no error of the search.
-- [`TestTheTokenIsChecked`](../internal/core/keyring/keyring_test.go) and [`TestTheTokenBesideTheKey`](../internal/core/keyring/keyring_test.go): a token with a space, a control character or too long is refused before the keyring is asked and is in no error; the token is an item apart from the Claude key.
+- [`TestTheTokenIsChecked`](../internal/core/keyring/keyring_linux_test.go) and [`TestTheTokenBesideTheKey`](../internal/core/keyring/keyring_linux_test.go): a token with a space, a control character or too long is refused before the keyring is asked and is in no error; the token is an item apart from the Claude key.
 - [`TestGitHubToken`](../internal/app/discover_test.go) and [`TestAKeyringThatFailsSearchesWithoutAToken`](../internal/app/discover_test.go): the log says that a token was stored, never the token; a keyring that fails sends no token.
 - [`TestTheGitHubTokenIsNeverPrinted`](../cmd/soft/search_test.go): `soft github key`, `soft github key set` and `soft github key remove` print the token nowhere, and `set` stores it as it was typed.
 - [`TestTheTokenField`](../internal/tui/discover_test.go) and [`TestTheGitHubToken`](../internal/gui/discover_test.go): the TUI draws a `•` for each character and the desktop app shows the token in no text; both forget it once it is stored.
@@ -285,7 +288,7 @@ public result's files come from the raw files, without any token; no redirect is
 token never reaches git, the Go command, the database, the log, an error, a setting, a file or
 the screen; a rename moves it to the new login's item, and removing the profile removes it.
 
-- [`TestProfilesTokensApart`](../internal/core/keyring/keyring_test.go): each profile's token is an item apart, found by its login in any case, beside the GitHub token; removing one keeps the others.
+- [`TestProfilesTokensApart`](../internal/core/keyring/keyring_linux_test.go): each profile's token is an item apart, found by its login in any case, beside the GitHub token; removing one keeps the others.
 - [`TestTheProfiles`](../internal/core/store/profiles_test.go): the table `profiles` keeps the login and whether there is a token, never the token.
 - [`TestContents`](../internal/core/github/github_test.go) and [`TestRedirectsAreNotFollowed`](../internal/core/github/github_test.go): a private file goes to the API with the token, never to the raw server, and a redirect is refused.
 - [`TestAProfilesTokenIsInTheKeyringOnly`](../internal/app/profiles_test.go): the token goes to its profile's search and its private files only; the Go command, the database and the log never get it, and a refused token is in no error.
@@ -348,8 +351,9 @@ it in the request's header. It is never in the database, the log, an error, a se
 the screen; the UIs hide what is typed and empty their field as soon as the key is stored.
 
 - [`TestAsk`](../internal/core/claude/claude_test.go) and [`TestErrorsOfTheAPI`](../internal/core/claude/claude_test.go): the key is in the `Authorization` header and nowhere else, and in no error of the API.
-- [`TestFailures`](../internal/core/keyring/keyring_test.go) and [`TestRefusals`](../internal/core/keyring/keyring_test.go): the key is in no error of the keyring, its message or its metadata.
-- [`TestStatusDoesNotReadTheSecret`](../internal/core/keyring/keyring_test.go): whether a key is stored is said without reading it.
+- [`TestFailures`](../internal/core/keyring/keyring_linux_test.go) and [`TestRefusals`](../internal/core/keyring/keyring_linux_test.go): the key is in no error of the keyring, its message or its metadata.
+- [`TestStatusDoesNotReadTheSecret`](../internal/core/keyring/keyring_linux_test.go): whether a key is stored is said without reading it.
+- On macOS, [`TestKeychainFailures`](../internal/core/keyring/keyring_darwin_test.go) and [`TestKeychainRefusals`](../internal/core/keyring/keyring_darwin_test.go): the key (and its base64) is in no error of the keychain; [`TestTheSecretIsNotOnTheCommandLine`](../internal/core/keyring/keyring_darwin_test.go): the key reaches `/usr/bin/security` on its standard input, never on its command line, which other users can see; [`TestKeychainItemsApart`](../internal/core/keyring/keyring_darwin_test.go): the Claude key, the signing key, the GitHub token and each profile's token are items apart.
 - [`TestKey`](../internal/app/key_test.go): the log says that a key was stored or removed, never the key.
 - [`TestTheKeyIsNeverPrinted`](../cmd/soft/key_test.go): `soft key`, `soft key set` and `soft key remove` print the key nowhere.
 - [`TestTheKeyField`](../internal/tui/llm_test.go) and [`TestTheKey`](../internal/gui/llm_test.go): the TUI draws a `•` for each character and the desktop app shows the key in no text; both forget it once it is stored.

@@ -54,7 +54,7 @@ func TestFallback(t *testing.T) {
 			filepath.Join(dir, "packaging/app.svg"), filepath.Join(dir, "packaging/icons/app-16.png"),
 			filepath.Join(dir, "packaging/icons/app-64.png"), filepath.Join(dir, "packaging/icons/app.png"),
 		},
-		Platforms: []string{PlatformLinux},
+		Platforms: []string{Computer},
 	}
 	if !reflect.DeepEqual(app, want) {
 		t.Errorf("Fallback() =\n%#v\nwant\n%#v", app, want)
@@ -221,14 +221,14 @@ func TestFor(t *testing.T) {
 	t.Run("an application for android only", func(t *testing.T) {
 		dir := module(t, map[string]string{
 			"soft.toml": "[[app]]\ncmd = \"./cmd/app\"\nname = \"Phone\"\nid = \"io.example.phone\"\nplatforms = [\"android\"]\n" +
-				"[[app]]\ncmd = \"./cmd/tool\"\nname = \"Both\"\nid = \"io.example.both\"\nplatforms = [\"android\", \"linux\"]\n",
+				"[[app]]\ncmd = \"./cmd/tool\"\nname = \"Both\"\nid = \"io.example.both\"\nplatforms = [\"android\", \"linux\", \"macos\"]\n",
 		})
 		apps, _, err := For(context.Background(), dir, mod, programs)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if _, ok := apps["app"]; ok || len(apps) != 1 || apps["tool"].Name != "Both" {
-			t.Errorf("For() = %+v: an application without linux has a menu entry", apps)
+			t.Errorf("For() = %+v: an application not for this computer has a menu entry", apps)
 		}
 	})
 	t.Run("a broken manifest", func(t *testing.T) {

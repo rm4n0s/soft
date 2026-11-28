@@ -36,8 +36,8 @@ func TestSDKDir(t *testing.T) {
 		{"SOFT_ANDROID_SDK", "", storage.Env{storage.EnvAndroidSDK: "/soft", "ANDROID_HOME": "/home"}, "/soft"},
 		{"ANDROID_HOME", "", storage.Env{"ANDROID_HOME": "/android", "ANDROID_SDK_ROOT": "/root"}, "/android"},
 		{"ANDROID_SDK_ROOT", "", storage.Env{"ANDROID_SDK_ROOT": "/root", "HOME": "/home/me"}, "/root"},
-		{"a relative ANDROID_HOME", "", storage.Env{"ANDROID_HOME": "sdk", "HOME": "/home/me"}, "/home/me/Android/Sdk"},
-		{"the home", "", storage.Env{"HOME": "/home/me"}, "/home/me/Android/Sdk"},
+		{"a relative ANDROID_HOME", "", storage.Env{"ANDROID_HOME": "sdk", "HOME": "/home/me"}, homeSDK},
+		{"the home", "", storage.Env{"HOME": "/home/me"}, homeSDK},
 		{"nothing", "", storage.Env{}, ""},
 	}
 	for _, tt := range tests {

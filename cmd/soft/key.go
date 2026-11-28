@@ -46,14 +46,14 @@ func newStdin(f *os.File) *stdin {
 
 // Terminal says whether standard input is a terminal.
 func (s *stdin) Terminal() bool {
-	_, err := unix.IoctlGetTermios(int(s.f.Fd()), unix.TCGETS)
+	_, err := unix.IoctlGetTermios(int(s.f.Fd()), ioctlGetTermios)
 	return err == nil
 }
 
 // Line reads one line of standard input, asking first on a terminal.
 func (s *stdin) Line(prompt io.Writer, question string, secret bool) (string, error) {
 	fd := int(s.f.Fd())
-	old, err := unix.IoctlGetTermios(fd, unix.TCGETS)
+	old, err := unix.IoctlGetTermios(fd, ioctlGetTermios)
 	if err != nil {
 		return readLine(s.r) // not a terminal
 	}
@@ -63,12 +63,12 @@ func (s *stdin) Line(prompt io.Writer, question string, secret bool) (string, er
 	if secret {
 		quiet := *old
 		quiet.Lflag &^= unix.ECHO
-		if err := unix.IoctlSetTermios(fd, unix.TCSETS, &quiet); err != nil {
+		if err := unix.IoctlSetTermios(fd, ioctlSetTermios, &quiet); err != nil {
 			return "", errors.NewErr(tagKeyEchoFailed, err)
 		}
 		defer func() {
 			// The terminal gets its echo back whatever happened; there is nothing to do if not.
-			_ = unix.IoctlSetTermios(fd, unix.TCSETS, old)
+			_ = unix.IoctlSetTermios(fd, ioctlSetTermios, old)
 			_, _ = io.WriteString(prompt, "\n")
 		}()
 	}

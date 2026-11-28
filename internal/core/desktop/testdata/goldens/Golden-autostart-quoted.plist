@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key><string>io.github.rm4n0s.soft.gsoft</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/Users/some one/R&amp;D &lt;bin&gt;/gsoft</string>
+		<string>--background</string>
+	</array>
+	<key>RunAtLoad</key><true/>
+	<key>ProcessType</key><string>Interactive</string>
+	<key>SoftAutostart</key><string>gsoft</string>
+</dict>
+</plist>

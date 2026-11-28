@@ -82,17 +82,6 @@ func filesUnder(t *testing.T, root string, dirs ...string) []string {
 }
 
 // validate runs desktop-file-validate on a menu entry, when it is installed.
-func validate(ctx context.Context, t *testing.T, entry string) {
-	t.Helper()
-	tool, err := exec.LookPath("desktop-file-validate")
-	if err != nil {
-		t.Log("desktop-file-validate is not installed")
-		return
-	}
-	if out, err := exec.CommandContext(ctx, tool, entry).CombinedOutput(); err != nil {
-		t.Errorf("desktop-file-validate %s: %v\n%s", entry, err, out)
-	}
-}
 
 // TestLifeOfADesktopApplication walks the viewer of testdata/proxy through its life with the real
 // soft program and the real Go command, over a proxy on disk, in isolated folders: install,
@@ -134,7 +123,7 @@ func TestLifeOfADesktopApplication(t *testing.T) {
 			t.Errorf("the installed viewer says %q, %v; want %q", out, err, want)
 		}
 	}
-	entry := filepath.Join(iso.Dirs.ApplicationsDir(), "com.example.viewer.desktop")
+	entry := menuEntryFile(iso.Dirs)
 	installed := func() []string {
 		t.Helper()
 		return filesUnder(t, iso.Root, iso.Dirs.Bin, iso.Dirs.ApplicationsDir(), filepath.Join(iso.Dirs.Data, "icons"), iso.Dirs.OwnIconsDir())
@@ -157,14 +146,14 @@ func TestLifeOfADesktopApplication(t *testing.T) {
 	proxy.Add(t, "example.com/viewer", "v1.0.0", fixtureFiles(t, filepath.Join("testdata", "proxy", "v1", "viewer", "v1.0.0")))
 	wants("install", run("--quiet", "install", "example.com/viewer/cmd/viewer"), "installed viewer v1.0.0 (menu entry: Viewer)")
 	programSays("viewer 1.0.0")
-	if got, want := installed(), []string{rel(filepath.Join(iso.Dirs.Bin, "viewer")), rel(entry), icon("256x256"), icon("48x48"), icon("scalable")}; !slices.Equal(got, want) {
+	if got, want := installed(), sorted([]string{rel(filepath.Join(iso.Dirs.Bin, "viewer")), icon("256x256"), icon("48x48"), icon("scalable")}, rels(rel, menuFiles(iso.Dirs, true))); !slices.Equal(got, want) {
 		t.Errorf("installed files:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 	data, err := os.ReadFile(entry)
 	if err != nil {
 		t.Fatal(err)
 	}
-	wants("the menu entry", string(data), "Name=Viewer\n", "Comment=Looks at pictures\n", "Exec="+filepath.Join(iso.Dirs.Bin, "viewer")+"\n", "Icon=com.example.viewer\n")
+	wants("the menu entry", string(data), menuEntryLines(filepath.Join(iso.Dirs.Bin, "viewer"), "Looks at pictures", true)...)
 	validate(ctx, t, entry)
 
 	wants("list", run("list"), "viewer", "v1.0.0")
@@ -174,14 +163,14 @@ func TestLifeOfADesktopApplication(t *testing.T) {
 
 	wants("update", run("--quiet", "update"), "updated viewer v1.0.0 -> v1.1.0 (menu entry: Viewer)")
 	programSays("viewer 1.1.0")
-	if got, want := installed(), []string{rel(filepath.Join(iso.Dirs.Bin, "viewer")), rel(entry), icon("scalable")}; !slices.Equal(got, want) {
+	if got, want := installed(), sorted([]string{rel(filepath.Join(iso.Dirs.Bin, "viewer")), icon("scalable")}, rels(rel, menuFiles(iso.Dirs, false))); !slices.Equal(got, want) {
 		t.Errorf("files after the update (the PNG sizes are gone):\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 	data, err = os.ReadFile(entry)
 	if err != nil {
 		t.Fatal(err)
 	}
-	wants("the updated menu entry", string(data), "Comment=Looks at pictures, faster\n")
+	wants("the updated menu entry", string(data), menuEntryLines(filepath.Join(iso.Dirs.Bin, "viewer"), "Looks at pictures, faster", false)...)
 	validate(ctx, t, entry)
 	wants("list after the update", run("list"), "viewer", "v1.1.0")
 
@@ -192,4 +181,20 @@ func TestLifeOfADesktopApplication(t *testing.T) {
 	if out := run("list"); strings.Contains(out, "viewer") {
 		t.Errorf("the list after the remove still has the viewer:\n%s", out)
 	}
+}
+
+// sorted returns the paths of both lists, sorted.
+func sorted(some, more []string) []string {
+	out := append(slices.Clone(some), more...)
+	slices.Sort(out)
+	return out
+}
+
+// rels returns the paths made relative by rel.
+func rels(rel func(string) string, paths []string) []string {
+	out := make([]string, len(paths))
+	for i, p := range paths {
+		out[i] = rel(p)
+	}
+	return out
 }

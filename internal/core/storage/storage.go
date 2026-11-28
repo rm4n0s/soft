@@ -113,6 +113,9 @@ type Dirs struct {
 	Autostart string
 	// Runtime holds the socket of a running gsoft.
 	Runtime string
+	// Applications is the folder of the app bundles on macOS (~/Applications); empty on Linux,
+	// where the menu entries are in the data folder. ApplicationsDir says which folder is used.
+	Applications string
 }
 
 // Options are the folders given on the command line; an empty one is not given.
@@ -148,8 +151,9 @@ func Resolve(opts Options, env Env) (Dirs, error) {
 		return Dirs{}, errors.New(TagHomeUnknown, "HOME is not set, so Soft does not know where to keep its files; use --state-dir and --data-dir")
 	}
 	state = filepath.Clean(state)
-	autostart, runtime := otherDirs(state, env)
-	return Dirs{State: state, Data: filepath.Clean(data), Bin: cleanOrEmpty(bin), Autostart: autostart, Runtime: runtime}, nil
+	autostart, runtime, applications := otherDirs(state, env)
+	return Dirs{State: state, Data: filepath.Clean(data), Bin: cleanOrEmpty(bin), Autostart: autostart, Runtime: runtime,
+		Applications: applications}, nil
 }
 
 // cleanOrEmpty cleans a path, keeping an empty one empty.
@@ -172,8 +176,9 @@ func (d Dirs) LockFile() string { return filepath.Join(d.State, "lock") }
 // WorkDir is the empty folder in which the Go command is run.
 func (d Dirs) WorkDir() string { return filepath.Join(d.State, "work") }
 
-// ApplicationsDir is the folder of the menu entries.
-func (d Dirs) ApplicationsDir() string { return filepath.Join(d.Data, "applications") }
+// ApplicationsDir is the folder of the menu entries: <data>/applications on Linux, the
+// applications' folder (~/Applications) on macOS.
+func (d Dirs) ApplicationsDir() string { return applicationsDir(d) }
 
 // IconThemeDir is the folder of the hicolor icon theme.
 func (d Dirs) IconThemeDir() string { return filepath.Join(d.Data, "icons", "hicolor") }

@@ -500,3 +500,14 @@ The user, 2026-11-28: "whe checkbox to remove the token+save and not just a remo
 - **Tasks**: `gsoft`: the profile dialog's switch "Remove the stored token" goes; "Remove the token" on the line that says a token is stored closes the dialog and removes it, saying so. `tsoft`: the form's tick box goes; `t` on the Profiles page removes the selected profile's token (shown in its keys when it has one). The guide.
 - **Tests**: Remove the token removes it at once and says so; a profile without a token has no such button; `t` removes, and does nothing without a token; the goldens of the dialog and the form.
 - **Finish**: the last step of M15: set `devVersion` to `0.17.0-dev`, publish `v0.16.0`.
+
+## M16: macOS
+
+The user, 2026-11-28: "make github-projects/soft work on mac". Decision D48.
+
+### Step 16.1: Soft on macOS
+- **Read**: SPEC §3, §5.1, §5.2, §7.6, §8.1, §10.1, §10.2, §12.7, D48.
+- **Tasks**: what depends on the system goes into `_linux.go` and `_darwin.go` files: the folders (the LaunchAgents folder, `~/Applications`), the terminal's settings, the menu entry (an app bundle with its `Info.plist`, a link to the program, an `.icns` made from the PNGs), the autostart entry (a LaunchAgent), the keyring (the Keychain through `/usr/bin/security`, the secret on standard input), the terminal of Open (Terminal through `osascript`), the Android SDK's folder; the manifest's `macos` platform and the computer's own platform when `platforms` is left out. The guide and the README.
+- **Tests**: every test of the module passes on both systems; the new goldens (`Info.plist`, LaunchAgent) pass `plutil -lint`; the bundle's install, update, removal and refusals by their routes; the Keychain on a keychain of the test's own; the secret never on `security`'s command line; the AppleScript's quoting run without Terminal; the life of a desktop application with the real Go command on macOS.
+- **Finish**: the last step of M16: set `devVersion` to `0.18.0-dev`, publish `v0.17.0`.
+

@@ -79,9 +79,9 @@ x = 1
 				filepath.Join(dir, "packaging/icons/app-16.png"), filepath.Join(dir, "packaging/icons/app-48.png"),
 				filepath.Join(dir, "packaging/logo.svg"),
 			},
-			Platforms: []string{PlatformLinux},
+			Platforms: []string{Computer},
 		},
-		{Package: mod, ID: "app", Name: "Root", Terminal: true, Categories: nil, Keywords: nil, Platforms: []string{PlatformLinux}},
+		{Package: mod, ID: "app", Name: "Root", Terminal: true, Categories: nil, Keywords: nil, Platforms: []string{Computer}},
 	}
 	if !reflect.DeepEqual(apps, want) {
 		t.Errorf("Read() =\n%#v\nwant\n%#v", apps, want)
@@ -347,16 +347,17 @@ func TestPlatforms(t *testing.T) {
 		permissions []string
 		warnings    []string
 	}{
-		{"none said", app, []string{PlatformLinux}, nil, nil},
+		{"none said", app, []string{Computer}, nil, nil},
 		{"linux and android", app + "id = \"io.github.someone.App_2\"\nplatforms = [\"linux\", \"android\"]\nandroid-permissions = [\"android.permission.INTERNET\", \"android.permission.CAMERA\"]",
 			[]string{PlatformLinux, PlatformAndroid}, []string{"android.permission.INTERNET", "android.permission.CAMERA"}, nil},
+		{"macos and linux", app + "platforms = [\"macos\", \"linux\"]", []string{PlatformMacOS, PlatformLinux}, nil, nil},
 		{"android only", app + "id = \"io.example.app\"\nplatforms = [\"android\"]", []string{PlatformAndroid}, nil, nil},
 		{"a platform of a newer Soft", app + "id = \"io.example.app\"\nplatforms = [\"linux\", \"windows\", \"android\", \"linux\"]",
 			[]string{PlatformLinux, PlatformAndroid}, nil, []string{`soft.toml: the platform "windows" of an [[app]] is not known to this Soft and is left out`}},
 		{"only platforms of a newer Soft", app + "platforms = [\"ios\"]", []string{},
 			nil, []string{`soft.toml: the platform "ios" of an [[app]] is not known to this Soft and is left out`}},
 		{"no platform", app + "platforms = []", []string{}, nil, nil},
-		{"permissions without android", app + "android-permissions = [\"android.permission.INTERNET\"]", []string{PlatformLinux},
+		{"permissions without android", app + "android-permissions = [\"android.permission.INTERNET\"]", []string{Computer},
 			nil, []string{`soft.toml: android-permissions is left out, since the [[app]] App is not for android`}},
 		{"a hostile platform", app + "platforms = [\"linux\", \"\\u001b[2J\"]", []string{PlatformLinux},
 			nil, []string{"soft.toml: the platform \"\ufffd[2J\" of an [[app]] is not known to this Soft and is left out"}},

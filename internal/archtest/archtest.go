@@ -262,7 +262,7 @@ func checkImports(f *sourceFile, module string) []Violation {
 	inCmdGUI := strings.HasPrefix(f.rel, "cmd/gsoft/")
 	inCmdTUI := strings.HasPrefix(f.rel, "cmd/tsoft/")
 	inGoTool := strings.HasPrefix(f.rel, "internal/core/gotool/") || strings.HasPrefix(f.rel, "internal/core/launch/") ||
-		strings.HasPrefix(f.rel, "internal/core/android/")
+		strings.HasPrefix(f.rel, "internal/core/android/") || f.rel == "internal/core/keyring/keyring_darwin.go"
 	inStore := strings.HasPrefix(f.rel, "internal/core/store/")
 
 	var out []Violation
@@ -298,7 +298,7 @@ func checkImports(f *sourceFile, module string) []Violation {
 		case confinedTo != "":
 			add(11, spec, path+" is imported; only "+strings.TrimSuffix(confinedTo, "/")+" may import it")
 		case path == "os/exec" && !f.test && !inGoTool:
-			add(6, spec, "os/exec is imported; only internal/core/gotool starts the Go command, internal/core/android the Android SDK's programs and internal/core/launch an installed program")
+			add(6, spec, "os/exec is imported; only internal/core/gotool starts the Go command, internal/core/android the Android SDK's programs, internal/core/launch an installed program and internal/core/keyring/keyring_darwin.go the keychain's tool")
 		case path == "errors":
 			add(4, spec, "the standard library errors package is imported; use "+errorsModule)
 		case inCore && (isApp || isGUI || isTUI || isGlutter || isCharm):

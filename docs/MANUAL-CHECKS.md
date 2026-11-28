@@ -92,3 +92,18 @@ did what it says, and paste the text of any failure as "Copy" put it on the clip
 - In `gsoft`, edit the profile rm4n0s, paste a new token and Save. Expect: a line "Saving the profile… The keyring may ask for its password" (and the keyring's password window if it is locked), then the chip "rm4n0s · token".
 - Under the chips, expect "rm4n0s: its token reads 5 private repositories" and 12 repositories listed. If it says the token reads none, give the token access to the private repositories (fine-grained: Repository access and Metadata: read; classic: the `repo` scope).
 - Quit and start `gsoft` again: the chip still says "· token". `soft profile` says `yes` for rm4n0s.
+
+## Step 16.1: an app bundle, the Keychain and Terminal on a real Mac
+
+The automatic tests write bundles into temporary folders, use a keychain of their own and never
+start Terminal; these need the real Mac.
+
+1. **An app bundle**: `go run ./cmd/soft install github.com/rm4n0s/soft/cmd/gsoft@latest`. Expected:
+   `~/Applications/Soft.app` with Soft's icon in the Finder, Launchpad and Spotlight; it opens gsoft.
+   Remove it with `soft remove gsoft` if you do not keep it.
+2. **The Keychain**: `go run ./cmd/soft key set`, then `go run ./cmd/soft key`. Expected:
+   "stored"; Keychain Access shows `soft.claude-api` in the login keychain. `soft key remove`.
+3. **Terminal**: `go run ./cmd/soft open <a command-line program Soft installed>`. Expected: macOS
+   asks once whether Soft may control Terminal; then a Terminal window runs the program and waits
+   for Enter.
+

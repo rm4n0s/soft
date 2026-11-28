@@ -523,6 +523,7 @@ var messages = map[string]string{
 	"ReviewDeclined":              "Nothing was sent.",
 	"TUIQuestionCancelled":        "The question was cancelled, so nothing was sent.",
 	"TUIAndroidQuestionCancelled": "The question was cancelled, so nothing was built.",
+	"TUIIOSQuestionCancelled":     "The question was cancelled, so nothing was built.",
 	"TUIPickCancelled":            "The question which programs to install went away with its install.",
 	"GUIQuestionCancelled":        "The question was cancelled, so nothing was sent.",
 	"GUIAndroidQuestionCancelled": "The question was cancelled, so nothing was built.",

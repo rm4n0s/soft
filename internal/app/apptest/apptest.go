@@ -12,6 +12,7 @@ import (
 
 	"github.com/rm4n0s/soft/internal/app"
 	"github.com/rm4n0s/soft/internal/core/android"
+	"github.com/rm4n0s/soft/internal/core/ios"
 	"github.com/rm4n0s/soft/internal/core/pkgarg"
 	"github.com/rm4n0s/soft/internal/core/settings"
 	"github.com/rm4n0s/soft/internal/core/storage"
@@ -106,10 +107,16 @@ type Fake struct {
 	OnAndroidUpdate  func(ctx context.Context, device string, names []string, confirm app.AndroidConfirm, progress app.Progress) ([]app.AndroidResult, error)
 	OnAndroidRemove  func(ctx context.Context, device string, names []string, progress app.Progress) ([]string, error)
 	OnAndroidOpen    func(ctx context.Context, device, name string) error
+	// OnIOSDevices and OnIOSOpen, when set, run in place of the fake's own.
+	OnIOSDevices func(ctx context.Context) ([]ios.Device, error)
+	OnIOSOpen    func(ctx context.Context, device, name string) error
 
 	mu          sync.Mutex
 	phones      []android.Phone
 	phoneApps   map[string][]app.AndroidApp
+	iosDevices  []ios.Device
+	iosApps     map[string][]app.IOSApp
+	iosTeam     app.IOSTeamInfo
 	signingKey  bool
 	programs    []app.Program
 	programsErr func() error

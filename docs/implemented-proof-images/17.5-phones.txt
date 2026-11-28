@@ -1,0 +1,152 @@
+=== tsoft, 80×24: phones-iphone
+Phones  5 devices
+
+○ Pixel 9 (PIXEL9A1), Android 15 · ready
+● Alex’s iPhone (iPhone 12), iOS 18.7.3 · ready
+○ Alex’s iPad (iPad Air), iOS 18.7 · Developer Mode is off: Settings, Privacy &…
+○ Simulator iPhone 17, iOS 27.2 · booted
+
+  NAME    VERSION  STATE                      PROFILE                     LABEL
+> clock   v0.9.0   expired                    expired                     Clock
+  editor  v2.3.0   about to expire            expires in less than a day  Editor
+  notes   v1.3.0                              expires in 5 days           Notes
+  viewer  v1.0.0   update available (v1.1.0)  expires in 6 days           Viewer
+
+
+
+
+
+
+
+
+
+
+
+tab phone  i install  c check  u update  U all  d remove  o open  esc back
+
+=== tsoft, 80×24: phones-developer-mode
+Phones  5 devices
+
+○ Pixel 9 (PIXEL9A1), Android 15 · ready
+○ Alex’s iPhone (iPhone 12), iOS 18.7.3 · ready
+● Alex’s iPad (iPad Air), iOS 18.7 · Developer Mode is off: Settings, Privacy &…
+○ Simulator iPhone 17, iOS 27.2 · booted
+  Developer Mode is off on Alex’s iPad. Turn it on in Settings, Privacy &
+  Security, Developer Mode, and let the device restart.
+
+  NAME    VERSION  STATE                      PROFILE                     LABEL
+> clock   v0.9.0   expired                    expired                     Clock
+  editor  v2.3.0   about to expire            expires in less than a day  Editor
+  notes   v1.3.0                              expires in 5 days           Notes
+  viewer  v1.0.0   update available (v1.1.0)  expires in 6 days           Viewer
+
+
+
+
+
+
+
+
+
+tab phone  i install  c check  u update  U all  d remove  o open  esc back
+
+=== tsoft, 80×24: phones-simulator
+Phones  5 devices
+
+○ Pixel 9 (PIXEL9A1), Android 15 · ready
+○ Alex’s iPhone (iPhone 12), iOS 18.7.3 · ready
+○ Alex’s iPad (iPad Air), iOS 18.7 · Developer Mode is off: Settings, Privacy &…
+● Simulator iPhone 17, iOS 27.2 · booted
+
+  NAME    VERSION  STATE                      LABEL
+> clock   v0.9.0                              Clock
+  editor  v2.3.0                              Editor
+  notes   v1.3.0                              Notes
+  viewer  v1.0.0   update available (v1.1.0)  Viewer
+
+
+
+
+
+
+
+
+
+
+
+tab phone  i install  c check  u update  U all  d remove  o open  esc back
+
+=== tsoft, 80×24: phones-ios-only
+Phones  4 devices
+
+● Alex’s iPhone (iPhone 12), iOS 18.7.3 · ready
+○ Alex’s iPad (iPad Air), iOS 18.7 · Developer Mode is off: Settings, Privacy &…
+○ Simulator iPhone 17, iOS 27.2 · booted
+○ Simulator iPad Pro 13-inch, iOS 27.2 · shut down
+  The Android SDK in ? lacks ?. Install with Android Studio's SDK Manager or
+  sdkmanager: ?.
+
+  NAME    VERSION  STATE                      PROFILE                     LABEL
+> clock   v0.9.0   expired                    expired                     Clock
+  editor  v2.3.0   about to expire            expires in less than a day  Editor
+  notes   v1.3.0                              expires in 5 days           Notes
+  viewer  v1.0.0   update available (v1.1.0)  expires in 6 days           Viewer
+
+
+
+
+
+
+
+
+
+tab phone  i install  c check  u update  U all  d remove  o open  esc back
+
+=== tsoft, 80×24: phones-ios-question
+Install on iPhone or iPad  maps
+
+  Soft will build maps v1.0.0 for iOS with glutter-ios v1.17.16 (run with go
+  run, from github.com/rm4n0s/glutter at that version), sign it with your Apple
+  development team ABCDE12345 through Xcode, and install it on Alex’s iPhone
+  (iPhone 12, 00008101-000A1B2C3D4E001E). An app of a free team stops opening
+  after 7 days; `soft ios update` renews it.
+
+  Build and install it? y builds; n or Esc builds nothing.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+y build and install  n build nothing
+
+=== tsoft, 80×20: phones-none (macOS, nothing connected)
+Phones  no phones
+
+  No phone is connected. Connect one by USB and turn on USB debugging in its
+  developer options.
+  No iPhone or iPad is connected and Xcode has no Simulator. Connect a device
+  with its cable, or add a Simulator in Xcode, Settings, Components.
+
+
+
+
+
+
+
+
+
+
+
+
+
+p ask again  ? keys  esc back
+

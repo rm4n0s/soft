@@ -176,3 +176,23 @@ const NoIOSDevicesWords = "No iPhone or iPad is connected and Xcode has no Simul
 
 // NoIOSAppsWords is what the programs say of an empty list of a device or Simulator.
 const NoIOSAppsWords = "Soft installed no app on this device."
+
+// IOSDeviceAdviceWords says what to do with a device that apps cannot be installed on now, or
+// nothing for a device that is ready and for a Simulator.
+func IOSDeviceAdviceWords(d ios.Device) string {
+	name := safeValue(d.Name)
+	if name == "" {
+		name = "The device"
+	}
+	switch {
+	case d.Usable():
+		return ""
+	case d.State == ios.StateUnpaired:
+		return name + " does not trust this Mac yet. Unlock it and tap Trust when it asks."
+	case d.State == ios.StateDeveloperModeOff && d.Name == "":
+		return "Developer Mode is off on the device. Turn it on in Settings, Privacy & Security, Developer Mode, and let the device restart."
+	case d.State == ios.StateDeveloperModeOff:
+		return "Developer Mode is off on " + name + ". Turn it on in Settings, Privacy & Security, Developer Mode, and let the device restart."
+	}
+	return name + " is not connected. Connect it with its cable and unlock it."
+}

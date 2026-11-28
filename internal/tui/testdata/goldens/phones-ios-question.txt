@@ -1,0 +1,24 @@
+Install on iPhone or iPad  maps
+
+  Soft will build maps v1.0.0 for iOS with glutter-ios v1.17.16 (run with go
+  run, from github.com/rm4n0s/glutter at that version), sign it with your Apple
+  development team ABCDE12345 through Xcode, and install it on Alex’s iPhone
+  (iPhone 12, 00008101-000A1B2C3D4E001E). An app of a free team stops opening
+  after 7 days; `soft ios update` renews it.
+
+  Build and install it? y builds; n or Esc builds nothing.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+y build and install  n build nothing

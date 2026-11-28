@@ -611,6 +611,12 @@ func TestIOSWords(t *testing.T) {
 		{IOSAppStateWords(IOSApp{Missing: true}, now), "missing"},
 		{IOSAppStateWords(IOSApp{}, now), ""},
 		{StateWords(Expiring), "about to expire"},
+		{IOSDeviceAdviceWords(ios.Device{Name: "Pad", State: ios.StateAvailable}), ""},
+		{IOSDeviceAdviceWords(ios.Device{Name: "Sim", State: ios.StateShutdown, Simulator: true}), ""},
+		{IOSDeviceAdviceWords(ios.Device{Name: "Pad" + evil, State: ios.StateUnpaired}), "Pad�[2J does not trust this Mac yet. Unlock it and tap Trust when it asks."},
+		{IOSDeviceAdviceWords(ios.Device{Name: "Pad", State: ios.StateDeveloperModeOff}), "Developer Mode is off on Pad. Turn it on in Settings, Privacy & Security, Developer Mode, and let the device restart."},
+		{IOSDeviceAdviceWords(ios.Device{State: ios.StateDeveloperModeOff}), "Developer Mode is off on the device. Turn it on in Settings, Privacy & Security, Developer Mode, and let the device restart."},
+		{IOSDeviceAdviceWords(ios.Device{State: ios.StateDisconnected}), "The device is not connected. Connect it with its cable and unlock it."},
 	}
 	for i, tt := range tests {
 		if tt.got != tt.want {

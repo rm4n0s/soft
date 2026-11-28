@@ -842,3 +842,25 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: [17.4-ios.txt](implemented-proof-images/17.4-ios.txt) (the goldens of `soft ios`)
 - **Manual checks**: none
 - **Glutter issues**: none
+
+
+## Step 17.5: The TUI
+- **Date**: 2026-11-28
+- **Branch**: feat/step-17.5-tui
+- **Summary**:
+  - The Phones page lists the Android phones, then the iOS devices and Simulators, asked of adb and Xcode at once. `Tab` chooses one; `i`, `c`, `u`, `U`, `d` and `o` act on the chosen device, phone or iOS, through the same keys and question page.
+  - The apps of an iOS device have a PROFILE column (`expires in 5 days`, `expired`); a Simulator's have none. An app about to expire is drawn as an outdated one, an expired one as a missing one.
+  - Under the devices, the page says what to do with a chosen iOS device that is not ready (`app.IOSDeviceAdviceWords`: Developer Mode off, not trusted, not connected). When adb or Xcode cannot be asked, the other's devices are still shown, with the failure dimmed under them; with no device at all it is a failure. Where iOS is not supported (`IOSNotSupported`, Linux) nothing of iOS is said.
+  - The question page of an iOS build is titled "Install on iPhone or iPad" or "Install on the Simulator"; the install field names the device and says that the application's `soft.toml` must list `ios`; the remove question names the device.
+  - The fake application (`apptest`) has the iOS operations, with fixed devices (an iPhone, an iPad with Developer Mode off, a booted and a shut-down Simulator) and fixed apps (expired, about to expire, up to date, outdated).
+- **Decisions**: none new.
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests as a release build, error tags).
+- **Tests**:
+  - `TestThePhonesPageWithIOSDevices`: goldens of an iPhone, Developer Mode off and a Simulator; `TestTheSimulatorHasNoProfiles`;
+  - `TestTheKeysOfThePhonesPageOnAnIPhone`: check, remove, open, open of an expired app refused, update, open on the Simulator, a remove refused by Developer Mode off;
+  - `TestInstallOnAnIPhone` (the golden of the question), `TestInstallOnTheSimulator` (a no builds nothing), `TestUpdateOnAnIPhoneRenews`, `TestTheRemoveQuestionOfAnIPhone`;
+  - `TestOnLinuxThereIsNoIOS`, `TestOneListingFails` (no Android SDK, golden; no Xcode; neither), `TestAnIOSBuildQuestionCancelledByItsContext`, `TestAHostileIOSDeviceIsMadeSafe`;
+  - `TestTheFakesIOSDevices` in `apptest`; `TestIOSWords` gained the advice sentences.
+- **Proof**: [17.5-phones.txt](implemented-proof-images/17.5-phones.txt) (the goldens of the Phones page with iOS devices)
+- **Manual checks**: none
+- **Glutter issues**: none

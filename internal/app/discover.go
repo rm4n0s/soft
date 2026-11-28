@@ -14,6 +14,7 @@ import (
 	"github.com/rm4n0s/soft/internal/core/manifest"
 	"github.com/rm4n0s/soft/internal/core/pkgarg"
 	"github.com/rm4n0s/soft/internal/core/sanitize"
+	"github.com/rm4n0s/soft/internal/core/store"
 )
 
 // The Tags of Discover.
@@ -78,7 +79,7 @@ type Results struct {
 
 // Featured returns Soft's featured repositories (docs/SPEC.md §22.1).
 func (a *App) Featured(ctx context.Context) (Results, error) {
-	page, err := a.github(ctx).Featured(ctx)
+	page, err := a.github(ctx).Search(ctx, github.ProfilesQuery([]string{store.DefaultProfile}), 1)
 	if err != nil {
 		return Results{}, err
 	}

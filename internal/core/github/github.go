@@ -38,6 +38,14 @@ const (
 	TagRawRefused        = "GitHubRawRefused"
 	TagRawUnreadable     = "GitHubRawUnreadable"
 	TagRawTooLarge       = "GitHubRawTooLarge"
+	// The Tags of Contents.
+	TagContentsNameInvalid    = "GitHubContentsNameInvalid"
+	TagContentsRequestInvalid = "GitHubContentsRequestInvalid"
+	TagContentsUnreachable    = "GitHubContentsUnreachable"
+	TagContentsCancelled      = "GitHubContentsCancelled"
+	TagContentsRefused        = "GitHubContentsRefused"
+	TagContentsUnreadable     = "GitHubContentsUnreadable"
+	TagContentsTooLarge       = "GitHubContentsTooLarge"
 )
 
 // The addresses of GitHub that Soft reaches.
@@ -53,8 +61,8 @@ const (
 	// Timeout is how long a request may take.
 	Timeout = 20 * time.Second
 	// MaxQueryRunes is the longest query a search sends: the user's 256 characters and Soft's
-	// qualifiers.
-	MaxQueryRunes = 512
+	// qualifiers, or the qualifiers of 20 profiles.
+	MaxQueryRunes = 1024
 	// PerPage is the number of results of a page.
 	PerPage = 30
 	// MaxPage is the last page GitHub serves: it gives the first 1000 results of a search.
@@ -69,8 +77,36 @@ const (
 	maxTopics      = 20
 )
 
-// FeaturedQuery is the search of the featured repositories: Soft's own, with the topic soft-app.
-const FeaturedQuery = "topic:soft-app user:rm4n0s"
+// Topic is the topic of the repositories of Soft's applications.
+const Topic = "soft-app"
+
+// MaxLoginRunes is the longest login GitHub gives a user or an organization.
+const MaxLoginRunes = 39
+
+// ProfilesQuery is the search of the repositories with the topic soft-app of the logins, which
+// are the caller's to check (ValidLogin).
+func ProfilesQuery(logins []string) string {
+	var b strings.Builder
+	b.WriteString("topic:" + Topic)
+	for _, l := range logins {
+		b.WriteString(" user:" + l)
+	}
+	return b.String()
+}
+
+// ValidLogin says whether s is a login GitHub gives a user or an organization: 1 to 39 ASCII
+// letters, digits and '-', not starting or ending with '-'.
+func ValidLogin(s string) bool {
+	if s == "" || len(s) > MaxLoginRunes || s[0] == '-' || s[len(s)-1] == '-' {
+		return false
+	}
+	for _, r := range s {
+		if (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') && (r < '0' || r > '9') && r != '-' {
+			return false
+		}
+	}
+	return true
+}
 
 // Repo is a repository of a search's results, checked and bounded.
 type Repo struct {
@@ -87,6 +123,9 @@ type Repo struct {
 	Topics []string
 	// Archived says that the repository is read-only.
 	Archived bool
+	// Private says that the repository is private: its files are read through the API, with the
+	// token that found it (Contents).
+	Private bool
 }
 
 // FullName is "owner/name".
@@ -148,16 +187,11 @@ func New(opts Options) *Client {
 	return c
 }
 
-// Featured returns Soft's featured repositories, the most starred first.
-func (c *Client) Featured(ctx context.Context) (Page, error) {
-	return c.Search(ctx, FeaturedQuery, 1)
-}
-
 // Search returns a page (1 to MaxPage) of the repositories that query finds, the most starred
 // first. The query is GitHub's search syntax, one line of at most MaxQueryRunes characters.
 func (c *Client) Search(ctx context.Context, query string, page int) (Page, error) {
 	if query == "" || utf8.RuneCountInString(query) > MaxQueryRunes || !utf8.ValidString(query) || sanitize.HasUnsafe(query) {
-		return Page{}, errors.New(TagQueryInvalid, "a search is one line of 1 to 512 characters", "query", sanitize.Display(query, 100))
+		return Page{}, errors.New(TagQueryInvalid, "a search is one line of 1 to 1024 characters", "query", sanitize.Display(query, 100))
 	}
 	if page < 1 || page > MaxPage {
 		return Page{}, errors.New(TagPageInvalid, "GitHub serves the pages 1 to 33 of a search", "page", page)
@@ -243,6 +277,7 @@ type searchAnswer struct {
 		PushedAt      time.Time `json:"pushed_at"`
 		Topics        []string  `json:"topics"`
 		Archived      bool      `json:"archived"`
+		Private       bool      `json:"private"`
 		License       *struct {
 			SPDXID string `json:"spdx_id"`
 		} `json:"license"`
@@ -265,7 +300,7 @@ func (a searchAnswer) page() Page {
 		r := Repo{
 			Owner: item.Owner.Login, Name: item.Name, DefaultBranch: item.DefaultBranch,
 			Description: sanitize.Display(item.Description, maxDescription),
-			Stars:       max(0, item.Stars), Updated: item.PushedAt, Archived: item.Archived,
+			Stars:       max(0, item.Stars), Updated: item.PushedAt, Archived: item.Archived, Private: item.Private,
 		}
 		if item.License != nil {
 			r.License = sanitize.Display(item.License.SPDXID, maxLicense)
@@ -378,4 +413,50 @@ func escapeBranch(branch string) string {
 		parts[i] = url.PathEscape(p)
 	}
 	return strings.Join(parts, "/")
+}
+
+// Contents returns a file at the root of a repository's branch through the API, MaxRawBytes at
+// most, with the client's token: the way a private repository's files are read (docs/SPEC.md
+// §22.4). found is false when the file is not there, or the token cannot see it.
+func (c *Client) Contents(ctx context.Context, owner, name, branch, file string) (data []byte, found bool, err error) {
+	if !ValidName(owner) || !ValidName(name) || !ValidBranch(branch) || !ValidName(file) {
+		return nil, false, errors.New(TagContentsNameInvalid, "a file is asked for by checked names",
+			"owner", sanitize.Display(owner, 100), "name", sanitize.Display(name, 100), "file", sanitize.Display(file, 100))
+	}
+	ctx, cancel := context.WithTimeout(ctx, Timeout)
+	defer cancel()
+	address := c.api + "/repos/" + owner + "/" + name + "/contents/" + file + "?" + url.Values{"ref": {branch}}.Encode()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
+	if err != nil {
+		return nil, false, errors.NewErr(TagContentsRequestInvalid, err)
+	}
+	req.Header.Set("Accept", "application/vnd.github.raw+json")
+	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
+	req.Header.Set("User-Agent", "soft")
+	if c.token != "" {
+		req.Header.Set("Authorization", "Bearer "+c.token)
+	}
+	resp, err := c.http.Do(req)
+	if err != nil {
+		if ctx.Err() != nil && !errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			return nil, false, errors.NewErr(TagContentsCancelled, ctx.Err())
+		}
+		return nil, false, errors.NewErr(TagContentsUnreachable, err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	switch resp.StatusCode {
+	case http.StatusOK:
+	case http.StatusNotFound:
+		return nil, false, nil
+	default:
+		return nil, false, errors.New(TagContentsRefused, "GitHub refused a file", "status", resp.StatusCode, "file", owner+"/"+name+"/"+file)
+	}
+	data, err = io.ReadAll(io.LimitReader(resp.Body, MaxRawBytes+1))
+	if err != nil {
+		return nil, false, errors.NewErr(TagContentsUnreadable, err).SetMetadata("file", owner+"/"+name+"/"+file)
+	}
+	if len(data) > MaxRawBytes {
+		return nil, false, errors.New(TagContentsTooLarge, "a file is larger than Soft reads", "file", owner+"/"+name+"/"+file, "max", MaxRawBytes)
+	}
+	return data, true, nil
 }

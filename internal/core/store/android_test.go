@@ -41,7 +41,7 @@ INSERT INTO reports VALUES ('github.com/someone/viewer', 'review', 'v1.0.0', 'cl
 PRAGMA user_version = 3;
 `
 
-func TestVersion3IsBroughtTo4(t *testing.T) {
+func TestVersion3IsBroughtToTheLatest(t *testing.T) {
 	ctx := context.Background()
 	d := dirs(t)
 	if err := os.WriteFile(d.DatabaseFile(), nil, 0o600); err != nil {
@@ -66,7 +66,7 @@ func TestVersion3IsBroughtTo4(t *testing.T) {
 		t.Fatal(err)
 	}
 	var version int
-	if err := raw(t, d).QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 4 {
+	if err := raw(t, d).QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != SchemaVersion {
 		t.Errorf("user_version = %d, %v", version, err)
 	}
 }

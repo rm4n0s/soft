@@ -25,8 +25,9 @@ type fakeGitHub struct {
 	mu       sync.Mutex
 	requests []*http.Request
 	// search and raw answer the requests of each kind.
-	search func(w http.ResponseWriter, r *http.Request)
-	raw    func(w http.ResponseWriter, r *http.Request)
+	search   func(w http.ResponseWriter, r *http.Request)
+	raw      func(w http.ResponseWriter, r *http.Request)
+	contents func(w http.ResponseWriter, r *http.Request)
 }
 
 // newFake starts a fake GitHub, stopped when the test ends.
@@ -36,9 +37,11 @@ func newFake(t *testing.T) *fakeGitHub {
 	f.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		f.requests = append(f.requests, r.Clone(context.Background()))
-		search, raw := f.search, f.raw
+		search, raw, contents := f.search, f.raw, f.contents
 		f.mu.Unlock()
 		switch {
+		case strings.HasPrefix(r.URL.Path, "/api/repos/") && contents != nil:
+			contents(w, r)
 		case strings.HasPrefix(r.URL.Path, "/api/search/repositories") && search != nil:
 			search(w, r)
 		case strings.HasPrefix(r.URL.Path, "/raw/") && raw != nil:
@@ -124,19 +127,60 @@ func equalRepo(a, b Repo) bool {
 		a.Archived == b.Archived
 }
 
-func TestFeatured(t *testing.T) {
+func TestTheProfilesSearch(t *testing.T) {
 	f := newFake(t)
-	f.search = func(w http.ResponseWriter, r *http.Request) { _, _ = fmt.Fprint(w, answer(0)) }
-	page, err := f.client("").Featured(context.Background())
-	if err != nil || page.Total != 0 || len(page.Repos) != 0 {
-		t.Fatalf("Featured() = %+v, %v", page, err)
+	f.search = func(w http.ResponseWriter, r *http.Request) {
+		_, _ = fmt.Fprint(w, answer(2, item("acme", "tool", ""), strings.Replace(item("acme", "secret", ""), `"archived":false`, `"archived":false,"private":true`, 1)))
+	}
+	query := ProfilesQuery([]string{"rm4n0s", "acme"})
+	if query != "topic:soft-app user:rm4n0s user:acme" {
+		t.Errorf("ProfilesQuery() = %q", query)
+	}
+	page, err := f.client("").Search(context.Background(), query, 1)
+	if err != nil || len(page.Repos) != 2 || page.Repos[0].Private || !page.Repos[1].Private {
+		t.Fatalf("Search() = %+v, %v", page, err)
 	}
 	r := f.last(t)
-	if q := r.URL.Query(); q.Get("q") != "topic:soft-app user:rm4n0s" || q.Get("page") != "1" {
+	if q := r.URL.Query(); q.Get("q") != query || q.Get("page") != "1" {
 		t.Errorf("request %s", r.URL)
 	}
 	if _, ok := r.Header["Authorization"]; ok {
 		t.Error("an Authorization header was sent without a token")
+	}
+	// The query of 20 profiles of the longest logins fits.
+	logins := make([]string, 20)
+	for i := range logins {
+		logins[i] = strings.Repeat("a", MaxLoginRunes-2) + fmt.Sprintf("%02d", i)
+	}
+	if _, err := f.client("").Search(context.Background(), ProfilesQuery(logins), 1); err != nil {
+		t.Errorf("the query of 20 profiles: %v", err)
+	}
+}
+
+func TestValidLogin(t *testing.T) {
+	tests := []struct {
+		login string
+		want  bool
+	}{
+		{"rm4n0s", true},
+		{"Some-One", true},
+		{"a", true},
+		{strings.Repeat("a", 39), true},
+		{strings.Repeat("a", 40), false},
+		{"", false},
+		{"-acme", false},
+		{"acme-", false},
+		{"ac_me", false},
+		{"ac.me", false},
+		{"acme user:other", false},
+		{"ac\u202eme", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.login, func(t *testing.T) {
+			if got := ValidLogin(tt.login); got != tt.want {
+				t.Errorf("ValidLogin(%q) = %v, want %v", tt.login, got, tt.want)
+			}
+		})
 	}
 }
 
@@ -415,5 +459,76 @@ func TestTheAddresses(t *testing.T) {
 	c = New(Options{API: "http://127.0.0.1:1/api/", Raw: "http://127.0.0.1:1/raw/"})
 	if c.api != "http://127.0.0.1:1/api" || c.raw != "http://127.0.0.1:1/raw" {
 		t.Errorf("the addresses given are %s and %s", c.api, c.raw)
+	}
+}
+
+func TestContents(t *testing.T) {
+	f := newFake(t)
+	f.contents = func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/repos/acme/secret/contents/soft.toml":
+			_, _ = fmt.Fprint(w, "[[app]]\n")
+		case "/api/repos/acme/secret/contents/huge":
+			_, _ = fmt.Fprint(w, strings.Repeat("a", MaxRawBytes+1))
+		case "/api/repos/acme/secret/contents/refused":
+			w.WriteHeader(http.StatusForbidden)
+		default:
+			http.NotFound(w, r)
+		}
+	}
+	ctx := context.Background()
+	c := f.client("ghp_profile")
+	data, found, err := c.Contents(ctx, "acme", "secret", "release/v1", "soft.toml")
+	if err != nil || !found || string(data) != "[[app]]\n" {
+		t.Fatalf("Contents() = %q, %v, %v", data, found, err)
+	}
+	r := f.last(t)
+	if r.URL.Query().Get("ref") != "release/v1" || r.Header.Get("Authorization") != "Bearer ghp_profile" ||
+		r.Header.Get("Accept") != "application/vnd.github.raw+json" || r.Header.Get("User-Agent") != "soft" {
+		t.Errorf("request %s, headers %v", r.URL, r.Header)
+	}
+	if _, found, err := c.Contents(ctx, "acme", "secret", "main", "go.mod"); found || err != nil {
+		t.Errorf("Contents() of a missing file = %v, %v", found, err)
+	}
+	tests := []struct {
+		name                      string
+		c                         *Client
+		owner, repo, branch, file string
+		route                     string
+	}{
+		{"an owner that is no name", c, "-acme", "secret", "main", "soft.toml", "Client.Contents.GitHubContentsNameInvalid"},
+		{"a branch that is no branch", c, "acme", "secret", "../x", "soft.toml", "Client.Contents.GitHubContentsNameInvalid"},
+		{"a file in a folder", c, "acme", "secret", "main", "a/b", "Client.Contents.GitHubContentsNameInvalid"},
+		{"too large", c, "acme", "secret", "main", "huge", "Client.Contents.GitHubContentsTooLarge"},
+		{"refused", c, "acme", "secret", "main", "refused", "Client.Contents.GitHubContentsRefused"},
+		{"no server", New(Options{API: "http://127.0.0.1:1", Now: func() time.Time { return now }}), "acme", "secret", "main", "soft.toml", "Client.Contents.GitHubContentsUnreachable"},
+		{"an API address that is no address", New(Options{API: "http://bad host"}), "acme", "secret", "main", "soft.toml", "Client.Contents.GitHubContentsRequestInvalid"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, _, err := tt.c.Contents(ctx, tt.owner, tt.repo, tt.branch, tt.file)
+			errtest.Route(t, err, tt.route)
+		})
+	}
+	t.Run("cancelled", func(t *testing.T) {
+		cctx, cancel := context.WithCancel(ctx)
+		cancel()
+		_, _, err := c.Contents(cctx, "acme", "secret", "main", "soft.toml")
+		errtest.Route(t, err, "Client.Contents.GitHubContentsCancelled")
+	})
+	t.Run("an answer that breaks off", func(t *testing.T) {
+		f.contents = func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Length", "100")
+			_, _ = fmt.Fprint(w, "short")
+		}
+		_, _, err := c.Contents(ctx, "acme", "secret", "main", "soft.toml")
+		errtest.Route(t, err, "Client.Contents.GitHubContentsUnreadable")
+	})
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, r := range f.requests {
+		if strings.HasPrefix(r.URL.Path, "/raw/") {
+			t.Errorf("Contents asked the raw server: %s", r.URL)
+		}
 	}
 }

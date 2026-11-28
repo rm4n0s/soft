@@ -72,6 +72,13 @@ type Tool struct {
 	Environ storage.Env
 }
 
+// WithEnv returns the same Go command run with vars added to its environment, replacing the
+// variables of the same names.
+func (t Tool) WithEnv(vars storage.Env) Tool {
+	t.Environ = t.Environ.With(vars)
+	return t
+}
+
 // Find returns the path of the Go command: explicit (the --go flag) when given, else SOFT_GO,
 // else "go" in the folders of the environment's PATH. A value with a "/" is a path and is used as
 // it is; a bare name is looked up in PATH. The file must be an executable regular file.
@@ -116,6 +123,8 @@ type GoEnv struct {
 	GOMODCACHE string
 	// GOVERSION is the Go command's version, e.g. "go1.27.4".
 	GOVERSION string
+	// GOPRIVATE is the user's list of patterns of private modules; empty when not set.
+	GOPRIVATE string
 }
 
 // BinDir is the folder go install puts programs in: GOBIN, else the first folder of GOPATH
@@ -134,7 +143,7 @@ func (e GoEnv) BinDir() string {
 
 // Env runs go env -json for the values Soft uses.
 func (t Tool) Env(ctx context.Context) (GoEnv, error) {
-	res := t.run(ctx, nil, nil, "env", "-json", "GOBIN", "GOPATH", "GOMODCACHE", "GOVERSION")
+	res := t.run(ctx, nil, nil, "env", "-json", "GOBIN", "GOPATH", "GOMODCACHE", "GOVERSION", "GOPRIVATE")
 	switch {
 	case ctx.Err() != nil:
 		return GoEnv{}, errors.NewErr(TagEnvCancelled, ctx.Err())

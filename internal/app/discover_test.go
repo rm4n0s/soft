@@ -113,7 +113,7 @@ func TestFeaturedAndSearch(t *testing.T) {
 	_, err = a.Search(ctx, "x", false, 1)
 	errtest.Route(t, err, "App.Search->Client.Search.GitHubRateLimited")
 	_, err = a.Featured(ctx)
-	errtest.Route(t, err, "App.Featured->Client.Featured->Client.Search.GitHubRateLimited")
+	errtest.Route(t, err, "App.Featured->Client.Search.GitHubRateLimited")
 }
 
 func TestAKeyringThatFailsSearchesWithoutAToken(t *testing.T) {

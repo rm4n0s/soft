@@ -3,6 +3,7 @@ package keyring
 import (
 	"bufio"
 	"context"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -300,7 +301,7 @@ func (c fakeCollectionObject) CreateItem(props map[string]dbus.Variant, sec secr
 	item := &fakeItem{attrs: attrs, label: itemLabel, value: sec.Value}
 	if replace {
 		for path, old := range c.f.items {
-			if old.attrs["application"] == attrs["application"] && old.attrs["service"] == attrs["service"] {
+			if maps.Equal(old.attrs, attrs) { // the Secret Service replaces the item of the same attributes
 				c.f.items[path] = item
 				return path, noObject, nil
 			}

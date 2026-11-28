@@ -211,7 +211,7 @@ goes where and the user said yes. No model chosen, no key, or a no sends nothing
 `ANTHROPIC_*` variable of the environment changes neither where the request goes nor its key.
 
 - [`TestNoNetworkOfItsOwn`](../internal/archtest/security_test.go) and [`TestTheCheckersFindWhatTheyRefuse`](../internal/archtest/security_test.go): no source file imports `net/http` or the like but `internal/core/github`, only `internal/core/instance` imports `net`, and it names no network but `unix`.
-- [`TestSearch`](../internal/core/github/github_test.go), [`TestFeatured`](../internal/core/github/github_test.go) and [`TestRaw`](../internal/core/github/github_test.go): the token goes in the API's `Authorization` header and nowhere else, not to the raw files, and none goes without one.
+- [`TestSearch`](../internal/core/github/github_test.go), [`TestTheProfilesSearch`](../internal/core/github/github_test.go), [`TestRaw`](../internal/core/github/github_test.go) and [`TestContents`](../internal/core/github/github_test.go): the token goes in the API's `Authorization` header and nowhere else, not to the raw files, and none goes without one.
 - [`TestTheFirstClaimsAndTheSecondAsksIt`](../internal/core/instance/instance_test.go): the folder and the socket are only the user's.
 - [`TestModuleKeepsTheBoundaries`](../internal/archtest/archtest_test.go): the Anthropic SDK is imported only under `internal/core/claude`.
 - [`TestReviewRefusals`](../internal/app/review_test.go): without a model, without a key, and after a no, no request reaches the fake API.
@@ -261,7 +261,7 @@ file or the screen; the UIs hide what is typed and empty their field before it i
 keyring that cannot be read searches without a token.
 
 - [`TestTheAddresses`](../internal/core/github/github_test.go): without an address given, the client asks `api.github.com` and `raw.githubusercontent.com`.
-- [`TestSearch`](../internal/core/github/github_test.go), [`TestFeatured`](../internal/core/github/github_test.go) and [`TestRaw`](../internal/core/github/github_test.go): the token is in the API's `Authorization` header, not in a raw file's request, and none is sent without one.
+- [`TestSearch`](../internal/core/github/github_test.go), [`TestTheProfilesSearch`](../internal/core/github/github_test.go), [`TestRaw`](../internal/core/github/github_test.go) and [`TestContents`](../internal/core/github/github_test.go): the token is in the API's `Authorization` header, not in a raw file's request, and none is sent without one.
 - [`TestRedirectsAreNotFollowed`](../internal/core/github/github_test.go): a redirect of the API or of a raw file to another server is refused, and that server gets nothing.
 - [`TestSearchFailures`](../internal/core/github/github_test.go): the token is in no error of the search.
 - [`TestTheTokenIsChecked`](../internal/core/keyring/keyring_test.go) and [`TestTheTokenBesideTheKey`](../internal/core/keyring/keyring_test.go): a token with a space, a control character or too long is refused before the keyring is asked and is in no error; the token is an item apart from the Claude key.

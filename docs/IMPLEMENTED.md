@@ -589,3 +589,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: none (the step has no proof item)
 - **Manual checks**: pending, see docs/MANUAL-CHECKS.md (a real phone, a real SDK, a Glutter application installed, updated and removed)
 - **Glutter issues**: none
+
+## Step 11.1: Profiles in the core
+- **Date**: 2026-11-28
+- **Branch**: feat/step-11.1-profiles-core
+- **Summary**: The spec has D41 (Discover's profiles, their tokens, private repositories, `GOPRIVATE`), D42 (copying a failure) and D43 (updating Soft), §12.8, §22.4 and the database version 5; the plan has M11. `store` version 5: the table `profiles` (login without regard to case, position, whether the keyring holds a token), with `rm4n0s` in a new database and in one brought from version 4, and `rm4n0s` without a database; `Profiles` and `PutProfiles` (the whole list in one transaction). `keyring.GitHubProfileToken(login)`: one item per profile, found by its login in lower case; the fake Secret Service now replaces an item only when all its attributes match, as the real one does. `github`: `ValidLogin`, `ProfilesQuery`, `Repo.Private`, `Contents` (a root file of a branch through the API with the client's token and `application/vnd.github.raw+json`, 64 KiB at most), queries up to 1024 characters, `Featured` removed (the app searches `ProfilesQuery` of `rm4n0s` until step 11.2). `gotool`: `GoEnv.GOPRIVATE` and `Tool.WithEnv`.
+- **Decisions**: D41, D42, D43 (the user's words in the spec). A fix outside the steps came first (commit f319e35): a repository (`github.com/owner/repo`) that the Go command cannot find stops with the Go command's reason instead of being installed as a package.
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests as a release build, error tags).
+- **Tests**: `TestTheProfiles`, `TestProfilesThatAreRefused`, `TestProfilesThatTheDatabaseRefuses`, `TestVersion4IsBroughtTo5` (store); `TestProfilesTokensApart` (keyring); `TestTheProfilesSearch`, `TestValidLogin`, `TestContents` (github); `TestEnvWithAFakeGo` (gotool).
+- **Proof**: none (the step has no proof item)
+- **Manual checks**: none
+- **Glutter issues**: none

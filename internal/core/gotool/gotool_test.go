@@ -120,12 +120,12 @@ func TestBinDir(t *testing.T) {
 
 func TestEnvWithAFakeGo(t *testing.T) {
 	t.Run("the answer", func(t *testing.T) {
-		tool := fakeGo(t, `echo '{"GOBIN":"","GOPATH":"/p","GOMODCACHE":"/p/pkg/mod","GOVERSION":"go1.27.4"}'`)
+		tool := fakeGo(t, `echo '{"GOBIN":"","GOPATH":"/p","GOMODCACHE":"/p/pkg/mod","GOVERSION":"go1.27.4","GOPRIVATE":"corp.example/*"}'`)
 		env, err := tool.Env(context.Background())
 		if err != nil {
 			t.Fatal(err)
 		}
-		if env != (GoEnv{GOPATH: "/p", GOMODCACHE: "/p/pkg/mod", GOVERSION: "go1.27.4"}) {
+		if env != (GoEnv{GOPATH: "/p", GOMODCACHE: "/p/pkg/mod", GOVERSION: "go1.27.4", GOPRIVATE: "corp.example/*"}) {
 			t.Errorf("Env() = %+v", env)
 		}
 	})
@@ -140,6 +140,22 @@ func TestEnvWithAFakeGo(t *testing.T) {
 		want := "env -json " + tool.WorkDir + " given"
 		if len(l.got) != 1 || l.got[0] != want {
 			t.Errorf("printed %q, want %q", l.got, want)
+		}
+	})
+	t.Run("with more of the environment", func(t *testing.T) {
+		tool := fakeGo(t, `echo "$SOFT_TEST_VAR $GOPRIVATE" >&2; echo '{"GOVERSION":"go1"}'`)
+		tool.Environ["SOFT_TEST_VAR"] = "kept"
+		tool.Environ["GOPRIVATE"] = "old"
+		private := tool.WithEnv(storage.Env{"GOPRIVATE": "corp.example/*,github.com/acme/*"})
+		var l lines
+		if res := private.run(context.Background(), nil, l.out, "env"); res.exitErr != nil || res.startErr != nil {
+			t.Fatal(res)
+		}
+		if len(l.got) != 1 || l.got[0] != "kept corp.example/*,github.com/acme/*" {
+			t.Errorf("printed %q", l.got)
+		}
+		if tool.Environ["GOPRIVATE"] != "old" {
+			t.Errorf("WithEnv changed the tool it was called on: %q", tool.Environ["GOPRIVATE"])
 		}
 	})
 	failures := []struct {

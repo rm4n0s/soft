@@ -11,7 +11,7 @@ Soft downloads, installs and updates applications written in Go. It does what `g
 - Soft has **settings** (§13.1): among them, whether the desktop app stays in the system tray and whether it starts when the user logs in.
 - Soft needs no root. Everything it writes is in the user's own folders.
 - **From a repository** (§6, §12.1): the user names a repository (a module) and picks among its applications and programs; Soft opens an installed program when the user asks (§12.7).
-- **Discover** (§22): Soft lists the applications of the repositories tagged `soft-app` on GitHub, Soft's own first, and searches GitHub for more.
+- **Discover** (§22): Soft lists the applications of the repositories tagged `soft-app` of the GitHub profiles the user added (`rm4n0s` at first), private ones too with a profile's own token, and searches GitHub for more.
 - **Android** (§21): an application whose `soft.toml` lists `android` among its platforms is built into an APK by its own Android tool, signed with the user's key and installed on a phone connected over USB, with its launcher icon; Soft updates and removes it there too.
 - **Language model** (§7.5, §12.5, §12.6): when the user asks, Soft sends an installed application's source to Claude, which reports vulnerabilities and risky behavior (a **review**), or finds out what the application is and who develops it (**about**). The user chooses the model and keeps the API key in the desktop's keyring.
 
@@ -55,10 +55,13 @@ Soft downloads, installs and updates applications written in Go. It does what `g
 | D34 | The user gives a repository, not a package path: Soft lists the applications of its `soft.toml` and then its other programs, and the user picks; on the desktop and on Android | the user, 2026-11-28 ("I don't want the user to have to add /cmd/notes. I want him to put only the repository and from there to select"; desktop "same as Android"; "list every program") |
 | D35 | Soft opens an installed program when the user asks: an Open button in `gsoft`, `o` in `tsoft`, `soft open`, and on a phone. A program with `terminal = true` or without an `[[app]]` opens in a terminal, which stays open until a key is pressed | the user, 2026-11-28 ("the Soft's open button open the cli on a terminal"; "gsoft, tsoft, soft open, on a phone too"; "Stay until a key") |
 | D36 | The terminal is `xdg-terminal-exec`, else the first terminal found of a fixed list; the setting `terminal.command` overrides | the user, 2026-11-28 ("Standard, then known list") |
-| D37 | Discover: Soft lists first the repositories of `rm4n0s` on GitHub that carry the topic `soft-app`, then searches GitHub for others, among `soft-app` repositories or among all Go repositories; it checks the `soft.toml` of the top results | the user, 2026-11-28 ("make it show first the soft-app of my repository and then be able to search for others with soft-app or regular"; "Check the top results") |
+| D37 | Discover (its first list replaced by D41): Soft lists first the repositories of `rm4n0s` on GitHub that carry the topic `soft-app`, then searches GitHub for others, among `soft-app` repositories or among all Go repositories; it checks the `soft.toml` of the top results | the user, 2026-11-28 ("make it show first the soft-app of my repository and then be able to search for others with soft-app or regular"; "Check the top results") |
 | D38 | Search is on GitHub only, through its REST API and `raw.githubusercontent.com`, with `net/http`; an optional GitHub token is kept in the keyring | the user, 2026-11-28 ("GitHub only"; "Optional token in keyring") |
 | D39 | A review or about can be asked for a repository before it is installed; reports are kept by module | the user, 2026-11-28 ("Yes, offer it"); reports by module proposed here |
 | D40 | The order of the milestones after M7: picking and opening (M8), Discover (M9), Android (M10) | the user, 2026-11-28 ("Yes continue development", agreeing to the proposed order) |
+| D41 | Discover lists first the `soft-app` repositories of the GitHub profiles (users or organizations) that the user added, in place of a fixed list; a new Soft has the profile `rm4n0s`, which the user may remove. A profile may have its own token, kept in the keyring, so that its private repositories are listed and read. Profiles are added, edited (login, token) and removed on Discover and with `soft profile`. A private module is built with the user's own git access: Soft marks the modules of a profile with a token private to the Go command (`GOPRIVATE`), and the token never goes to git. This replaces the first half of D37 | the user, 2026-11-28 ("remove the list of rm4n0s projects and let user add github profiles"; "add profiles to show private projects"; "also edit to put keys to pull information for private projects"; "rm4n0s, removable"; "User's own git access") |
+| D42 | Every failure the UIs show can be copied: "Copy" in `gsoft`'s failure dialogs and Discover, `y` in `tsoft`. The text is the sentence, the Tag and route of each error, and the output | the user, 2026-11-28 ("put also a button to copy errors") |
+| D43 | Soft updates itself from its UIs: "Update Soft" in `gsoft`, the row "Soft" of `tsoft`'s Settings, `soft update --self`. It updates Soft's own programs in its list (those of `github.com/rm4n0s/soft`) like any other program; the new version runs from the next start | the user, 2026-11-28 ("create a button to update soft from soft") |
 
 ## 3. Platforms and requirements
 
@@ -252,6 +255,7 @@ The **review** asks for: a verdict (`no-concerns`, `concerns`, `dangerous`), a s
 - No Secret Service on the session bus is `KeyringUnavailable`, whose sentence says to start GNOME Keyring or KWallet; no key is `KeyMissing`, whose sentence says how to store one.
 - A key is 1 to 1000 characters with no space or control character; Soft does not check it further (the API does).
 - The **GitHub token** (§22) is an item with the label "Soft: GitHub token" and the attributes `application=soft`, `service=github-token`.
+- The **token of a profile** (§22.4) is an item with the label "Soft: GitHub token of <login>" and the attributes `application=soft`, `service=github-profile-token`, `profile=<login in lower case>`: one item for each profile that has a token.
 - The **Android signing key** (§21.3) is another item of the same collection, with the label "Soft: Android signing key" and the attributes `application=soft`, `service=android-signing`; the same functions take the item they work on.
 
 ## 8. What a module says about its applications
@@ -374,7 +378,7 @@ X-Soft-Autostart=gsoft
 `<state>/soft.db` is a SQLite database (D13), opened through `database/sql` with the driver `modernc.org/sqlite` (D14). Only this package knows that it is one (§4.2 rule 10).
 
 ```sql
-PRAGMA user_version = 4;
+PRAGMA user_version = 5;
 
 CREATE TABLE programs (
   name             TEXT PRIMARY KEY,   -- the name of the program's file
@@ -436,6 +440,12 @@ CREATE TABLE android_apps (            -- what Soft installed on each phone (§2
   checked_at        TEXT,
   PRIMARY KEY (device, app_id)
 ) STRICT, WITHOUT ROWID;
+
+CREATE TABLE profiles (                -- the GitHub profiles of Discover (§22.4), in the user's order
+  login    TEXT PRIMARY KEY COLLATE NOCASE,  -- rm4n0s: a user or an organization
+  position INTEGER NOT NULL,
+  token    INTEGER NOT NULL DEFAULT 0  -- 1 when the keyring holds a token of the profile; never the token
+) STRICT, WITHOUT ROWID;
 ```
 
 - The key of a program is its `name`: the programs folder holds one file of that name. The list is read in the order of the names.
@@ -449,6 +459,7 @@ CREATE TABLE android_apps (            -- what Soft installed on each phone (§2
 - **Version 2** (from version 1, in one transaction): `go_version` renamed `toolchain`, the column `kind` added (every program of version 1 is `go`), the table `reports` made.
 - **Version 3** (from version 2, in one transaction): `reports` keyed by module instead of program (two programs of one module keep the newer report of each kind).
 - **Version 4** (from version 3, in one transaction): the table `android_apps` made (§21).
+- **Version 5** (from version 4, in one transaction): the table `profiles` made, with `rm4n0s` (D41). A new database has it too; without a database the list is `rm4n0s`. Putting the list is one transaction.
 - **Phones.** A phone's apps are kept when the phone is not connected; putting one into a phone's list and taking one off are one transaction each.
 - **Versions.** `user_version` is the version of the schema. A database with a higher one, or a file that is not a SQLite database, is refused (`StoreVersionUnsupported`, `StoreOpenFailed`): Soft never guesses, and never deletes or makes the database anew. A later version of Soft brings an older database up to its schema in one transaction.
 - The rest of Soft gets `store.Program` values (the columns, with `Desktop` absent for a program without a menu entry, and `Files`), never rows or SQL.
@@ -539,12 +550,18 @@ It takes no lock (it changes no program) and builds nothing.
 - **On a phone**: `AndroidOpen(ctx, device, name)` runs `adb -s <serial> shell monkey -p <id> -c android.intent.category.LAUNCHER 1` for an app the phone's list holds (§21).
 - An Open is logged with the program and how it was started.
 
+### 12.8 Updating Soft (D43)
+
+- **Soft's own programs** are the programs of the list whose module is `github.com/rm4n0s/soft` (`soft`, `tsoft`, `gsoft`, those that Soft installed). `UpdateSoft` checks them (§12.2) and updates the outdated ones (§12.3), as one operation with its progress; the programs of other modules are not touched. With none of Soft's programs in the list (Soft was installed with `go install` only), it is `SoftNotInstalledBySoft`, whose sentence says to install Soft with Soft (`soft install github.com/rm4n0s/soft`).
+- A running program that was replaced keeps running as it was: the result says that the new version runs from the next start. Soft does not restart itself.
+- The UIs show Soft's version and what the last check found of Soft's programs: `gsoft` has "Update Soft" in Settings beside the version, and a banner on Programs when the last check found a newer Soft; `tsoft` has the row "Soft" in Settings (`Enter` updates); `soft update --self`.
+
 ## 13. The application layer (`internal/app`)
 
 `app.Open(ctx, Options) (*App, error)` resolves the folders, makes the state folder, and opens the log and the database. The Go command is found, and asked for the programs folder when no flag or variable gives it, when an operation first needs them, so that a list works without Go. `(*App).Close()` closes the database and the log. Opening takes no lock.
 
 - **Snapshot**: `Programs() ([]Program, error)` reads the list from the database (another Soft may have changed it) and adds, for each program, whether its file is still there.
-- **Operations**: `Install(ctx, args, InstallOptions, progress)`, `Check(ctx, names, progress)`, `Update(ctx, names, progress)`, `Remove(ctx, names, progress)`, `Review(ctx, name, confirm, progress)`, `About(ctx, name, confirm, progress)`; `Reports(ctx, name)` reads the kept reports (`ModuleReports(ctx, module)` for a module). `Open(ctx, name)` (§12.7). `Featured`, `Search` and `Inspect` (§22). The Android operations are those of §21.5. `InstallOptions` has `Pick`, which asks which programs of a module to install (§12.1). Each returns its results and an `error` with a Tag: one failure is returned as it is, several are joined (`errors.All` reads both).
+- **Operations**: `Install(ctx, args, InstallOptions, progress)`, `Check(ctx, names, progress)`, `Update(ctx, names, progress)`, `Remove(ctx, names, progress)`, `Review(ctx, name, confirm, progress)`, `About(ctx, name, confirm, progress)`; `Reports(ctx, name)` reads the kept reports (`ModuleReports(ctx, module)` for a module). `Open(ctx, name)` (§12.7). `FromProfiles`, `Search` and `Inspect` (§22); `Profiles`, `AddProfile`, `EditProfile`, `RemoveProfile` (§22.4). `ErrorText(err, output)` is the text a UI copies (D42). The Android operations are those of §21.5. `InstallOptions` has `Pick`, which asks which programs of a module to install (§12.1). Each returns its results and an `error` with a Tag: one failure is returned as it is, several are joined (`errors.All` reads both).
 - **Progress**: a `func(Event)`, called on the operation's goroutine: `Stage{Subject, Stage}` (`Resolving`, `Building`, `Reading`, `Installing`, `Removing`, `Done`, `Failed`) and `Output{Subject, Line}` (a line the Go command printed, already made safe). A nil function is allowed.
 - `app.Message(err)` turns an error into the sentence shown to the user: one table of sentences by Tag for the three programs, filled in from the error's metadata, every value made safe; an unknown Tag shows the error's own message. For a failed Go command the sentence is followed by the last lines it printed.
 - **Words** the three programs show are written once here: the state of a program (`up to date`, `update available`, `pinned`, `missing`), relative times, and the names of the stages.
@@ -576,13 +593,14 @@ It takes no lock (it changes no program) and builds nothing.
 
 ```
 soft install [--no-desktop] [--app <name>]... [--all] <path>[@<version>]...
-soft update [--check] [<name>...]
+soft update [--check] [--self] [<name>...]
 soft list [--json]
 soft info <name>
 soft remove <name>...
 soft open <name>
 soft search [--all] [--json] [<words>...]
 soft github key [set | remove]
+soft profile [add [--token] <login> | edit [--login <new>] [--token | --no-token] <login> | remove <login>]
 soft settings [<key> [<value>]]
 soft review [--yes] [--last] <name | module[@version]>
 soft about [--yes] [--last] <name | module[@version]>
@@ -598,15 +616,16 @@ soft version
 ```
 
 - `install` prints the Go command's output as it comes (not with `--quiet`), then one line for each program: `installed app v1.4.2 (menu entry: App)`, `updated app v1.4.1 -> v1.4.2`, `app v1.4.2 is already installed`. Warnings follow on `warning:` lines.
-- `update` builds what is outdated and prints a line for each program; `update --check` only looks (§12.2) and prints the table of names, installed versions, versions found and states.
+- `update` builds what is outdated and prints a line for each program; `update --check` only looks (§12.2) and prints the table of names, installed versions, versions found and states. `update --self` updates Soft's own programs (§12.8).
 - `list` prints a table: name, version, query, menu name, and what the last check found (`update available (v1.5.0)`, with no network use: §12.2). `--json` prints the programs as JSON, with the names of §11's columns.
 - `info` prints everything the list holds about one program, its files among it.
 - `remove` prints `removed app` for each.
 - `android ...` works on a phone (§21.6).
 - **Picking** (§12.1): `install` with a module lists its programs and asks on a terminal (`Install which? (numbers separated by commas, or "all")`); `--app` (a program's name or an `id`, repeatable) and `--all` answer for scripts. Without a terminal and without them, a module of several programs fails with `InstallPickNeeded`, whose sentence lists them.
 - `open` starts an installed program (§12.7) and returns at once.
-- `search` without words lists the featured repositories; with words it searches (§22), among `soft-app` repositories, or all Go repositories with `--all`. It prints a table: stars, repository, description, and the apps and platforms its `soft.toml` gives. `--json` prints the results.
+- `search` without words lists the `soft-app` repositories of the profiles (§22.4); with words it searches (§22), among `soft-app` repositories, or all Go repositories with `--all`. It prints a table: stars, repository, description, and the apps and platforms its `soft.toml` gives. `--json` prints the results.
 - `github key` says whether a GitHub token is stored; `set` reads one from standard input, `remove` removes it. The token is never printed.
+- `profile` lists the profiles and whether each has a token; `add` adds one (with `--token`, the token is read from standard input, without echo on a terminal), `edit` changes its login, sets its token (`--token`) or removes it (`--no-token`), `remove` removes it and its token. It prints `added profile acme (with a token)`.
 - `review` and `about` take a module (`github.com/someone/app@latest`) as well as an installed program's name (§12.6).
 - `review` and `about` say what will be sent and ask (`--yes` answers), then print the report: the verdict and the findings by severity, or the summary and the developer. `--last` prints the kept report and sends nothing. `info` says the date and verdict of the last review.
 - `key` says whether a key is stored; `key set` reads the key from standard input (without echo on a terminal) and stores it; `key remove` removes it. The key is never printed.
@@ -621,12 +640,12 @@ One page with the list of installed programs (name, version, state, menu name) i
 
 - A header: "Soft", the number of programs and of available updates. A footer: the keys.
 - `i` install (asks `<package>[@<version>]` in a field), `c` check for updates, `u` update the selected program, `U` update all, `d` remove the selected program (asks), `Enter` details of the selected program (its files, package, query, times), `Esc` back, `s` settings, `?` every key, `q` or `Ctrl+C` quits (asks while an operation runs; quitting cancels it).
-- While an operation runs, the lower part shows its stage and the last lines the Go command printed; one operation at a time, a second key says so. A failure stays on screen as a sentence until a key is pressed; `l` shows the whole output of the last operation.
+- While an operation runs, the lower part shows its stage and the last lines the Go command printed; one operation at a time, a second key says so. A failure stays on screen as a sentence until a key is pressed; `l` shows the whole output of the last operation; `y` copies the failure shown (`app.ErrorText`) to the clipboard through the terminal (OSC 52) and says so (D42).
 - Settings: every setting of §13.1 with its value and a one-line explanation; `Enter` or `Space` changes the selected one (a switch flips, a choice cycles, a text opens a field: `Enter` keeps it, an empty field goes back to the default), `Esc` goes back. The GitHub token has a row like the Claude key's. The settings that only the desktop app uses say so.
 - With `updates.check` on, the TUI looks for updates when it starts (and, for `daily` and `weekly`, when the time has come while it runs), like `c`.
 - The list moves with the arrows, `j`/`k`, `PgUp`/`PgDn`, `Home`/`End`.
 - `r` reviews the selected program and `a` finds out about it (§12.5, §12.6): a question says what will be sent, `y` sends; the report is shown on a page and kept on the details page. Settings has `llm.model` and the key: `Enter` on it asks for the key in a field that shows `•` for each character (`Enter` stores it, an empty field removes it).
-- `p` opens the Phones page (§21.6). `o` opens the selected program (§12.7); a program that runs in a terminal opens in a new terminal window, since `tsoft` holds its own. `/` opens Discover (§22): the featured repositories, a search field (`Tab` switches between `soft-app` and all Go repositories), `Enter` on a result installs it through the picker, `r` and `a` review it or find out about it. Picking from a module (§12.1) is a page with a checkbox for each program (`Space` ticks, `Enter` goes on).
+- `p` opens the Phones page (§21.6). `o` opens the selected program (§12.7); a program that runs in a terminal opens in a new terminal window, since `tsoft` holds its own. `/` opens Discover (§22): the profiles and their repositories, a search field (`Tab` switches between `soft-app` and all Go repositories), `Enter` on a result installs it through the picker, `r` and `a` review it or find out about it; `P` opens the Profiles page (§22.4): the list, `a` adds, `e` edits (the login, and the token in a field that shows `•`), `d` removes (asks). Picking from a module (§12.1) is a page with a checkbox for each program (`Space` ticks, `Enter` goes on).
 - Works from 60×16 cells; smaller shows "Terminal too small". Honors `NO_COLOR`. Columns are cut with `…`, never wrapped.
 - While the TUI runs, nothing is written to the terminal but the TUI; logs go to the file.
 
@@ -640,7 +659,7 @@ Material 3, light and dark (`ui.theme`), one window (900×600 at first, at least
 - A bar above the list: "Install…" (a dialog with one field, `<package>[@<version>]`, and a switch "Without a menu entry"), "Check for updates", "Update all" (enabled when something is outdated).
 - Selecting a row shows the program's details beside or below the list: package, module, query, times, files.
 - While an operation runs: a progress line with the stage, the last lines of the Go command's output in a panel that can be opened, and a Cancel button. One operation at a time; the buttons that start another are disabled.
-- A failure is shown as the sentence of `app.Message` in a dialog, with the output behind "Details".
+- A failure is shown as the sentence of `app.Message` in a dialog, with the output behind "Details" and "Copy", which puts `app.ErrorText` on the clipboard and says so (D42). Discover's failure has "Copy" too.
 - An empty list says how to install the first program.
 - Each row and the details have **Open** (§12.7).
 - Installing a module asks which programs in a dialog with a checkbox for each (its icon when the `soft.toml` names one, its name, `id` and comment), apps first (§12.1).
@@ -672,10 +691,10 @@ Soft reads files and text that anybody on the internet wrote. These rules come b
 - Building a Go module runs no code of it, but starting the program does: that is the user's decision, as with `go install`. **An Android build runs a tool**, `glutter-android` or `gomobile`, at the version the module requires, with `go run`: code of Glutter's or Go's own repository, never of the module (a `go.mod` with `replace` is refused, §21.1). Soft says which tool and version before it builds, and asks. Soft starts an installed program only when the user asks (Open, §12.7): by its full path, with no arguments, never as part of an install, a check or an update; on a phone the same (§21).
 - **A phone's apps are the phone owner's.** Soft never installs over, nor uninstalls, an app that its list does not hold for that phone (§21.4).
 - **The Android signing key** is in the keyring, and in files only for the length of a build, in a folder of mode `0700` (§21.3); never in the database, the log, an error or the screen.
-- Soft adds no network access of its own but two: modules (and the Android tools) come through the Go command, with the user's proxy and checksum settings; **GitHub** (`api.github.com`, `raw.githubusercontent.com`) is reached only when the user opens Discover or searches (§22), with the words the user typed; the **Claude API** (`api.anthropic.com`) is reached only by a review or about that the user asked for and confirmed (D22), with the files Soft chose and said.
+- Soft adds no network access of its own but two: modules (and the Android tools) come through the Go command, with the user's proxy and checksum settings; **GitHub** (`api.github.com`, `raw.githubusercontent.com`) is reached only when the user opens Discover or searches (§22), with the words the user typed and the logins of the profiles; the **Claude API** (`api.anthropic.com`) is reached only by a review or about that the user asked for and confirmed (D22), with the files Soft chose and said.
 - **The model's answer is hostile text** (§7.5): checked against its schema, bounded, made safe; nothing in it is run, opened or written outside the reports table. A review can be misled by the code it reads: it is advice, not a guarantee, and the UIs say so.
 - **What GitHub returns is hostile text** (§22): names, descriptions, topics and the fetched `soft.toml` and `go.mod` are bounded, checked and made safe like a module's files; a URL is shown and never opened.
-- **The GitHub token** is in the keyring only, sent only to `api.github.com`, and never in the database, the log, an error, a setting, a file or the screen.
+- **The GitHub token and the tokens of the profiles** are in the keyring only, sent only to `api.github.com`, never to git, the Go command or `raw.githubusercontent.com`, and never in the database, the log, an error, a setting, a file or the screen (§22.4).
 - **The API key** is in the keyring only (§7.6) and never in the database, the log, an error, a setting, a file or the screen.
 
 ## 18. Testing
@@ -765,7 +784,7 @@ No test, proof or check touches the user's Soft folders, programs folder, menu, 
 
 ### 22.1 The lists
 
-- **Featured**: the repositories that `GET api.github.com/search/repositories?q=topic:soft-app+user:rm4n0s&sort=stars` returns, shown first, when Discover opens or `soft search` runs without words.
+- **Profiles**: the `soft-app` repositories of the profiles (§22.4), shown first, when Discover opens or `soft search` runs without words: one search `topic:soft-app user:<a> user:<b> …` of the profiles without a token (with the GitHub token, when there is one), and one search `topic:soft-app user:<login>` of each profile with a token, with its token; the first page of each, merged without doubles, the most starred first. With no profile, nothing is asked of GitHub and the UIs say how to add one.
 - **Search**: the user's words (at most 256 characters, without control characters; GitHub's own qualifiers in them are the user's), with `topic:soft-app`, or with `language:Go` when the user switches to all Go repositories. 30 results a page.
 - A result has the repository, its description, stars, last update, license, topics and whether it is archived; every text bounded and made safe (§17).
 - **Checking** (`Inspect`): for the first 20 results, four at a time, Soft fetches `soft.toml` and `go.mod` from `raw.githubusercontent.com/<owner>/<repo>/<default branch>/` (64 KiB each). The result then shows its apps and their platforms, or "no soft.toml", or why its `soft.toml` is refused (§8). The module path is the `module` line of `go.mod` (checked like an argument, §6), shown when it is not `github.com/<owner>/<repo>`; a result without a readable `go.mod` cannot be installed (`GitHubNoModule`).
@@ -780,7 +799,15 @@ No test, proof or check touches the user's Soft folders, programs folder, menu, 
 
 - `internal/core/github` speaks GitHub's REST API with `net/http` (D38), 20 seconds a request, with `User-Agent: soft` and nothing about the user.
 - Without a token GitHub allows 10 searches a minute; with the token of the keyring (§7.6), 30. The token goes in `Authorization` to `api.github.com` only, never to `raw.githubusercontent.com`. A limit reached is `GitHubRateLimited`, whose sentence says when it ends and that a token raises it. Each other failure has its Tag (`GitHubUnreachable`, `GitHubRefused`, `GitHubAnswerInvalid`).
-- The featured list is read once while a UI runs, and again on Refresh; nothing is kept in the database.
+- The profiles' list is read once while a UI runs, again on Refresh and when the profiles change; no result is kept in the database.
+
+### 22.4 Profiles (D41)
+
+- A **profile** is a GitHub login, a user's or an organization's: 1 to 39 ASCII letters, digits and `-`, not starting or ending with `-` (`ProfileLoginInvalid`). 20 profiles at most (`ProfilesTooMany`); a login is there once, in any case (`ProfileExists`). They are kept in the table `profiles` (§11), in the order they were added; a new Soft has `rm4n0s`.
+- A profile may have a **token** (a GitHub personal access token that can read the profile's private repositories), kept in the keyring (§7.6) and checked like a key; the database says only whether there is one. Without a token a profile's public repositories are listed; with one, the private ones that the token can see too.
+- **Edit** changes the login (the token moves to the new login's item), sets or replaces the token, or removes it. **Remove** removes the profile and its token. An edit or remove of a login that is not there is `ProfileMissing`.
+- **A private result** (GitHub's `private`) is read through the API, never `raw.githubusercontent.com`: `GET api.github.com/repos/<owner>/<repo>/contents/<file>?ref=<branch>` with `Accept: application/vnd.github.raw+json` and the token that found it, 64 KiB at most. A public result is read as in §22.1.
+- **Installing a private module** is the Go command's, with the user's own git access (an SSH key or a credential helper): Soft gives the Go command `GOPRIVATE` with the user's own value (`go env GOPRIVATE`) followed by `github.com/<login>/*` for each profile with a token, so that those modules are fetched from their repository and their names go to no proxy or checksum database. The tokens never reach git or the Go command. A failure of git is the Go command's, with its output; the guide says how to give git access.
 
 ## 23. Not in this version
 
@@ -810,3 +837,4 @@ What the user wants Soft to do later with language models (the user, 2026-11-27:
 | M8 | Pick and open | A repository as the argument and the picker; opening a program, in a terminal when it needs one; in the three programs |
 | M9 | Discover | GitHub's search with Soft's featured repositories, the token, reports by module and a review before an install; in the three programs |
 | M10 | Android | The Android SDK and `adb`, the signing key, the manifest's platforms, the cgo check, the database version 4; installs, checks, updates, removes and opens on a phone in the three programs |
+| M11 | Profiles, copied errors and updating Soft | GitHub profiles in Discover, with tokens for private repositories, the database version 5, `GOPRIVATE`; copying a failure; updating Soft from Soft; in the three programs |

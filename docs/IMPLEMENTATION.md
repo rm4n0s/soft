@@ -407,3 +407,40 @@ This file breaks the milestones in `docs/SPEC.md` §22 into small steps. Each st
 ### Step 10.7: The security pass of Android, and the guide
 - **Tasks**: `docs/SECURITY.md`: the rules of SPEC §17 about the Android tools, `adb`, a phone's apps and the signing key, with the tests that prove their refusal; read every place that runs a tool or `adb` or touches the key once more; the README and the guide: what a phone needs, `soft.toml`'s `platforms`, installing on a phone, backing up the key. A manual check in docs/MANUAL-CHECKS.md: a real phone, a real SDK, a Glutter application installed, updated and removed.
 - **Finish**: the last step of M10: set `devVersion` to `0.12.0-dev`, publish `v0.11.0`.
+
+## M11: Profiles, copied errors and updating Soft
+
+The user, 2026-11-28: "remove the list of rm4n0s projects and let user add github profiles that will show the list of projects with soft-app topic"; "I want them to be able to add profiles to show private projects. Also don't put only add/remove but also edit to put keys to pull information for private projects"; "put also a button to copy errors"; "create a button to update soft from soft". Decisions: a new Soft starts with the profile `rm4n0s`, which the user may remove; profiles are added, edited and removed on Discover and with `soft profile`; a private module is installed with the user's own git access, Soft marking the profile's modules private to the Go command (D41, D42, SPEC §22.4).
+
+### Step 11.1: Profiles in the core
+- **Read**: SPEC §7.6, §11, §17, §22.
+- **Tasks**: `store` version 5: the table `profiles` (login, position, whether it has a token), `rm4n0s` in a new database and in one brought from version 4; `Profiles`, `PutProfiles` (the whole list in one transaction). `keyring`: the item of a profile's token (`GitHubProfileToken(login)`). `github`: `ValidLogin`, `ProfilesQuery`, `Repo.Private`, `Contents` (a file of a repository through the API, with the token, for private repositories). `gotool`: `GoEnv.GOPRIVATE` and `Tool.WithEnv`.
+- **Tests**: version 4 brought to 5 with its programs, reports, settings and phones; a list kept, reordered, emptied; the default without a file; logins good and refused; the query of several logins; `Contents` as sent (the token to the API only, the media type, the branch), not found, too large, refused; a profile's token beside the other items in the fake Secret Service, two profiles' tokens apart.
+
+### Step 11.2: Profiles in the application and the command line
+- **Read**: SPEC §12, §13, §14, §22.
+- **Tasks**: `app.Profiles`, `AddProfile`, `EditProfile` (login, token set or removed), `RemoveProfile` (its token too); `app.FromProfiles` in place of `Featured`: one search for the profiles without a token (with the GitHub token, when there is one), one for each profile with its own token, merged by stars; `Inspect` reads a private result's files through the API with the token that found it. The Go command gets `GOPRIVATE` with `github.com/<login>/*` of each profile with a token, after the user's own. `app.ErrorText` (the sentence, each Tag and route, the output) for the UIs' copy. `soft profile [add [--token] <login> | edit [--login <new>] [--token | --no-token] <login> | remove <login>]`, `soft search` without words lists the profiles' applications.
+- **Tests**: over a fake GitHub, the keyring's fake and the fake Go command: each operation and its refusals by route (a login refused, a duplicate, too many, a missing profile, a token refused), a rename that moves the token, a remove that takes the token; the searches as sent (which token to which query); a private result inspected through the API; `GOPRIVATE` merged with the user's; `ErrorText` of a single and a joined error; the `soft` goldens.
+- **Proof** (G): `11.2-profiles.txt` (goldens).
+
+### Step 11.3: The TUI
+- **Read**: SPEC §15, §22.
+- **Tasks**: Discover shows the profiles above the results; `P` opens the Profiles page: the list, `a` adds, `e` edits (login and token, the token typed hidden), `d` removes (asks), `esc` back. `y` copies the error shown (a failure page, a notice, Discover's failure) to the clipboard (OSC 52), and says so.
+- **Tests**: text goldens of Discover with profiles and with none, of the Profiles page and its forms; the keys over the fake application; the token never drawn; `y` copies `ErrorText`.
+- **Proof** (G): `11.3-profiles.txt` (goldens).
+
+### Step 11.4: The desktop app
+- **Read**: SPEC §16, §22.
+- **Tasks**: Discover shows a chip for each profile (a key icon when it has a token; tapping it edits, its × removes after a question) and "Add profile…"; the profile dialog (login, token hidden, "Remove the token"); with no profile, a sentence that says how to add one. Every failure dialog and Discover's failure get "Copy", which puts `ErrorText` on the clipboard and says so.
+- **Tests**: PNG goldens of Discover with profiles and with none, of the profile dialog, of a failure dialog with Copy (light and dark); the buttons over the fake application; the token never in a widget's text after Save; Copy puts the text on the fake clipboard.
+- **Proof** (G): `11.4-profiles.png` (golden).
+
+### Step 11.5: Updating Soft from Soft
+- **Read**: SPEC §12.2, §12.3, §12.8, §14, §15, §16.
+- **Tasks**: `app.SoftPrograms` (Soft's own programs in the list: those of the module `github.com/rm4n0s/soft`) and `app.UpdateSoft` (checks them and updates the outdated, as one operation; none in the list is `SoftNotInstalledBySoft`, whose sentence says how to install Soft with Soft). `soft update --self`; `tsoft`: the row "Soft" in Settings (its version and what the last check found; `Enter` updates); `gsoft`: "Update Soft" in Settings beside the version, and a banner on Programs when the last check found a newer Soft; after an update, the sentence that the new version runs from the next start.
+- **Tests**: over the fake Go command: an update of Soft's programs (one outdated, one up to date, the others' programs untouched), none installed by Soft, a failure; the `soft` goldens; text and PNG goldens of the row, the button and the banner; the keys and buttons over the fake application.
+- **Proof** (G): `11.5-update-soft.png` (golden).
+
+### Step 11.6: The security pass of profiles, and the guide
+- **Tasks**: `docs/SECURITY.md`: profiles' tokens (keyring only, `api.github.com` only, never to git or `raw.githubusercontent.com`), a private repository read through the API, `GOPRIVATE`, a copied error holds no secret; with their tests. The README and the guide: profiles, private repositories and what git needs for them, copying an error, updating Soft. A manual check in docs/MANUAL-CHECKS.md: a private repository of a real profile listed, inspected and installed.
+- **Finish**: the last step of M11: set `devVersion` to `0.13.0-dev`, publish `v0.12.0`.

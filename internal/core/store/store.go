@@ -59,7 +59,7 @@ const (
 )
 
 // SchemaVersion is the version of the schema this Soft writes (user_version).
-const SchemaVersion = 4
+const SchemaVersion = 5
 
 // KindGo is the kind of every program: the column kind is kept for kinds to come.
 const KindGo = "go"
@@ -101,8 +101,8 @@ CREATE TABLE settings (
   key   TEXT PRIMARY KEY,
   value TEXT NOT NULL
 ) STRICT, WITHOUT ROWID;
-` + reportsTable + androidAppsTable + `
-PRAGMA user_version = 4;
+` + reportsTable + androidAppsTable + profilesTable + `
+PRAGMA user_version = 5;
 `
 
 // reportsTable is the table of the reports by module, which version 3 made of version 2's
@@ -149,6 +149,10 @@ PRAGMA user_version = 3;`,
 	// Version 4 keeps what Soft installed on each phone (docs/SPEC.md §21).
 	androidAppsTable + `
 PRAGMA user_version = 4;`,
+	// Version 5 keeps Discover's GitHub profiles, with the profile of a new Soft (docs/SPEC.md
+	// §22.4).
+	profilesTable + `
+PRAGMA user_version = 5;`,
 }
 
 // busyTimeout is how long a busy database is waited for.

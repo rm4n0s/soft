@@ -3,6 +3,7 @@ package keyring
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -359,6 +360,58 @@ func TestValidPEM(t *testing.T) {
 	} {
 		if got := ValidPEM(text); got != want {
 			t.Errorf("ValidPEM(%q) = %v, want %v", text, got, want)
+		}
+	}
+}
+
+func TestProfilesTokensApart(t *testing.T) {
+	f, k := newFake(t)
+	ctx := ctxFor(t)
+	global, acme, other := k.For(GitHubToken), k.For(GitHubProfileToken("Acme")), k.For(GitHubProfileToken("other"))
+	for _, set := range []struct {
+		k      Keyring
+		secret string
+	}{{global, "ghp_global"}, {acme, "ghp_acme"}, {other, "ghp_other"}} {
+		if err := set.k.Set(ctx, set.secret); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tests := []struct {
+		name string
+		k    Keyring
+		want string
+	}{
+		{"the GitHub token", global, "ghp_global"},
+		{"a profile's", acme, "ghp_acme"},
+		{"the same profile in other cases", k.For(GitHubProfileToken("ACME")), "ghp_acme"},
+		{"another profile's", other, "ghp_other"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got, err := tt.k.Get(ctx); got != tt.want || err != nil {
+				t.Errorf("Get() = %q, %v; want %q", got, err, tt.want)
+			}
+		})
+	}
+	f.mu.Lock()
+	labels := map[string]string{}
+	for _, i := range f.items {
+		labels[i.attrs["service"]+"/"+i.attrs["profile"]] = i.label
+	}
+	f.mu.Unlock()
+	want := map[string]string{"github-token/": "Soft: GitHub token", "github-profile-token/acme": "Soft: GitHub token of Acme", "github-profile-token/other": "Soft: GitHub token of other"}
+	if !reflect.DeepEqual(labels, want) {
+		t.Errorf("the keyring holds %q", labels)
+	}
+	if removed, err := acme.Remove(ctx); !removed || err != nil {
+		t.Fatalf("Remove() of a profile's token = %v, %v", removed, err)
+	}
+	if ok, err := acme.Status(ctx); ok || err != nil {
+		t.Errorf("Status() of the removed token = %v, %v", ok, err)
+	}
+	for _, kept := range []Keyring{global, other} {
+		if ok, err := kept.Status(ctx); !ok || err != nil {
+			t.Errorf("removing a profile's token removed another: %v, %v", ok, err)
 		}
 	}
 }

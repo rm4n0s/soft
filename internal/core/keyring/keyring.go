@@ -1,11 +1,13 @@
 // Package keyring keeps Soft's secrets in the desktop's keyring: the Secret Service on the session
 // bus (GNOME Keyring, KWallet, KeePassXC), over D-Bus (docs/SPEC.md §7.6, D21). Each secret is an
-// item of its own: the Claude API key and the GitHub token. A secret is read when it is needed
+// item of its own: the Claude API key, the GitHub token, the token of each GitHub profile and the
+// Android signing key. A secret is read when it is needed
 // and kept nowhere else; no error of this package holds it.
 package keyring
 
 import (
 	"context"
+	"strings"
 	"unicode"
 
 	"github.com/godbus/dbus/v5"
@@ -64,6 +66,9 @@ type Item struct {
 	label, service string
 	// pem says that the secret is PEM text (ValidPEM), not a key (ValidKey).
 	pem bool
+	// profile is the login, in lower case, of the GitHub profile whose token the item is; empty
+	// for the other items.
+	profile string
 }
 
 // The items of Soft's secrets.
@@ -77,6 +82,13 @@ var (
 	AndroidSigning = Item{label: "Soft: Android signing key", service: "android-signing", pem: true}
 )
 
+// GitHubProfileToken is the item of the token of a GitHub profile of Discover (docs/SPEC.md §7.6,
+// §22.4): one item for each login, found by the login in lower case. The login is the caller's to
+// check.
+func GitHubProfileToken(login string) Item {
+	return Item{label: "Soft: GitHub token of " + login, service: "github-profile-token", profile: strings.ToLower(login)}
+}
+
 // valid says whether a secret may be stored in the item.
 func (i Item) valid(secret string) bool {
 	if i.pem {
@@ -87,7 +99,11 @@ func (i Item) valid(secret string) bool {
 
 // attributes are what the item is found by.
 func (i Item) attributes() map[string]string {
-	return map[string]string{"application": "soft", "service": i.service}
+	attrs := map[string]string{"application": "soft", "service": i.service}
+	if i.profile != "" {
+		attrs["profile"] = i.profile
+	}
+	return attrs
 }
 
 // secret is a secret as the Secret Service sends it: (oayays).

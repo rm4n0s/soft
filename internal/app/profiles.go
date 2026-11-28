@@ -200,8 +200,9 @@ func (a *App) profileClient(ctx context.Context, login string) (*github.Client, 
 
 // FromProfiles returns the repositories with the topic soft-app of the profiles (docs/SPEC.md
 // §22.1): one search of the profiles without a token, with the GitHub token, and one of each
-// profile with a token, with its token; merged without doubles, the most starred first. With no
-// profile, GitHub is not asked.
+// profile with a token, with its token; every page of each, 100 results a page, up to the 1000
+// GitHub serves of a search (Cut says that its limit left some out); merged without doubles, the
+// most starred first. With no profile, GitHub is not asked.
 func (a *App) FromProfiles(ctx context.Context) (Results, error) {
 	profiles, err := a.store.Profiles(ctx)
 	if err != nil {
@@ -230,23 +231,38 @@ func (a *App) FromProfiles(ctx context.Context) (Results, error) {
 		if err != nil {
 			return Results{}, err
 		}
-		page, err := client.Search(ctx, github.ProfilesQuery(s.logins), 1)
-		if err != nil {
-			return Results{}, err
-		}
-		out.Total += page.Total
-		out.Skipped += page.Skipped
-		for _, repo := range page.Repos {
-			key := strings.ToLower(repo.FullName())
-			if i, ok := seen[key]; ok {
-				out.Total--
-				if s.by != "" {
-					out.Results[i] = Result{Repo: repo, FoundBy: s.by} // a profile's token can read it
-				}
-				continue
+		query := github.ProfilesQuery(s.logins)
+		total, read := 0, 0
+		for number := 1; ; number++ {
+			page, err := client.Search(ctx, query, number, github.SearchOpts{PerPage: github.MaxPerPage})
+			if err != nil {
+				return Results{}, err
 			}
-			seen[key] = len(out.Results)
-			out.Results = append(out.Results, Result{Repo: repo, FoundBy: s.by})
+			if number == 1 {
+				total = page.Total
+				out.Total += total
+			}
+			out.Skipped += page.Skipped
+			for _, repo := range page.Repos {
+				key := strings.ToLower(repo.FullName())
+				if i, ok := seen[key]; ok {
+					out.Total--
+					if s.by != "" {
+						out.Results[i] = Result{Repo: repo, FoundBy: s.by} // a profile's token can read it
+					}
+					continue
+				}
+				seen[key] = len(out.Results)
+				out.Results = append(out.Results, Result{Repo: repo, FoundBy: s.by})
+			}
+			read += len(page.Repos) + page.Skipped
+			// The last page: GitHub gave fewer than a page, or all it counts, or all it serves.
+			if len(page.Repos)+page.Skipped < github.MaxPerPage || read >= total || number*github.MaxPerPage >= github.MaxResults {
+				break
+			}
+		}
+		if total > github.MaxResults {
+			out.Cut = true
 		}
 	}
 	sort.SliceStable(out.Results, func(i, j int) bool {
@@ -255,7 +271,7 @@ func (a *App) FromProfiles(ctx context.Context) (Results, error) {
 		}
 		return strings.ToLower(out.Results[i].FullName()) < strings.ToLower(out.Results[j].FullName())
 	})
-	a.log.Info("the profiles' repositories were read from GitHub", "profiles", len(profiles), "searches", len(searches), "results", len(out.Results))
+	a.log.Info("the profiles' repositories were read from GitHub", "profiles", len(profiles), "searches", len(searches), "results", len(out.Results), "cut", out.Cut)
 	return out, nil
 }
 

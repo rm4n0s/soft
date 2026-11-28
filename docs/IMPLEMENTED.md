@@ -677,3 +677,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: `docs/implemented-proof-images/12.2-details.png` (golden)
 - **Manual checks**: none
 - **Glutter issues**: new entry "A golden of one window while others are open" in docs/GLUTTER-ISSUES.md (`MatchesGolden` renders the last scene of any view; the tests close the report windows before a golden of the main window)
+
+## Step 12.3: All the profiles' repositories
+- **Date**: 2026-11-28
+- **Branch**: feat/step-12.3-profiles-all
+- **Summary**: `github.Search` takes `SearchOpts{PerPage}` (1 to 100; the default 30) and serves any page within GitHub's first 1000 results (`MaxResults`; `MaxPage` rounds up, so the page of results 991 to 1000 is asked for too); an answer is 4 MiB at most, room for 100 results. `app.FromProfiles` reads every page of each search of the profiles, 100 a page, until GitHub's count, a short page or its 1000 results, merged in order without doubles; `Results.Cut` says that a search had more than GitHub serves, and `app.CutWords` says so. `app.Inspect(ctx, rs, InspectOpts{All: true})` reads the files of the profiles' first 200 results (`MaxInspectedAll`), four at a time; a search's still its first 20. `soft search` without words, `tsoft` and `gsoft` read the profiles' list this way and say when it was cut (`soft search --json` says it on standard error). In `tsoft`, the lines of that sentence are counted in the room of the results, so the last result can be reached.
+- **Decisions**: none beyond the spec (§22.1).
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests as a release build, error tags).
+- **Tests**: `TestThePerPageOfASearch` (github: the page size sent and returned, the last page of 100, a page past 1000 refused by its route); `TestTheProfilesListHasEveryPage` (app, over the fake GitHub, which now serves pages: one, three and two full pages asked for, doubles on a later page, the cut at ten pages) and `TestInspectOfTheProfilesList` (20 of a search, all 30 and the first 200 of the profiles'); `TestSearchSaysWhenTheProfilesListIsCut` and the calls of `soft search` ("inspect all"); `TestTheProfilesListIsAllOfIt` (gui, golden `discover-cut`) and `TestTheProfilesListIsAllOfItInTheTUI` (tui, golden `discover-cut`, the last of 45 reached); the UIs' calls now expect `Inspect all` after `FromProfiles`. docs/SECURITY.md names the new bounds and tests.
+- **Proof**: none (the step has no proof item)
+- **Manual checks**: none
+- **Glutter issues**: none

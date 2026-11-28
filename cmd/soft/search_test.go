@@ -44,7 +44,7 @@ func (f *fakeApp) FromProfiles(context.Context) (app.Results, error) {
 	if f.failWith != nil {
 		return app.Results{}, f.failWith
 	}
-	return app.Results{Total: 1, Results: fakeResults()[:1]}, nil
+	return app.Results{Total: 1, Results: fakeResults()[:1], Cut: f.cut}, nil
 }
 
 func (f *fakeApp) Profiles(context.Context) ([]app.Profile, error) {
@@ -92,7 +92,11 @@ func (f *fakeApp) Search(_ context.Context, words string, all bool, page int) (a
 	return app.Results{Total: 42, Results: fakeResults()}, nil
 }
 
-func (f *fakeApp) Inspect(_ context.Context, results []app.Result) []app.Result {
+func (f *fakeApp) Inspect(_ context.Context, results []app.Result, opts ...app.InspectOpts) []app.Result {
+	if len(opts) > 0 && opts[0].All {
+		f.record("inspect all", len(results))
+		return results
+	}
 	f.record("inspect", len(results))
 	return results
 }
@@ -152,7 +156,7 @@ func TestSearchCallsTheApplication(t *testing.T) {
 		args []string
 		want []string
 	}{
-		{[]string{"search"}, []string{"profiles", "fromprofiles", "inspect 1"}},
+		{[]string{"search"}, []string{"profiles", "fromprofiles", "inspect all 1"}},
 		{[]string{"profile", "add", "acme"}, []string{"profileadd acme 0"}},
 		{[]string{"profile", "add", "--token", "acme"}, []string{"profileadd acme 9"}},
 		{[]string{"profile", "edit", "--login", "acme-corp", "acme"}, []string{`profileedit acme "acme-corp" 0 false`}},
@@ -183,6 +187,34 @@ func TestSearchCallsTheApplication(t *testing.T) {
 				break
 			}
 		}
+	}
+}
+
+func TestSearchSaysWhenTheProfilesListIsCut(t *testing.T) {
+	tests := []struct {
+		name   string
+		args   []string
+		cut    bool
+		stdout bool
+		stderr bool
+	}{
+		{"whole", []string{"search"}, false, false, false},
+		{"cut", []string{"search"}, true, true, false},
+		{"cut, as JSON", []string{"search", "--json"}, true, false, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			stdout, stderr, status := runOver(t, &fakeApp{cut: tt.cut}, tt.args...)
+			if status != 0 {
+				t.Fatalf("status %d, %s", status, stderr)
+			}
+			if got := strings.Contains(stdout, app.CutWords); got != tt.stdout {
+				t.Errorf("the sentence on standard output: %v, want %v:\n%s", got, tt.stdout, stdout)
+			}
+			if got := strings.Contains(stderr, app.CutWords); got != tt.stderr {
+				t.Errorf("the sentence on standard error: %v, want %v:\n%s", got, tt.stderr, stderr)
+			}
+		})
 	}
 }
 

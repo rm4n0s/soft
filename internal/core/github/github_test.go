@@ -239,6 +239,50 @@ func TestTooManyResults(t *testing.T) {
 	}
 }
 
+func TestThePerPageOfASearch(t *testing.T) {
+	tests := []struct {
+		name     string
+		perPage  int
+		page     int
+		sent     string
+		valid    bool
+		returned int
+	}{
+		{"the default", 0, 1, "30", true, 30},
+		{"a hundred", 100, 1, "100", true, 100},
+		{"the last page of a hundred", 100, 10, "100", true, 100},
+		{"past GitHub's 1000", 100, 11, "", false, 0},
+		{"more than GitHub gives", 500, 1, "100", true, 100},
+		{"below one", -3, 1, "1", true, 1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newFake(t)
+			f.search = func(w http.ResponseWriter, r *http.Request) {
+				var items []string
+				for i := range MaxPerPage + 5 {
+					items = append(items, item("someone", fmt.Sprintf("app%d", i), ""))
+				}
+				_, _ = fmt.Fprint(w, answer(5000, items...))
+			}
+			page, err := f.client("").Search(context.Background(), "x", tt.page, SearchOpts{PerPage: tt.perPage})
+			if !tt.valid {
+				errtest.Route(t, err, "Client.Search.GitHubPageInvalid")
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := f.last(t).URL.Query().Get("per_page"); got != tt.sent {
+				t.Errorf("per_page %q, want %q", got, tt.sent)
+			}
+			if len(page.Repos) != tt.returned {
+				t.Errorf("%d repositories, want %d", len(page.Repos), tt.returned)
+			}
+		})
+	}
+}
+
 func TestTheRateLimit(t *testing.T) {
 	reset := now.Add(42 * time.Second)
 	tests := []struct {

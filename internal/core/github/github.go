@@ -63,12 +63,16 @@ const (
 	// MaxQueryRunes is the longest query a search sends: the user's 256 characters and Soft's
 	// qualifiers, or the qualifiers of 20 profiles.
 	MaxQueryRunes = 1024
-	// PerPage is the number of results of a page.
-	PerPage = 30
-	// MaxPage is the last page GitHub serves: it gives the first 1000 results of a search.
-	MaxPage = 1000 / PerPage
-	// MaxAnswerBytes is the largest answer of the API that Soft reads.
-	MaxAnswerBytes = 1 << 20
+	// PerPage is the number of results of a page, unless SearchOpts says another; MaxPerPage is
+	// the most GitHub gives.
+	PerPage    = 30
+	MaxPerPage = 100
+	// MaxResults is how many results of a search GitHub serves: the first 1000. MaxPage is the
+	// last page of PerPage results.
+	MaxResults = 1000
+	MaxPage    = (MaxResults + PerPage - 1) / PerPage
+	// MaxAnswerBytes is the largest answer of the API that Soft reads: a page of 100 results.
+	MaxAnswerBytes = 4 << 20
 	// MaxRawBytes is the largest raw file that Soft reads.
 	MaxRawBytes = 64 << 10
 	// maxDescription, maxLicense and maxTopics bound the texts of a result.
@@ -187,16 +191,27 @@ func New(opts Options) *Client {
 	return c
 }
 
-// Search returns a page (1 to MaxPage) of the repositories that query finds, the most starred
-// first. The query is GitHub's search syntax, one line of at most MaxQueryRunes characters.
-func (c *Client) Search(ctx context.Context, query string, page int) (Page, error) {
+// SearchOpts are the options of a search.
+type SearchOpts struct {
+	// PerPage is the number of results of a page, within 1 and MaxPerPage; 0 is PerPage.
+	PerPage int
+}
+
+// Search returns a page of the repositories that query finds, the most starred first: one of
+// the pages within GitHub's first MaxResults results. The query is GitHub's search syntax, one
+// line of at most MaxQueryRunes characters.
+func (c *Client) Search(ctx context.Context, query string, page int, opts ...SearchOpts) (Page, error) {
+	perPage := PerPage
+	if len(opts) > 0 && opts[0].PerPage != 0 {
+		perPage = max(1, min(opts[0].PerPage, MaxPerPage))
+	}
 	if query == "" || utf8.RuneCountInString(query) > MaxQueryRunes || !utf8.ValidString(query) || sanitize.HasUnsafe(query) {
 		return Page{}, errors.New(TagQueryInvalid, "a search is one line of 1 to 1024 characters", "query", sanitize.Display(query, 100))
 	}
-	if page < 1 || page > MaxPage {
-		return Page{}, errors.New(TagPageInvalid, "GitHub serves the pages 1 to 33 of a search", "page", page)
+	if page < 1 || (page-1)*perPage >= MaxResults {
+		return Page{}, errors.New(TagPageInvalid, "GitHub serves the first 1000 results of a search", "page", page, "per_page", perPage)
 	}
-	values := url.Values{"q": {query}, "sort": {"stars"}, "order": {"desc"}, "per_page": {strconv.Itoa(PerPage)}, "page": {strconv.Itoa(page)}}
+	values := url.Values{"q": {query}, "sort": {"stars"}, "order": {"desc"}, "per_page": {strconv.Itoa(perPage)}, "page": {strconv.Itoa(page)}}
 	ctx, cancel := context.WithTimeout(ctx, Timeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.api+"/search/repositories?"+values.Encode(), nil)
@@ -237,7 +252,7 @@ func (c *Client) Search(ctx context.Context, query string, page int) (Page, erro
 	if err := json.Unmarshal(data, &answer); err != nil {
 		return Page{}, errors.NewErr(TagAnswerInvalid, err)
 	}
-	return answer.page(), nil
+	return answer.page(perPage), nil
 }
 
 // rateLimit says whether a refusal is GitHub's rate limit, and when it ends: the reset that
@@ -286,10 +301,10 @@ type searchAnswer struct {
 
 // page checks the answer's results: one whose owner, name or branch is not one GitHub gives is
 // left out, the texts are made safe and bounded, and topics that are not topics are left out.
-func (a searchAnswer) page() Page {
+func (a searchAnswer) page(perPage int) Page {
 	p := Page{Total: max(0, a.TotalCount)}
 	for i, item := range a.Items {
-		if i >= PerPage {
+		if i >= perPage {
 			p.Skipped += len(a.Items) - i
 			break
 		}

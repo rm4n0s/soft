@@ -1,0 +1,24 @@
+Discover  GitHub, soft-app repositories
+
+Search:
+Enter searches; Tab: all Go repositories; ↓ the results
+Profiles: rm4n0s · ctrl+p edits
+
+From your profiles (45 repositories of 1200)
+GitHub gives the first 1000 repositories of a search: the profiles have more,
+which are not listed.
+  ★0  rm4n0s/app0
+
+  ★0  rm4n0s/app1
+
+  ★0  rm4n0s/app2
+
+  ★0  rm4n0s/app3
+
+  ★0  rm4n0s/app4
+
+  ★0  rm4n0s/app5
+
+  ★0  rm4n0s/app6
+
+enter search  tab all Go  ↓ results  ctrl+p profiles  esc back

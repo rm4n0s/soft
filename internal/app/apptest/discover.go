@@ -88,8 +88,13 @@ func (f *Fake) Search(ctx context.Context, words string, all bool, page int) (ap
 }
 
 // Inspect returns the results as they are: the fixed ones were inspected.
-func (f *Fake) Inspect(_ context.Context, results []app.Result) []app.Result {
-	f.record("Inspect", nil)
+// With All it records "Inspect all".
+func (f *Fake) Inspect(_ context.Context, results []app.Result, opts ...app.InspectOpts) []app.Result {
+	var args []string
+	if len(opts) > 0 && opts[0].All {
+		args = []string{"all"}
+	}
+	f.record("Inspect", args)
 	return slices.Clone(results)
 }
 

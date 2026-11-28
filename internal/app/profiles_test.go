@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"reflect"
 	"slices"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/rm4n0s/errors"
 	"github.com/rm4n0s/soft/internal/core/errtest"
+	"github.com/rm4n0s/soft/internal/core/github"
 )
 
 // profiles is the list of an application, as "login" or "login+token".
@@ -203,6 +205,92 @@ func TestTheProfilesSearches(t *testing.T) {
 		inspected := a.Inspect(ctx, []Result{{Repo: secret.Repo, FoundBy: "locked"}})
 		errtest.Route(t, inspected[0].Err, "TestKeyringLocked")
 	})
+}
+
+func TestTheProfilesListHasEveryPage(t *testing.T) {
+	tests := []struct {
+		name    string
+		repos   int
+		doubles []int // indexes of repos given again at the end, on a later page
+		total   int   // GitHub's count, when not the number of repos
+		pages   []string
+		results int
+		cut     bool
+	}{
+		{"one page", 40, nil, 0, []string{"1/100"}, 40, false},
+		{"three pages", 250, nil, 0, []string{"1/100", "2/100", "3/100"}, 250, false},
+		{"a full last page", 200, nil, 0, []string{"1/100", "2/100"}, 200, false},
+		{"doubles on a later page", 150, []int{3, 60}, 0, []string{"1/100", "2/100"}, 150, false},
+		{"cut at GitHub's limit", 1000, nil, 5000, []string{"1/100", "2/100", "3/100", "4/100", "5/100", "6/100", "7/100", "8/100", "9/100", "10/100"}, 1000, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := context.Background()
+			g := newFakeGitHub(t)
+			for i := range tt.repos {
+				g.repoWith("rm4n0s", fmt.Sprintf("app%04d", i), "", 2000-i, false)
+			}
+			for _, i := range tt.doubles {
+				g.repoWith("rm4n0s", fmt.Sprintf("app%04d", i), "", 2000-i, false)
+			}
+			g.total = tt.total
+			f := newFixture(t)
+			a := f.open(t, g.options)
+			found, err := a.FromProfiles(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(g.pages, tt.pages) {
+				t.Errorf("pages %q, want %q", g.pages, tt.pages)
+			}
+			if len(found.Results) != tt.results || found.Cut != tt.cut {
+				t.Errorf("%d results, cut %v; want %d, %v", len(found.Results), found.Cut, tt.results, tt.cut)
+			}
+			for i, r := range found.Results {
+				if want := fmt.Sprintf("rm4n0s/app%04d", i); r.FullName() != want {
+					t.Fatalf("result %d is %s, want %s: merged out of order", i, r.FullName(), want)
+				}
+			}
+		})
+	}
+}
+
+func TestInspectOfTheProfilesList(t *testing.T) {
+	tests := []struct {
+		name      string
+		repos     int
+		opts      []InspectOpts
+		inspected int
+	}{
+		{"a search's first 20", 30, nil, 20},
+		{"all of the profiles' 30", 30, []InspectOpts{{All: true}}, 30},
+		{"the profiles' first 200", 230, []InspectOpts{{All: true}}, MaxInspectedAll},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			g := newFakeGitHub(t)
+			rs := make([]Result, 0, tt.repos)
+			for i := range tt.repos {
+				name := fmt.Sprintf("app%03d", i)
+				g.files["rm4n0s/"+name+"/go.mod"] = "module github.com/rm4n0s/" + name + "\n"
+				rs = append(rs, Result{Repo: github.Repo{Owner: "rm4n0s", Name: name, DefaultBranch: "main"}})
+			}
+			f := newFixture(t)
+			a := f.open(t, g.options)
+			inspected := 0
+			for _, r := range a.Inspect(context.Background(), rs, tt.opts...) {
+				if r.Inspected {
+					inspected++
+					if r.Module != "github.com/rm4n0s/"+r.Name {
+						t.Errorf("%s: module %q", r.Name, r.Module)
+					}
+				}
+			}
+			if inspected != tt.inspected {
+				t.Errorf("%d inspected, want %d", inspected, tt.inspected)
+			}
+		})
+	}
 }
 
 func TestTheGoCommandGetsTheProfilesAsPrivate(t *testing.T) {

@@ -19,10 +19,12 @@ type discoverState struct {
 	// numbers the searches so that an older answer is left out.
 	loaded, loading bool
 	seq             int
-	// title says what the results are; total how many GitHub counts.
+	// title says what the results are; total how many GitHub counts; cut that GitHub's limit
+	// left some of the profiles' repositories out.
 	title   string
 	results []app.Result
 	total   int
+	cut     bool
 	// failure is the sentence of why the last search failed.
 	failure string
 	// profiles are the profiles as last read; profilesLoaded says that they were read,
@@ -65,6 +67,7 @@ func (s *softState) search() {
 	s.SetState(func() { s.disc.loading, s.disc.failure = true, "" })
 	var results []app.Result
 	var total int
+	var cut bool
 	s.GoErr(func(ctx context.Context) error {
 		var found app.Results
 		var err error
@@ -76,7 +79,11 @@ func (s *softState) search() {
 		if err != nil {
 			return err
 		}
-		results, total = w.app.Inspect(ctx, found.Results), found.Total
+		var inspect []app.InspectOpts
+		if featured {
+			inspect = append(inspect, app.InspectOpts{All: true}) // the profiles' list, all of it
+		}
+		results, total, cut = w.app.Inspect(ctx, found.Results, inspect...), found.Total, found.Cut
 		return nil
 	}, func(err error) {
 		if seq != s.disc.seq {
@@ -87,10 +94,10 @@ func (s *softState) search() {
 			s.lastErr = err
 			if err != nil {
 				w.opts.Logger.Error("GitHub cannot be searched", "err", err)
-				s.disc.failure, s.disc.results, s.disc.total = app.Message(err), nil, 0
+				s.disc.failure, s.disc.results, s.disc.total, s.disc.cut = app.Message(err), nil, 0, false
 				return
 			}
-			s.disc.title, s.disc.results, s.disc.total = title, results, total
+			s.disc.title, s.disc.results, s.disc.total, s.disc.cut = title, results, total, cut
 		})
 	})
 }
@@ -156,6 +163,10 @@ func (s *softState) buildDiscover(bc m.BuildContext) m.Widget {
 			count += " of " + strconv.Itoa(s.disc.total)
 		}
 		status = m.NewText(s.disc.title+" ("+count+")", m.TextOpts{Style: t.TextTheme.TitleSmall})
+		if s.disc.cut {
+			status = m.NewColumn([]m.Widget{status, m.NewText(app.CutWords, m.TextOpts{Style: muted})},
+				m.ColumnOpts{CrossAxisAlignment: m.CrossAxisAlignmentStart})
+		}
 	default:
 		status = m.NewSizedBox(nil)
 	}

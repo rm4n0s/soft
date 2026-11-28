@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -33,6 +34,10 @@ type fakeGitHub struct {
 	// their files; contents are the requests of their files.
 	private  map[string]string
 	contents []string
+	// total is the total_count of every search when not 0, else the number of repos; pages are
+	// the pages asked for, "page/per_page".
+	total int
+	pages []string
 }
 
 // newFakeGitHub starts a fake GitHub, stopped when the test ends.
@@ -50,7 +55,16 @@ func newFakeGitHub(t *testing.T) *fakeGitHub {
 				w.WriteHeader(g.refuse)
 				return
 			}
-			_, _ = fmt.Fprintf(w, `{"total_count":%d,"items":[%s]}`, len(g.repos), strings.Join(g.repos, ","))
+			// The page asked for, of per_page results.
+			page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+			perPage, _ := strconv.Atoi(r.URL.Query().Get("per_page"))
+			g.pages = append(g.pages, strconv.Itoa(page)+"/"+strconv.Itoa(perPage))
+			from, to := min(len(g.repos), (page-1)*perPage), min(len(g.repos), page*perPage)
+			total := g.total
+			if total == 0 {
+				total = len(g.repos)
+			}
+			_, _ = fmt.Fprintf(w, `{"total_count":%d,"items":[%s]}`, total, strings.Join(g.repos[from:to], ","))
 			return
 		}
 		if rest, ok := strings.CutPrefix(r.URL.Path, "/api/repos/"); ok {

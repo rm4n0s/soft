@@ -67,7 +67,11 @@ func (c *cli) search(ctx context.Context, a application, cf commandFlags, words 
 	if err != nil {
 		return err
 	}
-	results := a.Inspect(ctx, found.Results)
+	var inspect []app.InspectOpts
+	if len(words) == 0 && !cf.all {
+		inspect = append(inspect, app.InspectOpts{All: true}) // the profiles' list, all of it
+	}
+	results := a.Inspect(ctx, found.Results, inspect...)
 	if cf.json {
 		out := make([]resultJSON, 0, len(results))
 		for _, r := range results {
@@ -78,6 +82,9 @@ func (c *cli) search(ctx context.Context, a application, cf commandFlags, words 
 			return errors.NewErr(tagSearchJSONFailed, err)
 		}
 		c.printf("%s\n", safeJSON(data))
+		if found.Cut {
+			c.warnf("%s\n", app.CutWords)
+		}
 		return nil
 	}
 	if len(results) == 0 {
@@ -98,6 +105,9 @@ func (c *cli) search(ctx context.Context, a application, cf commandFlags, words 
 	c.table([]string{"STARS", "REPOSITORY", "DESCRIPTION", "APPS"}, rows)
 	if more := found.Total - len(results); more > 0 && len(words)+boolCount(cf.all) > 0 {
 		c.printf("\n%d more on GitHub; add words to narrow the search.\n", more)
+	}
+	if found.Cut {
+		c.printf("\n%s\n", app.CutWords)
 	}
 	return nil
 }

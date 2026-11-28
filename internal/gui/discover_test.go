@@ -3,6 +3,7 @@ package gui
 import (
 	"context"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -81,7 +82,7 @@ func TestDiscoverReadsTheProfilesListOnce(t *testing.T) {
 	openDiscoverPage(t, tester, s)
 	tester.Tap(gluttertest.ByTooltip("Refresh")) // and again on Refresh
 	testutil.Settle(t, tester, func() bool { return !s.disc.loading })
-	calls(t, fake, "FromProfiles", "Inspect", "FromProfiles", "Inspect")
+	calls(t, fake, "FromProfiles", "Inspect all", "FromProfiles", "Inspect all")
 }
 
 func TestTheSwitchOfAllGoRepositories(t *testing.T) {
@@ -94,7 +95,7 @@ func TestTheSwitchOfAllGoRepositories(t *testing.T) {
 	finds(t, tester, "All Go repositories on GitHub")
 	searchFor(t, tester, s, "nothing-matches")
 	finds(t, tester, "Results for \"nothing-matches\": GitHub found no repository.")
-	calls(t, fake, "FromProfiles", "Inspect", "Search  all", "Inspect", "Search nothing-matches all", "Inspect")
+	calls(t, fake, "FromProfiles", "Inspect all", "Search  all", "Inspect", "Search nothing-matches all", "Inspect")
 }
 
 func TestDiscoverRateLimited(t *testing.T) {
@@ -127,7 +128,7 @@ func TestInstallFromDiscover(t *testing.T) {
 	tester.Pump(time.Second)
 	tester.Tap(gluttertest.Last(gluttertest.ByText("Install")))
 	settle(t, tester, s)
-	calls(t, fake, "FromProfiles", "Inspect", "Search notes soft-app", "Inspect", "Install example.org/notes", "Picked example.com/notes/cmd/notes-sync@v1.3.0")
+	calls(t, fake, "FromProfiles", "Inspect all", "Search notes soft-app", "Inspect", "Install example.org/notes", "Picked example.com/notes/cmd/notes-sync@v1.3.0")
 }
 
 func TestAResultWithoutAModuleCannotBeInstalled(t *testing.T) {
@@ -165,7 +166,7 @@ func TestAReviewFromDiscover(t *testing.T) {
 	tester.Tap(gluttertest.Last(gluttertest.ByText("Cancel")))
 	settle(t, tester, s)
 	finds(t, tester, "Nothing was sent.")
-	calls(t, fake, "FromProfiles", "Inspect", "Search notes soft-app", "Inspect", "ReviewModule example.org/notes", "AboutModule example.org/notes")
+	calls(t, fake, "FromProfiles", "Inspect all", "Search notes soft-app", "Inspect", "ReviewModule example.org/notes", "AboutModule example.org/notes")
 }
 
 func TestTheGitHubToken(t *testing.T) {
@@ -221,5 +222,29 @@ func TestAHostileResultIsMadeSafe(t *testing.T) {
 		if text := w.(*m.Text).Data().Value(); sanitize.HasUnsafe(text) {
 			t.Errorf("a text is not safe: %q", text)
 		}
+	}
+}
+
+func TestTheProfilesListIsAllOfIt(t *testing.T) {
+	fake := discoverFake(t)
+	var many []app.Result
+	for i := range 45 {
+		many = append(many, app.Result{Repo: github.Repo{Owner: "rm4n0s", Name: "app" + strconv.Itoa(i), DefaultBranch: "main"}})
+	}
+	fake.OnFromProfiles = func(context.Context) (app.Results, error) {
+		return app.Results{Total: 1200, Results: many, Cut: true}, nil
+	}
+	tester := testutil.New(t, 900, 600)
+	s := pump(t, tester, fake)
+	openDiscoverPage(t, tester, s)
+	calls(t, fake, "FromProfiles", "Inspect all") // the files of all of them are read
+	if len(s.disc.results) != 45 {
+		t.Errorf("%d results are listed", len(s.disc.results))
+	}
+	finds(t, tester, app.CutWords)
+	tester.MatchesGolden("discover-cut")
+	searchFor(t, tester, s, "notes")
+	if tester.Exists(gluttertest.ByText(app.CutWords)) {
+		t.Error("a search says that the profiles' list was cut")
 	}
 }

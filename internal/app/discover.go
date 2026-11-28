@@ -26,10 +26,11 @@ const (
 const (
 	// MaxSearchRunes is the longest search the user may type.
 	MaxSearchRunes = 256
-	// maxInspected is how many results of a page Inspect looks at, inspectWorkers how many at
-	// once.
-	maxInspected   = 20
-	inspectWorkers = 4
+	// maxInspected is how many results of a page Inspect looks at, MaxInspectedAll how many of
+	// the profiles' list, inspectWorkers how many at once.
+	maxInspected    = 20
+	MaxInspectedAll = 200
+	inspectWorkers  = 4
 	// maxModulePath bounds the module path read from a go.mod.
 	maxModulePath = 300
 )
@@ -70,13 +71,18 @@ type Result struct {
 	FoundBy string
 }
 
-// Results are a page of a search.
+// CutWords say that GitHub's limit left some of the profiles' repositories out of their list.
+const CutWords = "GitHub gives the first 1000 repositories of a search: the profiles have more, which are not listed."
+
+// Results are a page of a search, or the profiles' list.
 type Results struct {
 	// Total is the number of results GitHub counts; Results those of the page; Skipped the
 	// results left out because GitHub gave a name that is no name.
 	Total   int
 	Results []Result
 	Skipped int
+	// Cut says that GitHub's limit of 1000 results a search left some of the profiles' out.
+	Cut bool
 }
 
 // Search returns a page of the repositories GitHub finds for the user's words: among those of
@@ -123,15 +129,26 @@ func (a *App) github(ctx context.Context) *github.Client {
 	return github.New(github.Options{API: a.githubAPI, Raw: a.githubRaw, Token: token, Now: a.now})
 }
 
-// Inspect reads the soft.toml and the go.mod of the first 20 results, four at a time, and
-// returns the results with what it found; the others are returned as they were. A result whose
-// files cannot be read has its Err; the others are still read.
-func (a *App) Inspect(ctx context.Context, rs []Result) []Result {
+// InspectOpts are the options of Inspect.
+type InspectOpts struct {
+	// All reads the files of the first MaxInspectedAll results, for the profiles' list, instead of
+	// a search's first 20.
+	All bool
+}
+
+// Inspect reads the soft.toml and the go.mod of the first 20 results (200 with All), four at a
+// time, and returns the results with what it found; the others are returned as they were. A
+// result whose files cannot be read has its Err; the others are still read.
+func (a *App) Inspect(ctx context.Context, rs []Result, opts ...InspectOpts) []Result {
 	out := slices.Clone(rs)
+	limit := maxInspected
+	if len(opts) > 0 && opts[0].All {
+		limit = MaxInspectedAll
+	}
 	// One client for each token, made before the work starts: the keyring is asked once for each.
 	clients := map[string]*github.Client{}
 	failed := map[string]error{}
-	for i := range min(len(out), maxInspected) {
+	for i := range min(len(out), limit) {
 		by := out[i].FoundBy
 		if !out[i].Private {
 			by = ""
@@ -147,7 +164,7 @@ func (a *App) Inspect(ctx context.Context, rs []Result) []Result {
 	}
 	slots := make(chan struct{}, inspectWorkers)
 	var wg sync.WaitGroup
-	for i := range min(len(out), maxInspected) {
+	for i := range min(len(out), limit) {
 		r := &out[i]
 		by := r.FoundBy
 		if !r.Private {

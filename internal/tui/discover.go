@@ -23,10 +23,12 @@ type discover struct {
 	// numbers the searches so that an older answer is left out.
 	loaded, loading bool
 	seq             int
-	// title says what the results are; total how many GitHub counts.
+	// title says what the results are; total how many GitHub counts; cut that GitHub's limit
+	// left some of the profiles' repositories out.
 	title   string
 	results []app.Result
 	total   int
+	cut     bool
 	// failure is the sentence of why the last search failed.
 	failure string
 	// selected is the selected result; offset the first one drawn.
@@ -39,6 +41,7 @@ type discoverMsg struct {
 	title   string
 	results []app.Result
 	total   int
+	cut     bool
 	err     error
 }
 
@@ -77,6 +80,7 @@ func (m *Model) runSearch() tea.Cmd {
 	}
 	var results []app.Result
 	var total int
+	var cutList bool
 	run := errors.Async(func() error {
 		var found app.Results
 		var err error
@@ -88,12 +92,16 @@ func (m *Model) runSearch() tea.Cmd {
 		if err != nil {
 			return err
 		}
-		results, total = m.app.Inspect(m.ctx, found.Results), found.Total
+		var inspect []app.InspectOpts
+		if featured {
+			inspect = append(inspect, app.InspectOpts{All: true}) // the profiles' list, all of it
+		}
+		results, total, cutList = m.app.Inspect(m.ctx, found.Results, inspect...), found.Total, found.Cut
 		return nil
 	})
 	return func() tea.Msg {
 		err := run()
-		return discoverMsg{seq: seq, title: title, results: results, total: total, err: err}
+		return discoverMsg{seq: seq, title: title, results: results, total: total, cut: cutList, err: err}
 	}
 }
 
@@ -106,11 +114,11 @@ func (m *Model) receiveDiscover(msg discoverMsg) {
 	m.disc.selected, m.disc.offset = 0, 0
 	if msg.err != nil {
 		m.lastErr, m.disc.failure = msg.err, app.Message(msg.err)
-		m.disc.results, m.disc.total = nil, 0
+		m.disc.results, m.disc.total, m.disc.cut = nil, 0, false
 		m.disc.inList = false
 		return
 	}
-	m.disc.title, m.disc.results, m.disc.total = msg.title, msg.results, msg.total
+	m.disc.title, m.disc.results, m.disc.total, m.disc.cut = msg.title, msg.results, msg.total, msg.cut
 	if len(m.disc.results) == 0 {
 		m.disc.inList = false
 	}
@@ -263,7 +271,21 @@ func (m *Model) askResult(kind string) tea.Cmd {
 
 // resultRows is how many results the page draws at once.
 func (m *Model) resultRows() int {
-	return max(1, (m.height-discoverTop-footerLines-len(m.pageNotice()))/resultLines)
+	return max(1, (m.height-discoverTop-len(m.cutLines())-footerLines-len(m.pageNotice()))/resultLines)
+}
+
+// cutLines are the lines that say that GitHub's limit cut the profiles' list, under the line
+// that says what the results are; none when it was not cut.
+func (m *Model) cutLines() []string {
+	d := &m.disc
+	if !d.cut || d.loading || d.failure != "" || len(d.results) == 0 {
+		return nil
+	}
+	var lines []string
+	for _, l := range wrapLines([]string{app.CutWords}, m.width) {
+		lines = append(lines, m.styles.dim.Render(cut(l, m.width)))
+	}
+	return lines
 }
 
 // discoverTop is the number of lines above the results: the title, the field and its hint, the
@@ -307,6 +329,7 @@ func (m *Model) discoverPage() string {
 			count += " of " + strconv.Itoa(d.total)
 		}
 		lines = append(lines, m.styles.heading.Render(cut(d.title+" ("+count+")", m.width)))
+		lines = append(lines, m.cutLines()...)
 	}
 	if !d.loading && d.failure == "" {
 		rows := m.resultRows()

@@ -222,8 +222,9 @@ goes where and the user said yes. No model chosen, no key, or a no sends nothing
 ## What GitHub returns is hostile text
 
 Anybody can name a repository, describe it, give it the topic `soft-app` and write its
-`soft.toml` and `go.mod`. Each answer of GitHub is bounded (1 MiB for a search, 64 KiB for a
-file, 30 results a page, the files of 20 results read), and a result whose owner, name or default
+`soft.toml` and `go.mod`. Each answer of GitHub is bounded (4 MiB for a search, 64 KiB for a
+file, 30 results a page, 100 for the profiles' list and its 10 pages at most, the files of 20
+results read, 200 of the profiles'), and a result whose owner, name or default
 branch is not a plain name is left out. A description, license and topic is bounded, checked and
 made safe; a `soft.toml` goes through the same checks as an installed module's, and a `go.mod`
 gives its module path only when it is a path the Go command takes. A repository's address is
@@ -231,7 +232,8 @@ built from its checked owner and name, and is shown, never opened. Searching, an
 result holds, starts nothing; installing a result is an install of its module path, through the
 Go command and the picker, as `soft install` of that path is.
 
-- [`TestHostileResults`](../internal/core/github/github_test.go) and [`TestTooManyResults`](../internal/core/github/github_test.go): owners, names and branches that are not names are left out; descriptions, licenses and topics are bounded and made safe; a page holds 30 results at most.
+- [`TestHostileResults`](../internal/core/github/github_test.go), [`TestTooManyResults`](../internal/core/github/github_test.go) and [`TestThePerPageOfASearch`](../internal/core/github/github_test.go): owners, names and branches that are not names are left out; descriptions, licenses and topics are bounded and made safe; a page holds the results it asked for at most (30, or 100), and no page past GitHub's 1000 results is asked for.
+- [`TestTheProfilesListHasEveryPage`](../internal/app/profiles_test.go) and [`TestInspectOfTheProfilesList`](../internal/app/profiles_test.go): the profiles' list stops at the page GitHub's count ends or at its 1000 results, and the files of 200 results at most are read.
 - [`TestSearchFailures`](../internal/core/github/github_test.go) and [`TestRawFailures`](../internal/core/github/github_test.go): an answer that is not JSON, too large or cut short is refused, as is a file of a name or branch with `..`, a `-` or a folder.
 - [`TestInspect`](../internal/app/discover_test.go), [`TestInspectLooksAtTwentyFourAtATime`](../internal/app/discover_test.go) and [`TestModulePath`](../internal/app/discover_test.go): a `soft.toml` that breaks a rule is refused by its route, a `go.mod` whose module is `-toolexec=evil` or no path cannot be installed, and only the first results are read.
 - [`TestAHostileRepositoryIsMadeSafe`](../internal/app/discover_test.go): escape, bidi and bell characters of a description, a `soft.toml` and a `go.mod` reach no text of a result, and searching starts no program.

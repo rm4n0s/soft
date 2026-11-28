@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -34,12 +35,12 @@ func TestDiscoverGolden(t *testing.T) {
 	h.press("enter", "down", "down")
 	h.checkSize(80, 24)
 	golden(t, "discover-results", h.screen())
-	calls(t, fake, "FromProfiles", "Inspect", "Search notes tool soft-app", "Inspect")
+	calls(t, fake, "FromProfiles", "Inspect all", "Search notes tool soft-app", "Inspect")
 	h.press("esc", "/")
 	if h.m.mode != modeDiscover || len(h.m.disc.results) != 2 {
 		t.Errorf("Discover did not keep its results: mode %d, %d results", h.m.mode, len(h.m.disc.results))
 	}
-	calls(t, fake, "FromProfiles", "Inspect", "Search notes tool soft-app", "Inspect") // read once
+	calls(t, fake, "FromProfiles", "Inspect all", "Search notes tool soft-app", "Inspect") // read once
 }
 
 func TestDiscoverAllAndNoResults(t *testing.T) {
@@ -53,7 +54,7 @@ func TestDiscoverAllAndNoResults(t *testing.T) {
 	h.press("enter")
 	golden(t, "discover-none", h.screen())
 	h.press("tab")
-	calls(t, fake, "FromProfiles", "Inspect", "Search  all", "Inspect", "Search nothing-matches all", "Inspect", "Search nothing-matches soft-app", "Inspect")
+	calls(t, fake, "FromProfiles", "Inspect all", "Search  all", "Inspect", "Search nothing-matches all", "Inspect", "Search nothing-matches soft-app", "Inspect")
 }
 
 func TestDiscoverRateLimited(t *testing.T) {
@@ -116,7 +117,7 @@ func TestInstallFromDiscover(t *testing.T) {
 	h.until(func() bool { return h.m.mode == modePick })
 	h.pressNoWait("space")
 	h.press("enter")
-	calls(t, fake, "FromProfiles", "Inspect", "Search notes soft-app", "Inspect", "Install example.org/notes", "Picked example.com/notes/cmd/notes@v1.3.0")
+	calls(t, fake, "FromProfiles", "Inspect all", "Search notes soft-app", "Inspect", "Install example.org/notes", "Picked example.com/notes/cmd/notes@v1.3.0")
 	if h.m.mode != modeList || !strings.Contains(h.screen(), "installed notes v1.0.0") {
 		t.Errorf("mode %d:\n%s", h.m.mode, h.screen())
 	}
@@ -161,7 +162,7 @@ func TestAReviewFromDiscover(t *testing.T) {
 	if h.m.mode != modeDiscover || !strings.Contains(h.screen(), "Nothing was sent.") {
 		t.Errorf("mode %d after a no:\n%s", h.m.mode, h.screen())
 	}
-	calls(t, fake, "FromProfiles", "Inspect", "Search notes soft-app", "Inspect", "ReviewModule example.org/notes", "AboutModule example.org/notes")
+	calls(t, fake, "FromProfiles", "Inspect all", "Search notes soft-app", "Inspect", "ReviewModule example.org/notes", "AboutModule example.org/notes")
 	// A review of an installed program still goes back to the list.
 	h.press("esc")
 	h.pressNoWait("r")
@@ -265,4 +266,26 @@ func hostileResults() []app.Result {
 	rs[1].Apps[0].Name = "Notes" + evil
 	rs[3].Refused = &errors.Error{Tag: manifest.TagCmdInvalid, Metadata: map[string]any{"app": 1, "cmd": "./" + evil}}
 	return rs
+}
+
+func TestTheProfilesListIsAllOfItInTheTUI(t *testing.T) {
+	fake := discoverFake()
+	var many []app.Result
+	for i := range 45 {
+		many = append(many, app.Result{Repo: github.Repo{Owner: "rm4n0s", Name: "app" + strconv.Itoa(i), DefaultBranch: "main"}})
+	}
+	fake.OnFromProfiles = func(context.Context) (app.Results, error) {
+		return app.Results{Total: 1200, Results: many, Cut: true}, nil
+	}
+	h := newHarness(t, fake, 80, 24)
+	h.press("/")
+	calls(t, fake, "FromProfiles", "Inspect all") // the files of all of them are read
+	if len(h.m.disc.results) != 45 {
+		t.Errorf("%d results are listed", len(h.m.disc.results))
+	}
+	golden(t, "discover-cut", h.screen())
+	h.press("down", "end")
+	if !strings.Contains(h.screen(), "rm4n0s/app44") {
+		t.Errorf("the last result is not reached:\n%s", h.screen())
+	}
 }

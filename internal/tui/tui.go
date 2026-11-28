@@ -46,7 +46,7 @@ type Application interface {
 	EditProfile(ctx context.Context, login string, edit app.ProfileEdit) error
 	RemoveProfile(ctx context.Context, login string) error
 	Search(ctx context.Context, words string, all bool, page int) (app.Results, error)
-	Inspect(ctx context.Context, results []app.Result) []app.Result
+	Inspect(ctx context.Context, results []app.Result, opts ...app.InspectOpts) []app.Result
 	ReviewModule(ctx context.Context, module, version string, confirm app.Confirm, progress app.Progress) (app.Report, error)
 	AboutModule(ctx context.Context, module, version string, confirm app.Confirm, progress app.Progress) (app.Report, error)
 	GitHubTokenStatus(ctx context.Context) (bool, error)

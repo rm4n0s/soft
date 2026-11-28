@@ -110,12 +110,15 @@ func (m *Model) settingsKey(k string) tea.Cmd {
 	case "up", "k":
 		m.settingSel = max(0, m.settingSel-1)
 	case "down", "j":
-		m.settingSel = min(len(defs)+1, m.settingSel+1)
+		m.settingSel = min(len(defs)+2, m.settingSel+1)
 	case "home":
 		m.settingSel = 0
 	case "end":
-		m.settingSel = len(defs) + 1 // the token's row, after the settings and the key's
+		m.settingSel = len(defs) + 2 // Soft's row, after the settings, the key's and the token's
 	case "enter", "space":
+		if m.settingSel == len(defs)+2 {
+			return m.operationKey("S")
+		}
 		if m.settingSel >= len(defs) {
 			m.mode, m.keyField, m.secret = modeKey, nil, secretKey
 			if m.settingSel == len(defs)+1 {
@@ -263,7 +266,7 @@ func (m *Model) settingsPage() string {
 		lines = append(lines, m.styles.dim.Render("  Reading the settings…"))
 	default:
 		lastCheck := m.settings.LastCheck()
-		labelWidth, valueWidth := max(lenCells(keyLabel), lenCells(tokenLabel)), 0
+		labelWidth, valueWidth := max(lenCells(keyLabel), lenCells(tokenLabel), lenCells(softLabel)), 0
 		for _, def := range settings.Schema() {
 			label, _ := app.SettingText(def.Key)
 			labelWidth = max(labelWidth, lenCells(label))
@@ -307,6 +310,7 @@ func (m *Model) settingsPage() string {
 			token = append(token, m.styles.failure.Render(cut("    "+splitLines(m.tokenFailure)[0], m.width)))
 		}
 		blocks = append(blocks, token)
+		blocks = append(blocks, row(len(blocks), softLabel, m.softWords(), softExplanation))
 		lines = append(lines, visibleBlocks(blocks, m.settingSel, m.height-footerLines-len(m.pageNotice())-len(lines)-m.keyFieldLines())...)
 	}
 	notice := m.pageNotice()
@@ -365,4 +369,14 @@ func visibleBlocks(blocks [][]string, selected, rows int) []string {
 		lines = append(lines, b...)
 	}
 	return lines
+}
+
+// softWords is the value of the row "Soft": the version, and the newer one the last check found
+// of Soft's own programs.
+func (m *Model) softWords() string {
+	words := m.version
+	if newer := app.SoftNewer(m.programs); newer != "" {
+		words += ", " + sanitize.Display(newer, 40) + " is available"
+	}
+	return words
 }

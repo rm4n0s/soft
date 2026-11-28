@@ -15,6 +15,8 @@ const (
 	keyExplanation   = "Kept in the desktop's keyring and never shown; Enter asks for it."
 	tokenLabel       = "GitHub token"
 	tokenExplanation = "Optional: with one, GitHub allows 30 searches a minute, not 10."
+	softLabel        = "Soft"
+	softExplanation  = "Enter updates Soft; the new version runs from the next start."
 )
 
 // secret is the secret the hidden field asks for.

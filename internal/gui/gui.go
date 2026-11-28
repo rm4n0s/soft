@@ -24,6 +24,7 @@ type Application interface {
 	Install(ctx context.Context, args []string, opts app.InstallOptions, progress app.Progress) ([]app.InstallResult, error)
 	Check(ctx context.Context, names []string, progress app.Progress) ([]app.CheckResult, error)
 	Update(ctx context.Context, names []string, progress app.Progress) ([]app.UpdateResult, error)
+	UpdateSoft(ctx context.Context, progress app.Progress) ([]app.UpdateResult, error)
 	Remove(ctx context.Context, names []string, progress app.Progress) ([]string, error)
 	Settings(ctx context.Context) (settings.Snapshot, error)
 	Set(ctx context.Context, key string, value any) error

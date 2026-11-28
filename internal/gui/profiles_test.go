@@ -150,3 +150,45 @@ func TestDiscoversFailureIsCopied(t *testing.T) {
 	}
 	finds(t, tester, "The error was copied to the clipboard.")
 }
+
+func TestUpdateSoft(t *testing.T) {
+	t.Run("from the banner of Programs", func(t *testing.T) {
+		fake := apptest.NewFake(append(apptest.Programs(), apptest.SoftPrograms()...))
+		tester := testutil.New(t, 900, 700)
+		s := pump(t, tester, fake)
+		finds(t, tester, "A new Soft is available: v0.12.1. Soft's programs run it from their next start.")
+		tester.MatchesGolden("programs-soft-banner")
+		tap(tester, gluttertest.ByText("Update Soft"))
+		settle(t, tester, s)
+		calls(t, fake, "UpdateSoft", "Update gsoft tsoft")
+		if tester.Exists(gluttertest.ByText("Update Soft")) {
+			t.Error("the banner stays after the update")
+		}
+	})
+	t.Run("from Settings", func(t *testing.T) {
+		fake := apptest.NewFake(append(apptest.Programs(), apptest.SoftPrograms()...))
+		tester := testutil.New(t, 900, 2400)
+		s := pump(t, tester, fake)
+		openSettings(t, tester, s)
+		finds(t, tester, "v0.12.1 is available. Updates Soft's own programs; they run the new version from their next start.")
+		tap(tester, gluttertest.Last(gluttertest.ByText("Update Soft")))
+		settle(t, tester, s)
+		if s.page != pagePrograms {
+			t.Errorf("page %d: the update is not shown", s.page)
+		}
+		if got := fake.Calls(); !slices.Contains(got, "UpdateSoft") || !slices.Contains(got, "Update gsoft tsoft") {
+			t.Errorf("calls %q", got)
+		}
+	})
+	t.Run("not installed by Soft", func(t *testing.T) {
+		fake := apptest.NewFake(apptest.Programs())
+		tester := testutil.New(t, 900, 2400)
+		s := pump(t, tester, fake)
+		openSettings(t, tester, s)
+		tap(tester, gluttertest.ByText("Update Soft"))
+		settle(t, tester, s)
+		if !tester.Exists(gluttertest.ByType[*failureDialog]()) {
+			t.Error("no failure is shown")
+		}
+	})
+}

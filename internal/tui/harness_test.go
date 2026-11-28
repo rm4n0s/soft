@@ -34,7 +34,7 @@ type harness struct {
 // it read the list.
 func newHarness(t *testing.T, fake *apptest.Fake, width, height int) *harness {
 	t.Helper()
-	h := wrap(t, fake, New(fake, Options{NoColor: true, Now: func() time.Time { return apptest.Now }}))
+	h := wrap(t, fake, New(fake, Options{NoColor: true, Now: func() time.Time { return apptest.Now }, Version: "0.12.0"}))
 	h.do(h.m.Init())
 	h.send(tea.WindowSizeMsg{Width: width, Height: height})
 	return h

@@ -227,7 +227,8 @@ Commands:
                                                     build and install a repository's programs (it
                                                     asks which; --app names them, --all takes all)
                                                     or packages, with menu entries
-  update [--check] [<name>...]                      install what is outdated; --check only looks
+  update [--check] [--self] [<name>...]             install what is outdated; --check only looks;
+                                                    --self updates Soft's own programs
   list [--json]                                     the installed programs
   info <name>                                       everything Soft knows of one program
   remove <name>...                                  take programs and their menu entries away
@@ -304,7 +305,8 @@ Commands:
                                                     build and install a repository's programs (it
                                                     asks which; --app names them, --all takes all)
                                                     or packages, with menu entries
-  update [--check] [<name>...]                      install what is outdated; --check only looks
+  update [--check] [--self] [<name>...]             install what is outdated; --check only looks;
+                                                    --self updates Soft's own programs
   list [--json]                                     the installed programs
   info <name>                                       everything Soft knows of one program
   remove <name>...                                  take programs and their menu entries away
@@ -381,7 +383,8 @@ Commands:
                                                     build and install a repository's programs (it
                                                     asks which; --app names them, --all takes all)
                                                     or packages, with menu entries
-  update [--check] [<name>...]                      install what is outdated; --check only looks
+  update [--check] [--self] [<name>...]             install what is outdated; --check only looks;
+                                                    --self updates Soft's own programs
   list [--json]                                     the installed programs
   info <name>                                       everything Soft knows of one program
   remove <name>...                                  take programs and their menu entries away
@@ -458,7 +461,8 @@ Commands:
                                                     build and install a repository's programs (it
                                                     asks which; --app names them, --all takes all)
                                                     or packages, with menu entries
-  update [--check] [<name>...]                      install what is outdated; --check only looks
+  update [--check] [--self] [<name>...]             install what is outdated; --check only looks;
+                                                    --self updates Soft's own programs
   list [--json]                                     the installed programs
   info <name>                                       everything Soft knows of one program
   remove <name>...                                  take programs and their menu entries away

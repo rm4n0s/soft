@@ -18,7 +18,7 @@ Settings  Enter or Space changes the selected one
     Kept in the desktop's keyring and never shown; Enter asks for it.
   GitHub token             not stored
     Optional: with one, GitHub allows 30 searches a minute, not 10.
-
-
+  Soft                     0.12.0
+    Enter updates Soft; the new version runs from the next start.
 gsoft is not installed: install it first
 ↑↓ move  enter change  esc back

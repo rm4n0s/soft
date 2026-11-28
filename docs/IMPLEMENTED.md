@@ -633,3 +633,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: `docs/implemented-proof-images/11.4-profiles.png` (golden)
 - **Manual checks**: none
 - **Glutter issues**: none
+
+## Step 11.5: Updating Soft from Soft
+- **Date**: 2026-11-28
+- **Branch**: feat/step-11.5-update-soft
+- **Summary**: `app.SoftModule`, `app.SoftNewer` (the newer version the last check found of Soft's own programs), `app.UpdateSoft` (Update of the programs of `github.com/rm4n0s/soft` in the list; none is `SoftNotInstalledBySoft`, whose sentence says how to install Soft with Soft or to update it as it was installed) and `app.SoftUpdatedWords` (the new version runs from the next start). `soft update --self` (refused with names or `--check`: `SoftUpdateSelfAlone`). `tsoft`: the row "Soft" at the end of Settings, with the version (`Options.Version`) and the newer one found; `Enter` updates Soft and shows the update on the list. `gsoft`: the Version row of Settings has "Update Soft" and what was found; Programs shows a banner "A new Soft is available: v…" with "Update Soft" when the last check found one. `apptest.SoftPrograms` and `Fake.UpdateSoft`.
+- **Decisions**: none beyond the spec.
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests as a release build, error tags).
+- **Tests**: `TestUpdateSoft` (app: Soft's programs updated, a pinned one kept, another module's untouched, none installed by Soft), `TestTheFakesUpdateOfSoft` (apptest), `TestUpdateSelfTakesNothingElse` and the goldens `update-self*` (soft), `TestUpdateSoftFromSettings` and the goldens `settings-soft`, `update-soft` (tui; the settings goldens with the new row were looked at), `TestUpdateSoft` (gui: the banner, Settings, not installed by Soft) and the golden `programs-soft-banner` (the settings goldens with the button were looked at).
+- **Proof**: `docs/implemented-proof-images/11.5-update-soft.png` (golden)
+- **Manual checks**: none
+- **Glutter issues**: none

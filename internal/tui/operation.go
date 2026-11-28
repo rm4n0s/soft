@@ -180,6 +180,25 @@ func (m *Model) startCheck() tea.Cmd {
 	})
 }
 
+// startUpdateSoft updates Soft's own programs (docs/SPEC.md §12.8); the list shows the update.
+func (m *Model) startUpdateSoft() tea.Cmd {
+	m.mode = modeList
+	return m.start("updating Soft", func(ctx context.Context, progress app.Progress, _ asks) ([]string, error) {
+		results, err := m.app.UpdateSoft(ctx, progress)
+		var lines []string
+		for _, r := range results {
+			lines = append(lines, app.UpdateWords(r))
+			for _, w := range r.Warnings {
+				lines = append(lines, app.WarningWords(w))
+			}
+		}
+		if words := app.SoftUpdatedWords(results); words != "" {
+			lines = append(lines, words)
+		}
+		return lines, err
+	})
+}
+
 // startUpdate updates the programs named, or every program for none.
 func (m *Model) startUpdate(names []string) tea.Cmd {
 	title := "updating every program"

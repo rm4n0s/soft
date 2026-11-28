@@ -50,8 +50,15 @@ func (s *softState) buildPrograms(bc m.BuildContext) m.Widget {
 	children := []m.Widget{
 		m.NewPadding(m.NewEdgeInsetsFromLTRB(24, 20, 24, 0), m.NewRow(header, m.RowOpts{CrossAxisAlignment: m.CrossAxisAlignmentBaseline, TextBaseline: m.TextBaselineAlphabetic})),
 		m.NewPadding(m.NewEdgeInsetsFromLTRB(24, 12, 24, 4), s.buildBar(bc)),
-		m.NewExpanded(content),
 	}
+	if newer := s.softNewer(); newer != "" {
+		children = append(children, m.NewPadding(m.NewEdgeInsetsFromLTRB(16, 8, 16, 0), m.NewMaterialBanner(
+			m.NewText("A new Soft is available: "+safe(newer)+". Soft's programs run it from their next start."),
+			[]m.Widget{m.NewFilledButtonTonal(s.idle(func() { s.updateSoft(bc) }), m.NewText("Update Soft"))},
+			m.MaterialBannerOpts{Leading: m.NewIcon(m.Icons.SystemUpdate())},
+		)))
+	}
+	children = append(children, m.NewExpanded(content))
 	if s.op != nil {
 		children = append(children, s.buildProgress(bc))
 	}

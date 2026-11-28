@@ -28,6 +28,7 @@ type Application interface {
 	Install(ctx context.Context, args []string, opts app.InstallOptions, progress app.Progress) ([]app.InstallResult, error)
 	Check(ctx context.Context, names []string, progress app.Progress) ([]app.CheckResult, error)
 	Update(ctx context.Context, names []string, progress app.Progress) ([]app.UpdateResult, error)
+	UpdateSoft(ctx context.Context, progress app.Progress) ([]app.UpdateResult, error)
 	Remove(ctx context.Context, names []string, progress app.Progress) ([]string, error)
 	Settings(ctx context.Context) (settings.Snapshot, error)
 	Set(ctx context.Context, key string, value any) error
@@ -68,6 +69,8 @@ type Options struct {
 	NoColor bool
 	// Now is the clock; nil is time.Now.
 	Now func() time.Time
+	// Version is the version the row "Soft" of Settings shows; "" is app.Version().
+	Version string
 }
 
 // mode is what the keys act on.
@@ -116,10 +119,11 @@ const (
 
 // Model is the TUI's state, a tea.Model.
 type Model struct {
-	ctx    context.Context
-	app    Application
-	now    func() time.Time
-	styles styles
+	ctx     context.Context
+	app     Application
+	now     func() time.Time
+	styles  styles
+	version string
 
 	width, height int
 	mode          mode
@@ -215,7 +219,10 @@ type noticeLine struct {
 
 // New returns the model of the TUI over an application.
 func New(application Application, opts Options) *Model {
-	m := &Model{ctx: opts.Context, app: application, now: opts.Now, styles: newStyles(opts.NoColor), outputOffset: -1, tick: defaultTick}
+	m := &Model{ctx: opts.Context, app: application, now: opts.Now, styles: newStyles(opts.NoColor), outputOffset: -1, tick: defaultTick, version: opts.Version}
+	if m.version == "" {
+		m.version = app.Version()
+	}
 	if m.ctx == nil {
 		m.ctx = context.Background()
 	}
@@ -519,6 +526,8 @@ func (m *Model) operationKey(k string) tea.Cmd {
 		m.mode, m.field = modeInstall, nil
 	case "c":
 		return m.startCheck()
+	case "S":
+		return m.startUpdateSoft()
 	case "u":
 		if selected != "" {
 			return m.startUpdate([]string{selected})

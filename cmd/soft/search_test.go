@@ -70,6 +70,17 @@ func (f *fakeApp) RemoveProfile(_ context.Context, login string) error {
 	return f.failWith
 }
 
+func (f *fakeApp) UpdateSoft(ctx context.Context, progress app.Progress) ([]app.UpdateResult, error) {
+	f.record("updatesoft")
+	if f.failWith != nil {
+		return nil, f.failWith
+	}
+	return []app.UpdateResult{
+		{Name: "gsoft", Before: "v0.12.0", After: "v0.12.1", State: app.Outdated, Updated: true, Menu: "Soft"},
+		{Name: "tsoft", Before: "v0.12.1", After: "v0.12.1", State: app.UpToDate},
+	}, nil
+}
+
 func (f *fakeApp) Search(_ context.Context, words string, all bool, page int) (app.Results, error) {
 	f.record("search", fmt.Sprintf("%q %v %d", words, all, page))
 	if f.failWith != nil {
@@ -234,5 +245,13 @@ func TestAProfilesTokenIsNeverPrinted(t *testing.T) {
 		if status != 0 || strings.Contains(stdout+stderr, token) || strings.Contains(strings.Join(f.calls, " "), token) {
 			t.Errorf("soft %v: status %d\n%s%s", args, status, stdout, stderr)
 		}
+	}
+}
+
+func TestUpdateSelfTakesNothingElse(t *testing.T) {
+	open := func(context.Context, app.Options) (application, error) { return &fakeApp{}, nil }
+	for _, args := range [][]string{{"update", "--self", "gsoft"}, {"update", "--self", "--check"}} {
+		err := run(context.Background(), args, nil, nil, io.Discard, io.Discard, open)
+		errtest.Route(t, err, "cli.command.SoftUpdateSelfAlone")
 	}
 }

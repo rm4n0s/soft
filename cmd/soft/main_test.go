@@ -319,6 +319,8 @@ func TestCommandsGolden(t *testing.T) {
 		{"install-pick-no-terminal", &fakeApp{}, []string{"install", "github.com/someone/suite"}},
 		{"update-check", &fakeApp{failWith: failure}, []string{"update", "--check"}},
 		{"update", &fakeApp{}, []string{"update"}},
+		{"update-self", &fakeApp{}, []string{"update", "--self"}},
+		{"update-self-not-installed", &fakeApp{failWith: errors.New("SoftNotInstalledBySoft", "x", "module", "github.com/rm4n0s/soft")}, []string{"update", "--self"}},
 		{"list", &fakeApp{}, []string{"list"}},
 		{"list-empty", &fakeApp{noProgram: true}, []string{"list"}},
 		{"list-json", &fakeApp{}, []string{"list", "--json"}},

@@ -205,7 +205,7 @@ func TestTheTokenField(t *testing.T) {
 	const token = "ghp_secret_token"
 	fake := discoverFake()
 	h := newHarness(t, fake, 80, 24)
-	h.press("s", "end", "enter")
+	h.press("s", "end", "up", "enter")
 	if h.m.mode != modeKey || h.m.secret != secretToken {
 		t.Fatalf("mode %d, secret %d", h.m.mode, h.m.secret)
 	}

@@ -18,7 +18,7 @@ Settings  Enter or Space changes the selected one
     Kept in the desktop's keyring and never shown; Enter asks for it.
   GitHub token             not stored
     Optional: with one, GitHub allows 30 searches a minute, not 10.
-
+  Soft                     0.12.0
 Key: •••••••••••••••••••
 Type or paste the key; Enter stores it, an empty field removes the stored one.
 enter store  esc cancel

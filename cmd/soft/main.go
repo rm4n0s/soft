@@ -29,7 +29,8 @@ const (
 	// tagCommandUnknown is the error of a command that soft does not have.
 	tagCommandUnknown = "SoftCommandUnknown"
 	// tagArgumentCount is the error of a command given too few or too many arguments.
-	tagArgumentCount = "SoftArgumentCount"
+	tagArgumentCount   = "SoftArgumentCount"
+	tagUpdateSelfAlone = "SoftUpdateSelfAlone"
 	// tagPrintFailed is the error of a result that could not be printed.
 	tagPrintFailed = "SoftPrintFailed"
 	// tagWarnFailed is the error of a warning or a line of output that could not be printed.
@@ -43,6 +44,7 @@ type application interface {
 	Install(ctx context.Context, args []string, opts app.InstallOptions, progress app.Progress) ([]app.InstallResult, error)
 	Check(ctx context.Context, names []string, progress app.Progress) ([]app.CheckResult, error)
 	Update(ctx context.Context, names []string, progress app.Progress) ([]app.UpdateResult, error)
+	UpdateSoft(ctx context.Context, progress app.Progress) ([]app.UpdateResult, error)
 	Remove(ctx context.Context, names []string, progress app.Progress) ([]string, error)
 	Programs(ctx context.Context) ([]app.Program, error)
 	Settings(ctx context.Context) (settings.Snapshot, error)
@@ -144,7 +146,8 @@ Commands:
                                                     build and install a repository's programs (it
                                                     asks which; --app names them, --all takes all)
                                                     or packages, with menu entries
-  update [--check] [<name>...]                      install what is outdated; --check only looks
+  update [--check] [--self] [<name>...]             install what is outdated; --check only looks;
+                                                    --self updates Soft's own programs
   list [--json]                                     the installed programs
   info <name>                                       everything Soft knows of one program
   remove <name>...                                  take programs and their menu entries away
@@ -223,6 +226,8 @@ func (c *cli) warnf(format string, args ...any) {
 // commandFlags are the flags of the commands; each command takes only its own.
 type commandFlags struct {
 	noDesktop, check, json, yes, last, all, replace bool
+	// self is soft update --self.
+	self bool
 	// token, noToken and login are soft profile's --token, --no-token and --login.
 	token, noToken bool
 	login          string
@@ -308,6 +313,7 @@ func run(ctx context.Context, args []string, env storage.Env, in input, stdout, 
 		min, max = 1, -1
 	case "update":
 		fs.BoolVar(&cf.check, "check", false, "")
+		fs.BoolVar(&cf.self, "self", false, "")
 		max = -1
 	case "list":
 		fs.BoolVar(&cf.json, "json", false, "")
@@ -402,6 +408,12 @@ func (c *cli) command(ctx context.Context, a application, command string, cf com
 	case "install":
 		return c.install(ctx, a, cf, args)
 	case "update":
+		if cf.self && (cf.check || len(args) > 0) {
+			return errors.New(tagUpdateSelfAlone, "soft update --self takes no name and no --check")
+		}
+		if cf.self {
+			return c.updateSelf(ctx, a)
+		}
 		if cf.check {
 			return c.check(ctx, a, args)
 		}

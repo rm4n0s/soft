@@ -119,6 +119,22 @@ func (c *cli) update(ctx context.Context, a application, names []string) error {
 	return err
 }
 
+// updateSelf runs soft update --self: Soft's own programs are checked and the outdated ones
+// installed (docs/SPEC.md §12.8).
+func (c *cli) updateSelf(ctx context.Context, a application) error {
+	results, err := a.UpdateSoft(ctx, c.progress)
+	for _, r := range results {
+		c.printf("%s\n", app.UpdateWords(r))
+		for _, w := range r.Warnings {
+			c.warnf("%s\n", app.WarningWords(w))
+		}
+	}
+	if words := app.SoftUpdatedWords(results); words != "" {
+		c.printf("%s\n", words)
+	}
+	return err
+}
+
 // programJSON is a program as soft list --json prints it: the columns of docs/SPEC.md §11.
 type programJSON struct {
 	Name             string   `json:"name"`

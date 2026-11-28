@@ -1,0 +1,5 @@
+$ soft update --self
+--- exit status 1
+--- standard output
+--- standard error
+soft: Soft's programs were not installed by Soft, so it cannot update them: install them with soft install github.com/rm4n0s/soft (it asks which), or update them with go install as you installed them.

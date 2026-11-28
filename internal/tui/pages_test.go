@@ -124,11 +124,11 @@ func TestChangingSettings(t *testing.T) {
 			name: "a choice cycles", keys: []string{"down", "down", "enter", "enter", "enter", "enter"},
 			want: []string{"Set updates.check onStart", "Set updates.check daily", "Set updates.check weekly", "Set updates.check never"},
 		},
-		{name: "the last setting", keys: []string{"end", "up", "up", "enter"}, want: []string{"Set llm.model claude-opus-5-5"}},
-		{name: "the token's row comes last and sets nothing", keys: []string{"end", "enter"}},
-		{name: "the key's row sets nothing", keys: []string{"end", "up", "enter"}},
+		{name: "the last setting", keys: []string{"end", "up", "up", "up", "enter"}, want: []string{"Set llm.model claude-opus-5-5"}},
+		{name: "the token's row comes before Soft's and sets nothing", keys: []string{"end", "up", "enter"}},
+		{name: "the key's row sets nothing", keys: []string{"end", "up", "up", "enter"}},
 		{name: "up and home stop at the first", keys: []string{"up", "down", "home", "enter"}, want: []string{"Set tray.enabled true"}},
-		{name: "down stops at the last", keys: []string{"down", "down", "down", "down", "down", "down", "down", "down", "down", "down", "up", "up", "enter"}, want: []string{"Set llm.model claude-opus-5-5"}},
+		{name: "down stops at the last", keys: []string{"down", "down", "down", "down", "down", "down", "down", "down", "down", "down", "down", "up", "up", "up", "enter"}, want: []string{"Set llm.model claude-opus-5-5"}},
 		{name: "a notification switch", keys: []string{"down", "down", "down", "enter"}, want: []string{"Set notify.updates false"}},
 	}
 	for _, tt := range tests {
@@ -249,7 +249,7 @@ func TestChecksThatTheSettingStarts(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			h := wrap(t, fake, New(fake, Options{NoColor: true, Now: c.Now}))
+			h := wrap(t, fake, New(fake, Options{NoColor: true, Now: c.Now, Version: "0.12.0"}))
 			h.do(h.m.Init())
 			h.send(teaSize(80, 20))
 			for _, d := range tt.ticks {
@@ -292,7 +292,7 @@ func TestNoCheckWhileAnOperationRuns(t *testing.T) {
 	if err := fake.SetLastCheck(context.Background(), c.now); err != nil {
 		t.Fatal(err)
 	}
-	h := wrap(t, fake, New(fake, Options{NoColor: true, Now: c.Now}))
+	h := wrap(t, fake, New(fake, Options{NoColor: true, Now: c.Now, Version: "0.12.0"}))
 	h.do(h.m.Init())
 	h.send(teaSize(80, 20))
 	fake.Hold()
@@ -323,7 +323,7 @@ func TestACheckThatTheSettingStartsCannotRecordItsTime(t *testing.T) {
 	if err := fake.Set(context.Background(), settings.UpdatesCheck, settings.CheckOnStart); err != nil {
 		t.Fatal(err)
 	}
-	m := New(fake, Options{NoColor: true, Now: func() time.Time { return apptest.Now }})
+	m := New(fake, Options{NoColor: true, Now: func() time.Time { return apptest.Now }, Version: "0.12.0"})
 	h := wrap(t, fake.Fake, m)
 	h.do(m.Init())
 	errtest.Route(t, m.lastErr, "Model.startAutoCheck.func1->failingLastCheck.SetLastCheck", "TestLastCheckFailed")

@@ -1,0 +1,30 @@
+Soft  7 programs, 1 update available
+
+  NAME    VERSION  STATE                      MENU
+> editor  v2.3.0   up to date                 Editor
+  lint    v0.9.1   pinned
+  notes   v1.2.0   missing                    Notes
+  tool    v0.1.0
+  viewer  v1.0.0   update available (v1.1.0)  Viewer
+  gsoft   v0.12.1  up to date                 Soft
+  tsoft   v0.12.1  up to date
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+updated gsoft v0.12.0 -> v0.12.1 (menu entry: Soft)
+tsoft v0.12.1 is up to date
+Soft's programs run the new version from their next start.
+? keys  i install  c check  u update  U update all  d remove  r review  q quit

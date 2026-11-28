@@ -170,3 +170,16 @@ func TestTheErrorShownIsCopied(t *testing.T) {
 		}
 	})
 }
+
+func TestUpdateSoftFromSettings(t *testing.T) {
+	fake := apptest.NewFake(append(apptest.Programs(), apptest.SoftPrograms()...))
+	h := newHarness(t, fake, 80, 30)
+	h.press("s", "end")
+	golden(t, "settings-soft", h.screen())
+	h.press("enter")
+	if h.m.mode != modeList {
+		t.Errorf("the update is not shown on the list: mode %d", h.m.mode)
+	}
+	golden(t, "update-soft", h.screen())
+	calls(t, fake, "UpdateSoft", "Update gsoft tsoft")
+}

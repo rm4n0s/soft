@@ -200,7 +200,7 @@ func (s *softState) buildSettings(bc m.BuildContext) m.Widget {
 		folder("Menu entries and icons", dirs.Data),
 		folder("Soft's database, log and lock", dirs.State),
 		section("Version"),
-		m.NewListTile(m.ListTileOpts{Title: m.NewText("Soft " + s.Widget().opts.Version), ContentPadding: m.NewEdgeInsetsSymmetric(0, 24)}),
+		s.buildSoftVersion(bc),
 		m.NewSizedBox(nil, m.SizedBoxOpts{Height: m.Some(24.0)}),
 	)
 	return m.NewAlign(m.NewConstrainedBox(m.NewBoxConstraints(m.BoxConstraintsOpts{MaxWidth: m.Some(760.0)}), m.NewSelectionArea(m.NewListView(children))),
@@ -295,4 +295,29 @@ func (s *softState) settingChoice(bc m.BuildContext, key string) m.Widget {
 			}
 		}, m.SegmentedButtonOpts{NoShowSelectedIcon: true}))
 	return m.NewPadding(m.NewEdgeInsetsFromLTRB(24, 8, 24, 8), m.NewColumn(lines, m.ColumnOpts{CrossAxisAlignment: m.CrossAxisAlignmentStart}))
+}
+
+// buildSoftVersion is the row of Soft's version: what the last check found of Soft's own
+// programs, and "Update Soft" (docs/SPEC.md §12.8).
+func (s *softState) buildSoftVersion(bc m.BuildContext) m.Widget {
+	subtitle := "Updates Soft's own programs; they run the new version from their next start."
+	if newer := s.softNewer(); newer != "" {
+		subtitle = safe(newer) + " is available. " + subtitle
+	}
+	return m.NewListTile(m.ListTileOpts{
+		Title:          m.NewText("Soft " + s.Widget().opts.Version),
+		Subtitle:       m.NewText(subtitle),
+		Trailing:       m.NewOutlinedButton(s.idle(func() { s.updateSoft(s.home) }), m.NewText("Update Soft")),
+		ContentPadding: m.NewEdgeInsetsSymmetric(0, 24),
+	})
+}
+
+// softNewer is the newer version of Soft that the last check found of its own programs; "" for
+// none.
+func (s *softState) softNewer() string {
+	programs := make([]app.Program, 0, len(s.programs))
+	for _, p := range s.programs {
+		programs = append(programs, p.Program)
+	}
+	return app.SoftNewer(programs)
 }

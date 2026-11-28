@@ -184,6 +184,21 @@ func (s *softState) update(bc m.BuildContext, names []string) {
 	})
 }
 
+// updateSoft updates Soft's own programs (docs/SPEC.md §12.8); the Programs page shows the
+// update.
+func (s *softState) updateSoft(bc m.BuildContext) {
+	a := s.Widget().app
+	s.SetState(func() { s.page = pagePrograms })
+	s.start(bc, "An update", "Updating Soft", func(ctx context.Context, progress app.Progress, _ asks) ([]string, error) {
+		results, err := a.UpdateSoft(ctx, progress)
+		lines := resultLines(results, app.UpdateWords, func(r app.UpdateResult) []string { return r.Warnings })
+		if words := app.SoftUpdatedWords(results); words != "" {
+			lines = append(lines, words)
+		}
+		return lines, err
+	})
+}
+
 // remove removes the program name.
 func (s *softState) remove(bc m.BuildContext, name string) {
 	a := s.Widget().app

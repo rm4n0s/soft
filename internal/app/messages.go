@@ -222,6 +222,7 @@ var messages = map[string]string{
 	"GitHubRawRefused":                  "GitHub refused the file {file} (status {status}).",
 	"GitHubRawUnreadable":               "The file {file} was cut short. Try again.",
 	"GitHubRawTooLarge":                 "The file {file} is larger than Soft reads.",
+	"SoftNotInstalledBySoft":            "Soft's programs were not installed by Soft, so it cannot update them: install them with soft install github.com/rm4n0s/soft (it asks which), or update them with go install as you installed them.",
 	"ProfileLoginInvalid":               "{login} is no GitHub login: a login is 1 to 39 letters, digits and '-', and does not start or end with '-'.",
 	"ProfileExists":                     "The profile {login} is in the list already.",
 	"ProfilesTooMany":                   "Discover keeps {max} profiles at most: remove one first.",

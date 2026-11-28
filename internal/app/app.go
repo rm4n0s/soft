@@ -15,6 +15,7 @@ import (
 	"github.com/rm4n0s/soft/internal/core/binfo"
 	"github.com/rm4n0s/soft/internal/core/desktop"
 	"github.com/rm4n0s/soft/internal/core/gotool"
+	"github.com/rm4n0s/soft/internal/core/ios"
 	"github.com/rm4n0s/soft/internal/core/keyring"
 	"github.com/rm4n0s/soft/internal/core/launch"
 	"github.com/rm4n0s/soft/internal/core/logging"
@@ -116,6 +117,8 @@ type Options struct {
 	AndroidRunner android.Runner
 	// SigningKeyring keeps the Android signing key; the Secret Service's item of it when nil.
 	SigningKeyring Keyring
+	// IOSRunner runs Xcode's programs; ios.Exec over Env when nil. For tests, iostest's fake.
+	IOSRunner ios.Runner
 	// ProfileKeyring returns where the token of a GitHub profile is kept; the Secret Service's
 	// item of it when nil (docs/SPEC.md §22.4).
 	ProfileKeyring func(login string) Keyring
@@ -149,6 +152,8 @@ type App struct {
 	androidSDK     string
 	androidRunner  android.Runner
 	signingKeyring Keyring
+	// iosRunner runs Xcode's programs.
+	iosRunner ios.Runner
 	// profileKeyring returns where the token of a GitHub profile is kept.
 	profileKeyring func(login string) Keyring
 
@@ -177,7 +182,7 @@ func Open(ctx context.Context, opts Options) (*App, error) {
 		executable: opts.Executable, launcher: opts.Launcher,
 		githubKeyring: opts.GitHubKeyring, githubAPI: opts.GitHubAPI, githubRaw: opts.GitHubRaw,
 		androidSDK: opts.AndroidSDK, androidRunner: opts.AndroidRunner, signingKeyring: opts.SigningKeyring,
-		profileKeyring: opts.ProfileKeyring,
+		iosRunner: opts.IOSRunner, profileKeyring: opts.ProfileKeyring,
 	}
 	if a.profileKeyring == nil {
 		env := opts.Env
@@ -185,6 +190,9 @@ func Open(ctx context.Context, opts Options) (*App, error) {
 	}
 	if a.androidRunner == nil {
 		a.androidRunner = android.Exec{Environ: opts.Env}
+	}
+	if a.iosRunner == nil {
+		a.iosRunner = ios.Exec{Environ: opts.Env}
 	}
 	if a.signingKeyring == nil {
 		a.signingKeyring = keyring.New(opts.Env).For(keyring.AndroidSigning)

@@ -75,7 +75,7 @@ func (c *cli) android(ctx context.Context, a application, cf commandFlags, actio
 	case "update":
 		if cf.check {
 			results, err := a.AndroidCheck(ctx, cf.device, args, c.progress)
-			c.checkTable(results)
+			c.checkTable(results, app.NoAndroidAppsWords)
 			return err
 		}
 		results, err := a.AndroidUpdate(ctx, cf.device, args, c.androidConfirm(cf.yes), c.progress)
@@ -146,10 +146,11 @@ func (c *cli) androidDevices(ctx context.Context, a application) error {
 	return nil
 }
 
-// checkTable prints what a check found: names, installed versions, versions found and states.
-func (c *cli) checkTable(results []app.CheckResult) {
+// checkTable prints what a check found: names, installed versions, versions found and states;
+// empty is what it says of a list without apps.
+func (c *cli) checkTable(results []app.CheckResult, empty string) {
 	if len(results) == 0 {
-		c.printf("%s\n", app.NoAndroidAppsWords)
+		c.printf("%s\n", empty)
 		return
 	}
 	rows := make([][]string, 0, len(results))

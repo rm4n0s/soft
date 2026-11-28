@@ -1,0 +1,5 @@
+$ soft ios devices
+--- exit status 1
+--- standard output
+--- standard error
+soft: iOS apps are built and installed on macOS only.

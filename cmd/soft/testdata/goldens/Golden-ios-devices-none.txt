@@ -1,0 +1,5 @@
+$ soft ios devices
+--- exit status 0
+--- standard output
+No iPhone or iPad is connected and Xcode has no Simulator. Connect a device with its cable, or add a Simulator in Xcode, Settings, Components.
+--- standard error

@@ -1,0 +1,5 @@
+$ soft ios open notes
+--- exit status 1
+--- standard output
+--- standard error
+soft: The iPhone has not trusted the developer of io.example.notes yet. On it, open Settings, General, VPN & Device Management, tap the Apple Development entry and Trust; then open the app again.

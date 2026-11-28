@@ -16,6 +16,7 @@ import (
 	"github.com/rm4n0s/errors"
 	"github.com/rm4n0s/soft/internal/app"
 	"github.com/rm4n0s/soft/internal/core/android"
+	"github.com/rm4n0s/soft/internal/core/ios"
 	"github.com/rm4n0s/soft/internal/core/settings"
 	"github.com/rm4n0s/soft/internal/core/storage"
 	"github.com/rm4n0s/soft/internal/core/store"
@@ -79,6 +80,14 @@ type application interface {
 	SigningKeyStatus(ctx context.Context) (bool, error)
 	ExportSigningKey(ctx context.Context, path string) error
 	ImportSigningKey(ctx context.Context, path string, replace bool) error
+	IOSDevices(ctx context.Context) ([]ios.Device, error)
+	IOSApps(ctx context.Context, device string) ([]app.IOSApp, error)
+	IOSInstall(ctx context.Context, device string, args []string, opts app.IOSInstallOptions, progress app.Progress) ([]app.IOSResult, error)
+	IOSCheck(ctx context.Context, device string, names []string, progress app.Progress) ([]app.CheckResult, error)
+	IOSUpdate(ctx context.Context, device string, names []string, confirm app.IOSConfirm, progress app.Progress) ([]app.IOSResult, error)
+	IOSRemove(ctx context.Context, device string, names []string, progress app.Progress) ([]string, error)
+	IOSOpen(ctx context.Context, device, name string) error
+	IOSTeam(ctx context.Context) (app.IOSTeamInfo, error)
 	Close() error
 }
 
@@ -134,7 +143,8 @@ func isUsageError(err error) bool {
 	appErr, ok := errors.FromError(err)
 	return ok && (appErr.Tag == tagCommandMissing || appErr.Tag == tagCommandUnknown || appErr.Tag == tagArgumentCount || appErr.Tag == tagKeyActionUnknown ||
 		appErr.Tag == tagGitHubActionUnknown || appErr.Tag == tagGitHubKeyUnknown || appErr.Tag == tagAndroidActionMissing ||
-		appErr.Tag == tagAndroidActionUnknown || appErr.Tag == tagAndroidKeyActionUnknown)
+		appErr.Tag == tagAndroidActionUnknown || appErr.Tag == tagAndroidKeyActionUnknown || appErr.Tag == tagIOSActionMissing ||
+		appErr.Tag == tagIOSActionUnknown)
 }
 
 // usage is the text of soft's help.
@@ -184,6 +194,21 @@ Commands:
   android key [export <file> | import [--replace] <file>]
                                                     whether the Android signing key is in the
                                                     keyring; export backs it up, import stores one
+  ios devices                                       the iPhones, iPads and Simulators Xcode sees
+  ios install [--device <udid|name>] [--app <name>]... [--all] [--yes] <path>[@<version>]...
+                                                    build a Glutter application for an iPhone, an iPad
+                                                    or a Simulator, sign it with your Apple
+                                                    development team through Xcode and install it
+                                                    there (it asks first; --yes answers)
+  ios list [--device <udid|name>] [--json]          the apps Soft installed on a device, with the end
+                                                    of their profiles
+  ios update [--device <udid|name>] [--check] [--yes] [<name>...]
+                                                    install the updates of a device's apps and renew
+                                                    the apps whose profile ends; --check only looks,
+                                                    and needs no device
+  ios remove [--device <udid|name>] <name>...       remove apps from a device
+  ios open [--device <udid|name>] <name>            start an app on a device
+  ios team                                          the team Soft signs with, and from where
   version                                           print the version
 
 Flags, before or after the command:
@@ -231,7 +256,7 @@ type commandFlags struct {
 	// token, noToken and login are soft profile's --token, --no-token and --login.
 	token, noToken bool
 	login          string
-	// device is --device: the serial of a phone.
+	// device is --device: the serial of a phone, or the UDID or name of an iOS device.
 	device string
 	// apps are the --app values: programs to pick from a module, by name or id.
 	apps listFlag
@@ -351,6 +376,15 @@ func run(ctx context.Context, args []string, env storage.Env, in input, stdout, 
 		if min, max, err = androidFlags(fs, action, &cf); err != nil {
 			return err
 		}
+	case "ios":
+		if global.NArg() < 2 {
+			return errors.New(tagIOSActionMissing, "soft ios takes an action, such as soft ios devices")
+		}
+		action, argsStart = global.Arg(1), 2
+		var err error
+		if min, max, err = iosFlags(fs, action, &cf); err != nil {
+			return err
+		}
 	case "version", "help":
 	default:
 		return errors.New(tagCommandUnknown, "there is no command "+command, "command", command)
@@ -387,9 +421,12 @@ func run(ctx context.Context, args []string, env storage.Env, in input, stdout, 
 		return err
 	}
 	var runErr error
-	if command == "android" {
+	switch command {
+	case "android":
 		runErr = c.android(ctx, a, cf, action, rest)
-	} else {
+	case "ios":
+		runErr = c.ios(ctx, a, cf, action, rest)
+	default:
 		runErr = c.command(ctx, a, command, cf, rest)
 	}
 	closeErr := a.Close()

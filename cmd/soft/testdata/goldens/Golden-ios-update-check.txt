@@ -1,0 +1,8 @@
+$ soft ios update --check --device 00008101-000A1B2C3D4E001E
+--- exit status 0
+--- standard output
+NAME    INSTALLED  FOUND   STATE
+notes   v1.0.0     v1.1.0  update available
+sync    v1.2.0     v1.2.0  expired
+viewer  v2.0.0     v2.0.0  about to expire
+--- standard error

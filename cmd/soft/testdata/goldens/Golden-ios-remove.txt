@@ -1,0 +1,6 @@
+$ soft ios remove notes viewer
+--- exit status 0
+--- standard output
+removed notes
+removed viewer
+--- standard error

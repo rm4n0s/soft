@@ -1,0 +1,9 @@
+$ soft ios devices
+--- exit status 0
+--- standard output
+UDID                                  NAME              MODEL             IOS     KIND       STATE
+00008101-000A1B2C3D4E001E             Alex’s iPhone     iPhone 12         18.7.3  device     ready
+00008103-000F0E0D0C0B001E             Alex’s �[2JiPad   iPad Air          18.7    device     Developer Mode is off: Settings, Privacy & Security, Developer Mode
+79F7118A-DDFC-4488-92A0-85E67937C472  iPhone 17         iPhone 17         27.2    simulator  booted
+0B4C5E3A-1F2D-4C6B-9A8E-7D6C5B4A3F2E  iPad Pro 13-inch  iPad Pro 13-inch  27.2    simulator  shut down
+--- standard error

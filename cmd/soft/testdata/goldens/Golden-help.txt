@@ -46,6 +46,21 @@ Commands:
   android key [export <file> | import [--replace] <file>]
                                                     whether the Android signing key is in the
                                                     keyring; export backs it up, import stores one
+  ios devices                                       the iPhones, iPads and Simulators Xcode sees
+  ios install [--device <udid|name>] [--app <name>]... [--all] [--yes] <path>[@<version>]...
+                                                    build a Glutter application for an iPhone, an iPad
+                                                    or a Simulator, sign it with your Apple
+                                                    development team through Xcode and install it
+                                                    there (it asks first; --yes answers)
+  ios list [--device <udid|name>] [--json]          the apps Soft installed on a device, with the end
+                                                    of their profiles
+  ios update [--device <udid|name>] [--check] [--yes] [<name>...]
+                                                    install the updates of a device's apps and renew
+                                                    the apps whose profile ends; --check only looks,
+                                                    and needs no device
+  ios remove [--device <udid|name>] <name>...       remove apps from a device
+  ios open [--device <udid|name>] <name>            start an app on a device
+  ios team                                          the team Soft signs with, and from where
   version                                           print the version
 
 Flags, before or after the command:

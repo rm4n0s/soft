@@ -1,0 +1,5 @@
+$ soft ios team
+--- exit status 1
+--- standard output
+--- standard error
+soft: The keychain has certificates of several teams (ABCDE12345, Q7W3E9R2T5). Choose one with: soft settings ios.team <team>.

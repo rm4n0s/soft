@@ -1,0 +1,5 @@
+$ soft ios install --yes example.com/notes
+--- exit status 1
+--- standard output
+--- standard error
+soft: The keychain has no Apple Development certificate. Open Xcode, Settings, Accounts, add your Apple ID and choose Manage Certificates, then add an Apple Development certificate.

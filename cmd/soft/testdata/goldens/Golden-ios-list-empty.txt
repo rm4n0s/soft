@@ -1,0 +1,5 @@
+$ soft ios list
+--- exit status 0
+--- standard output
+Soft installed no app on this device.
+--- standard error

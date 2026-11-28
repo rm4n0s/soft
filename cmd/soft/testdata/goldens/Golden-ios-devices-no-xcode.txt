@@ -1,0 +1,5 @@
+$ soft ios devices
+--- exit status 1
+--- standard output
+--- standard error
+soft: Xcode is not installed, or no developer folder is selected. Install Xcode from the App Store and open it once.

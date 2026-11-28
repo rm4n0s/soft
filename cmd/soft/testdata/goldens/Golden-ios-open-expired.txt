@@ -1,0 +1,5 @@
+$ soft ios open sync
+--- exit status 1
+--- standard output
+--- standard error
+soft: The profile of sync ended on 2026-11-26, so the device does not open it. Renew it with: soft ios update sync.

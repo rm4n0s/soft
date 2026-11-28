@@ -1,0 +1,92 @@
+$ soft ios team --yes
+--- exit status 2
+--- standard output
+--- standard error
+soft: The command line is not right: flag provided but not defined: -yes. Run with --help to see the flags.
+
+Usage: soft [flags] <command> [command flags] [arguments]
+
+Commands:
+  install [--no-desktop] [--app <name>]... [--all] <path>[@<version>]...
+                                                    build and install a repository's programs (it
+                                                    asks which; --app names them, --all takes all)
+                                                    or packages, with menu entries
+  update [--check] [--self] [<name>...]             install what is outdated; --check only looks;
+                                                    --self updates Soft's own programs
+  list [--json]                                     the installed programs
+  info <name>                                       everything Soft knows of one program
+  remove <name>...                                  take programs and their menu entries away
+  open <name>                                       start an installed program; one without a window
+                                                    opens in a terminal
+  search [--all] [--json] [<words>...]              the soft-app repositories of your profiles, or
+                                                    GitHub's search of soft-app repositories (--all:
+                                                    all Go ones)
+  profile [add [--token] <login> | edit [--login <new>] [--token | --no-token] <login> | remove <login>]
+                                                    the GitHub users and organizations whose soft-app
+                                                    repositories search lists; --token reads a token
+                                                    that also lists their private repositories
+  github key [set | remove]                         whether a GitHub token is in the keyring; set
+                                                    reads one from standard input and stores it
+  settings [<key> [<value>]]                        show or change the settings
+  review [--yes] [--last] <name | module[@version]> send a program's or a module's source to Claude
+                                                    for a review of its code; --last prints the kept
+                                                    review
+  about [--yes] [--last] <name | module[@version]>  ask Claude what the program or module is and who
+                                                    develops it
+  key [set | remove]                                whether a Claude API key is in the keyring;
+                                                    set reads one from standard input and stores it
+  android devices                                   the phones adb sees
+  android install [--device <serial>] [--app <name>]... [--all] [--yes] <path>[@<version>]...
+                                                    build an application for a phone with its own
+                                                    Android tool, sign it with your key and install
+                                                    it there (it asks first; --yes answers)
+  android list [--device <serial>] [--json]         the apps Soft installed on a phone
+  android update [--device <serial>] [--check] [--yes] [<name>...]
+                                                    install the updates of a phone's apps; --check
+                                                    only looks, and needs no phone
+  android remove [--device <serial>] <name>...      remove apps from a phone
+  android open [--device <serial>] <name>           start an app on a phone
+  android key [export <file> | import [--replace] <file>]
+                                                    whether the Android signing key is in the
+                                                    keyring; export backs it up, import stores one
+  ios devices                                       the iPhones, iPads and Simulators Xcode sees
+  ios install [--device <udid|name>] [--app <name>]... [--all] [--yes] <path>[@<version>]...
+                                                    build a Glutter application for an iPhone, an iPad
+                                                    or a Simulator, sign it with your Apple
+                                                    development team through Xcode and install it
+                                                    there (it asks first; --yes answers)
+  ios list [--device <udid|name>] [--json]          the apps Soft installed on a device, with the end
+                                                    of their profiles
+  ios update [--device <udid|name>] [--check] [--yes] [<name>...]
+                                                    install the updates of a device's apps and renew
+                                                    the apps whose profile ends; --check only looks,
+                                                    and needs no device
+  ios remove [--device <udid|name>] <name>...       remove apps from a device
+  ios open [--device <udid|name>] <name>            start an app on a device
+  ios team                                          the team Soft signs with, and from where
+  version                                           print the version
+
+Flags, before or after the command:
+  -android-sdk folder
+    	the folder of the Android SDK, for phones
+  -bin-dir folder
+    	the folder programs are installed into
+  -data-dir folder
+    	the data folder that menu entries and icons go below
+  -go command
+    	the Go command to build with
+  -log-level string
+    	what the log has: debug, info, warn or error (default "info")
+  -state-dir folder
+    	the folder of Soft's database, log and lock
+  -version
+    	print the version and exit
+  -quiet
+    	print no output of the Go command
+
+The folders, when neither a flag nor SOFT_STATE_DIR, SOFT_DATA_DIR and SOFT_BIN_DIR name them:
+  state     $XDG_STATE_HOME/soft, else ~/.local/state/soft
+  data      $XDG_DATA_HOME, else ~/.local/share
+  programs  what go install uses: GOBIN, else the first folder of GOPATH with /bin
+The Android SDK, when neither --android-sdk nor SOFT_ANDROID_SDK names it: $ANDROID_HOME, else
+$ANDROID_SDK_ROOT, else ~/Android/Sdk (on macOS ~/Library/Android/sdk)

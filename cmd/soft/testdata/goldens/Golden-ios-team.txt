@@ -1,0 +1,5 @@
+$ soft ios team
+--- exit status 0
+--- standard output
+Soft signs the apps for iPhones and iPads with the team ABCDE12345 (the Apple Development certificate in the keychain).
+--- standard error

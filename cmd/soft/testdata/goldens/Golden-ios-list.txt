@@ -1,0 +1,9 @@
+$ soft ios list
+--- exit status 0
+--- standard output
+Alex’s iPhone (iPhone 12), UDID 00008101-000A1B2C3D4E001E
+NAME    VERSION  QUERY   LABEL   ID                 PROFILE            STATE
+notes   v1.0.0   latest  Notes   io.example.notes   expires in 5 days  update available (v1.1.0)
+sync    v1.2.0   latest  Sync    io.example.sync    expired            expired
+viewer  v2.0.0   latest  Viewer  io.example.viewer  expires in 5 days  missing
+--- standard error

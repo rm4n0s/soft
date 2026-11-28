@@ -45,6 +45,9 @@ type fakeApp struct {
 	noProgram bool
 	// profiles are the profiles; nil is rm4n0s, and acme with a token.
 	profiles []app.Profile
+	// fixedExpiry makes the profiles of IOSApps end at a fixed time instead of five days from
+	// now.
+	fixedExpiry bool
 }
 
 func (f *fakeApp) record(call string, args ...any) {

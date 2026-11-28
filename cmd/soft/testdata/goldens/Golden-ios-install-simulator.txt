@@ -1,0 +1,5 @@
+$ soft ios install --yes --device 79F7118A-DDFC-4488-92A0-85E67937C472 example.com/notes/cmd/notes
+--- exit status 0
+--- standard output
+installed notes v1.0.0 on the Simulator iPhone 17
+--- standard error

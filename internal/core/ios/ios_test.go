@@ -146,14 +146,31 @@ func TestDevicesAsXcodeListsThem(t *testing.T) {
 	if err != nil || devices[0].State != ios.StateDeveloperModeOff || devices[0].UDID != phoneUDID {
 		t.Errorf("with Developer Mode off: %+v, %v", devices[0], err)
 	}
+
+	// The same iPhone on its cable before devicectl opened a tunnel to it, as Xcode 27.2 lists it
+	// then: "available (paired)" in devicectl's table.
+	closed := recorded(t, "devicectl-list-devices.json")
+	for _, r := range [][2]string{{`"tunnelState": "connected"`, `"tunnelState": "disconnected"`}, {`"state": "connected"`, `"state": "disconnected"`}} {
+		if !strings.Contains(closed, r[0]) {
+			t.Fatalf("the recorded list has no %s", r[0])
+		}
+		closed = strings.ReplaceAll(closed, r[0], r[1])
+	}
+	f.Answer("devicectl list devices", closed)
+	f.Answer("simctl list devices available --json", recorded(t, "simctl-list-devices.json"))
+	devices, err = tl.Devices(context.Background(), nil, nil)
+	if err != nil || devices[0] != phone {
+		t.Errorf("with its tunnel closed: %+v, %v", devices[0], err)
+	}
 }
 
 func TestDeviceStates(t *testing.T) {
 	on := iostest.IPhone(phoneUDID, "Alex’s iPhone")
-	unpaired, devModeOff, disconnected := on, on, on
+	unpaired, devModeOff, disconnected, tunnelClosed := on, on, on, on
 	unpaired.Paired = false
 	devModeOff.DevMode = false
 	disconnected.Connected = false
+	tunnelClosed.TunnelClosed = true
 	tests := []struct {
 		name   string
 		device iostest.Device
@@ -161,6 +178,8 @@ func TestDeviceStates(t *testing.T) {
 		usable bool
 	}{
 		{"available", on, ios.StateAvailable, true},
+		// devicectl opens the tunnel when a command needs it: a phone on its cable is ready before.
+		{"on its cable, before devicectl opened a tunnel", tunnelClosed, ios.StateAvailable, true},
 		{"unpaired", unpaired, ios.StateUnpaired, false},
 		{"Developer Mode off", devModeOff, ios.StateDeveloperModeOff, false},
 		{"disconnected", disconnected, ios.StateDisconnected, false},

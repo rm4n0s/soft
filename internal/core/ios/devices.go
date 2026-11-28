@@ -28,8 +28,9 @@ type deviceEntry struct {
 		DeveloperModeStatus string `json:"developerModeStatus"`
 	} `json:"deviceProperties"`
 	Connection struct {
-		PairingState string `json:"pairingState"`
-		TunnelState  string `json:"tunnelState"`
+		PairingState  string `json:"pairingState"`
+		TunnelState   string `json:"tunnelState"`
+		TransportType string `json:"transportType"`
 	} `json:"connectionProperties"`
 	Properties *struct {
 		Hardware struct {
@@ -48,8 +49,9 @@ type deviceEntry struct {
 			DeveloperModeStatus map[string]json.RawMessage `json:"developerModeStatus"`
 		} `json:"state"`
 		Connection struct {
-			PairingState string `json:"pairingState"`
-			State        string `json:"state"`
+			PairingState  string `json:"pairingState"`
+			State         string `json:"state"`
+			TransportType string `json:"transportType"`
 		} `json:"connection"`
 	} `json:"properties"`
 }
@@ -59,14 +61,17 @@ type deviceEntry struct {
 func (e deviceEntry) device() (Device, bool) {
 	reality, platform, udid, model := e.Hardware.Reality, e.Hardware.Platform, e.Hardware.UDID, e.Hardware.MarketingName
 	name, version, devMode := e.DeviceProps.Name, e.DeviceProps.OSVersionNumber, e.DeviceProps.DeveloperModeStatus
-	pairing, connected := e.Connection.PairingState, e.Connection.TunnelState == "connected"
+	// A device is reached when devicectl names how (a cable, the network): its tunnel is opened by
+	// devicectl itself when a command needs it, so a closed tunnel is no disconnected device.
+	pairing := e.Connection.PairingState
+	connected := e.Connection.TunnelState == "connected" || e.Connection.TransportType != ""
 	if p := e.Properties; p != nil {
 		reality, platform = cmp.Or(p.Hardware.Reality, reality), cmp.Or(p.Hardware.Platform, platform)
 		udid, model = cmp.Or(p.Hardware.UDID, udid), cmp.Or(p.Hardware.MarketingName, model)
 		name, version = cmp.Or(p.State.Name, name), cmp.Or(p.Software.OSVersionNumber.StringValue, version)
 		pairing = cmp.Or(p.Connection.PairingState, pairing)
 		if p.Connection.State != "" {
-			connected = p.Connection.State == "connected"
+			connected = p.Connection.State == "connected" || p.Connection.TransportType != ""
 		}
 		for _, status := range []string{"enabled", "disabled"} {
 			if _, ok := p.State.DeveloperModeStatus[status]; ok {

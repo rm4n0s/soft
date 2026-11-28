@@ -32,8 +32,11 @@ import (
 type Device struct {
 	// UDID, Name, Model and OS are what devicectl says of it.
 	UDID, Name, Model, OS string
-	// Paired, DevMode and Connected are its pairing, its Developer Mode and its connection.
+	// Paired, DevMode and Connected are its pairing, its Developer Mode and its connection (by
+	// cable).
 	Paired, DevMode, Connected bool
+	// TunnelClosed says that devicectl has no tunnel to it open yet, as before its first command.
+	TunnelClosed bool
 }
 
 // IPhone is an iPhone 12 of iOS 18.7.3, paired, with Developer Mode on, connected.
@@ -538,7 +541,7 @@ func (f *Fake) simctl(args []string) ios.Result {
 // deviceJSON is a device as devicectl of Xcode 27 lists it: the deprecated fields and the
 // properties.
 func deviceJSON(d Device) string {
-	pairing, devMode, tunnel, state := "unpaired", "disabled", "disconnected", "unavailable"
+	pairing, devMode, tunnel, state, transport := "unpaired", "disabled", "disconnected", "unavailable", ""
 	if d.Paired {
 		pairing = "paired"
 	}
@@ -546,17 +549,22 @@ func deviceJSON(d Device) string {
 		devMode = "enabled"
 	}
 	if d.Connected {
-		tunnel, state = "connected", "connected"
+		transport = `,"transportType":"wired"`
+		if !d.TunnelClosed {
+			tunnel, state = "connected", "connected"
+		} else {
+			tunnel, state = "disconnected", "disconnected"
+		}
 	}
 	q := func(s string) string { b, _ := json.Marshal(s); return string(b) }
 	return `{"identifier":"` + strings.ToUpper(d.UDID) + `-ID",` +
 		`"hardwareProperties":{"reality":"physical","platform":"iOS","deviceType":"iPhone","udid":` + q(d.UDID) + `,"marketingName":` + q(d.Model) + `},` +
 		`"deviceProperties":{"name":` + q(d.Name) + `,"osVersionNumber":` + q(d.OS) + `,"developerModeStatus":"` + devMode + `","bootState":"booted"},` +
-		`"connectionProperties":{"pairingState":"` + pairing + `","tunnelState":"` + tunnel + `","transportType":"wired"},` +
+		`"connectionProperties":{"pairingState":"` + pairing + `","tunnelState":"` + tunnel + `"` + transport + `},` +
 		`"properties":{"hardware":{"reality":"physical","platform":"iOS","udid":` + q(d.UDID) + `,"marketingName":` + q(d.Model) + `},` +
 		`"software":{"osVersionNumber":{"stringValue":` + q(d.OS) + `}},` +
 		`"state":{"name":` + q(d.Name) + `,"developerModeStatus":{"` + devMode + `":{}},"bootState":"booted"},` +
-		`"connection":{"pairingState":"` + pairing + `","state":"` + state + `"}},"visibilityClass":"default"}`
+		`"connection":{"pairingState":"` + pairing + `","state":"` + state + `"` + transport + `}},"visibilityClass":"default"}`
 }
 
 // writeAnswer writes devicectl's JSON answer: its outcome, result and error.

@@ -3,7 +3,9 @@
 Soft reads files and text that anybody on the internet wrote: a module's `soft.toml`, its
 `.desktop` file and its icons, the versions a module proxy gives, what the Go command prints,
 what GitHub answers to a search (and a repository's `soft.toml` and `go.mod` it gives), what a
-language model answers after it read a module's code, and what `adb` says of a phone and its apps.
+language model answers after it read a module's code, what `adb` says of a phone and its apps, and
+what Xcode's programs say of an iPhone, an iPad or a Simulator and its apps, and the provisioning
+profiles Xcode makes.
 `docs/SPEC.md` §17 sets the rules for that input; CLAUDE.md "Hostile input" repeats them for the
 code. This file names, for each rule, the tests that prove that Soft **refuses** what breaks it,
 not only that it accepts what keeps it. `internal/archtest` `TestSecurityNamesRealTests` checks
@@ -94,7 +96,7 @@ the data a script reads stays exact.
 - [`TestHostilePhones`](../internal/core/android/android_test.go) and [`TestRefusalWords`](../internal/core/android/parse_test.go): a phone's model and Android version, and the words of a phone's refusal, are bounded and made safe.
 - [`TestAHostilePhoneIsMadeSafe`](../internal/tui/phones_test.go) and [`TestAHostilePhoneIsShownSafe`](../internal/gui/phones_test.go): the TUI and the desktop app draw a hostile phone and app without their escape sequences, bidi overrides or bells.
 
-## Arguments to the Go command, the Android tools and adb never start with `-`
+## Arguments to the Go command, the Android and iOS tools, adb and Xcode's programs never start with `-`
 
 A package argument, a version and a module path are checked before the Go command gets them, so
 that none becomes a flag (`-toolexec=…`). The Android tools get Soft's own flags with their values
@@ -110,6 +112,22 @@ checked (letters, digits and a few signs, never a `-` first; an ID is only a nam
 - [`TestLaunch`](../internal/core/android/android_test.go): an ID with `;`, `$(…)`, a backquote, `|`, `&&` or a new line never reaches `adb shell`.
 - [`TestHostilePhones`](../internal/core/android/android_test.go): a serial that adb answers with and that Soft would not give back (`-s`, a space, a control character) is left out.
 
+`glutter-ios` gets its values after `=` too (`-name=<name>`), so that an application's name that
+starts with `-` is the value of `-name` and never a flag of its own. Xcode's programs
+(`xcode-select`, `xcrun devicectl`, `simctl` and `xcodebuild`, `security`, `open`) are started by
+their full paths under `/usr/bin`, only by `internal/core/ios`, and get UDIDs, bundle identifiers
+and teams that Soft checked (letters, digits, `-` and `.`, never a `-` first) and full paths of
+files Soft made in the build's work folder. `open` opens the app that shows the Simulators by its
+bundle identifier, never by a name that another app could have.
+
+- [`TestAnIOSAppWhoseNameIsAFlag`](../internal/app/iosbuild_test.go): an application named `-sim` is built for the device, with `-name=-sim`, and its bundle is called `-sim`.
+- [`TestAnIOSBuildForADevice`](../internal/app/iosbuild_test.go) and [`TestAnIOSBuildForTheSimulator`](../internal/app/iosbuild_test.go): the exact command of `glutter-ios`, and the exact runs of `xcodebuild` and `security`.
+- [`TestArgumentsSoftDoesNotGive`](../internal/core/ios/ios_test.go): a UDID `-rf`, an identifier `-h`, one with `;`, `$(…)` or a space, a relative app and an `.ipa` are refused before any of Xcode's programs starts.
+- [`TestProvisionRefuses`](../internal/core/ios/provision_test.go) and [`TestReadProfileRefuses`](../internal/core/ios/signing_test.go): a relative work folder, a UDID that is not one and a profile by a relative path are refused before `xcodebuild` or `security` starts.
+- [`TestHostileDevices`](../internal/core/ios/ios_test.go): a device whose UDID devicectl gives as `-rf` is left out, so that it is never given back.
+- [`TestAnAppOnASimulator`](../internal/core/ios/ios_test.go) and [`TestTheRefusalsOfASimulator`](../internal/core/ios/ios_test.go): the exact runs of `simctl` and `open` on a Simulator, the Simulator app and DeviceHub by their bundle identifiers.
+- [`TestTheTeamSetting`](../internal/core/settings/settings_test.go): `ios.team` is ten letters or digits, or nothing.
+
 ## Soft starts an installed program only when the user asks
 
 Building a module runs no code of it, but starting the program does: that is the user's decision,
@@ -123,7 +141,7 @@ when its `[[app]]` says `terminal = true` or it has no `[[app]]`: the terminal i
 program's path and name are the shell's arguments `$1` and `$2`, never part of its text.
 
 - [`TestNothingElseIsStarted`](../internal/archtest/security_test.go): no source file starts a program with `os.StartProcess`, `syscall.Exec` and the like.
-- [`TestCheckBoundariesReportsEachRule`](../internal/archtest/archtest_test.go) and [`TestModuleKeepsTheBoundaries`](../internal/archtest/archtest_test.go): only `internal/core/gotool` and `internal/core/launch` import `os/exec`.
+- [`TestCheckBoundariesReportsEachRule`](../internal/archtest/archtest_test.go) and [`TestModuleKeepsTheBoundaries`](../internal/archtest/archtest_test.go): only `internal/core/gotool`, `internal/core/android`, `internal/core/ios`, `internal/core/launch` and the keychain's file of `internal/core/keyring` import `os/exec`.
 - [`TestStart`](../internal/core/launch/launch_test.go) and [`TestStartInTerminal`](../internal/core/launch/launch_test.go): a program is started by its absolute path alone, in a session of its own, without Soft's `SOFT_` variables; a relative path and a terminal setting that starts with `-` are refused.
 - [`TestFindInPath`](../internal/core/launch/launch_test.go): a terminal of the setting is looked up in the folders of `PATH` only; a name with a slash, such as `../x`, is not.
 - [`TestTheScriptKeepsItsArgumentsArguments`](../internal/core/launch/launch_test.go): a program's path and a name with quotes, `$(...)` and `;` are run as nothing.
@@ -132,6 +150,7 @@ program's path and name are the shell's arguments `$1` and `$2`, never part of i
 - [`TestTheTextSetting`](../internal/core/settings/settings_test.go): `terminal.command` is one line of at most 200 characters, without a control or format character.
 - [`TestOpen`](../internal/tui/pick_test.go) and [`TestOpenFromARowGolden`](../internal/gui/pick_test.go): the TUI and the desktop app open a program on the user's key or button, and say whether it went to a terminal.
 - [`TestCheckUpdateRemoveAndOpenOnAPhone`](../internal/app/android_test.go), [`TestTheKeysOfThePhonesPage`](../internal/tui/phones_test.go) and [`TestTheButtonsOfThePhonesPage`](../internal/gui/phones_test.go): an app on a phone is started only by Open (`soft android open`, `o`, the Open button), as its icon starts it; an install, a check, an update and a removal start nothing on the phone.
+- [`TestCheckUpdateRemoveAndOpenOnAnIPhone`](../internal/app/ios_test.go), [`TestTheKeysOfThePhonesPageOnAnIPhone`](../internal/tui/ios_test.go) and [`TestTheButtonsOnAnIPhone`](../internal/gui/ios_test.go): the same on an iPhone and a Simulator (`soft ios open`, `o`, the Open button); an app whose profile ended is not started, and its sentence says to update it.
 - [`TestTheCheckersFindWhatTheyRefuse`](../internal/archtest/security_test.go): the checks above find what they look for.
 
 ## An Android build runs a tool, never the module
@@ -154,6 +173,67 @@ nothing to ask with, builds nothing. The cgo check reads the build's `#cgo` dire
 - [`TestAnInstallOnAPhoneRefusals`](../internal/app/android_test.go): a no and nothing to ask build nothing, make no key and put nothing on the phone.
 - [`TestANoBuildsNothing`](../internal/tui/phones_test.go) and [`TestCancelBuildsNothing`](../internal/gui/phones_test.go): a no in the TUI and Cancel in the desktop app build nothing.
 - [`TestModuleKeepsTheBoundaries`](../internal/archtest/archtest_test.go): only `internal/core/gotool`, `internal/core/android` and `internal/core/launch` import `os/exec`.
+
+## An iOS build runs a tool, never the module
+
+An app for an iPhone, an iPad or a Simulator is built by `glutter-ios` alone, chosen from the
+module's `go.mod` as on Android: a direct requirement of Glutter, v1.17.16 or newer; a `go.mod`
+with a `replace` is refused, and a module of `golang.org/x/mobile` or of nothing Soft knows gets
+no iOS build. The tool runs with `go run -mod=mod` in a copy of the module (links refused,
+512 MiB at most) in a work folder of mode `0700`, removed whatever happened. Before anything is
+built, Soft says the application, its version, the tool, the module it comes from and its version,
+the team that signs it and the device, and asks; a no, or nothing to ask with, builds nothing.
+
+The provisioning profile comes from a project that Soft writes itself: `Stub.xcodeproj` and a
+`main.c` of one line, with the bundle identifier and the team and nothing of the module, so that
+`xcodebuild`, which Xcode lets run a project's build scripts, runs none of the module's.
+
+- [`TestChooseIOSTool`](../internal/app/iosbuild_test.go) and [`TestTheIOSToolOfAModule`](../internal/app/iosbuild_test.go): a Glutter too old, an indirect requirement, `golang.org/x/mobile` and a `replace` are refused before any tool runs.
+- [`TestIOSCopyModule`](../internal/app/iosbuild_test.go): a module too large and one with a link are not copied.
+- [`TestStubProject`](../internal/core/ios/provision_test.go): the stub is two files, with the identifier and the team Soft checked; [`TestAnIOSBuildForADevice`](../internal/app/iosbuild_test.go): the stub of a build holds nothing else; [`TestTheStubBuildsWithXcode`](../internal/core/ios/provision_darwin_test.go): this Mac's own Xcode builds it.
+- [`TestTheIOSWorkFolderIsRemoved`](../internal/app/iosbuild_test.go): after the tool's failure, a tool that writes no app, a cancellation, a provisioning that fails, a refused install and no team, no work folder and no profile is left.
+- [`TestAnInstallOnAnIOSDeviceRefusals`](../internal/app/ios_test.go): a no and nothing to ask build nothing and put nothing on the device.
+- [`TestInstallOnTheSimulator`](../internal/tui/ios_test.go), [`TestAnIOSBuildQuestionCancelledByItsContext`](../internal/tui/ios_test.go) and [`TestInstallOnTheSimulatorCancelled`](../internal/gui/ios_test.go): a no in the TUI, a question that nobody answers and Cancel in the desktop app build nothing.
+
+## Text that Xcode's programs print is a device's text
+
+What `devicectl` and `simctl` answer (a device's name and model, a refusal) and what `xcodebuild`
+prints is bounded, made safe and cut before it is shown, logged or kept: an answer is read only
+up to its limit, a list of devices is cut, and a device's name is the owner's, kept in the
+database and never sent anywhere.
+
+- [`TestHostileDevices`](../internal/core/ios/ios_test.go): a name with escape sequences, a bell or a direction mark, and 500 characters long, is made safe and cut; more devices than Soft lists are cut.
+- [`TestDevicesRefuse`](../internal/core/ios/ios_test.go): an answer too large, missing or not JSON is refused, and a refusal's words with an escape sequence are made safe.
+- [`TestProvisioningFailures`](../internal/core/ios/provision_test.go): xcodebuild's words are its `error:` lines, each once, made safe and cut.
+- [`TestAHostileIOSDeviceIsMadeSafe`](../internal/tui/ios_test.go) and [`TestAHostileIOSDeviceIsShownSafe`](../internal/gui/ios_test.go): the TUI and the desktop app draw such a device without its control characters.
+
+## An iOS device's apps are its owner's
+
+Soft installs on an iOS device or Simulator only an app whose bundle identifier is not there, or
+that Soft's list holds for that device; it removes, updates, renews and opens only the apps of its
+list. The question is asked before anything is built, on a Simulator once it is booted.
+
+- [`TestAnInstallOnAnIOSDeviceRefusals`](../internal/app/ios_test.go): an app of somebody else with the same identifier, on a device and on a Simulator, is refused before anything is built.
+- [`TestSomebodyElsesIOSAppIsNeverTouched`](../internal/app/ios_test.go): an app on the device that the list does not hold is neither removed, updated, checked nor opened, by its name or by its identifier, and stays on the device.
+- [`TestRemovingAnIOSAppAlreadyGone`](../internal/app/ios_test.go): an app gone from the device is only taken off the list.
+
+## iOS signing is Xcode's, and a profile is hostile text
+
+Soft never sees the Apple ID or its password: Xcode keeps the account, and `xcodebuild` uses it
+to register the device and the identifier and to make the profile. The team comes from the
+setting `ios.team` or from the public certificates of the keychains
+(`security find-certificate -p`, which asks no keychain for a password); the certificate's key
+stays in the keychain and only `codesign`, run by `glutter-ios`, uses it. A provisioning profile
+is decoded with `security cms -D` and read as a property list of at most 256 KiB, without
+entities, of bounded depth and count, then checked: of the team, of the identifier, holding the
+device, not ended. A Simulator's build is signed ad hoc and needs no team.
+
+- [`TestTeams`](../internal/core/ios/signing_test.go): the only run is `security find-certificate -a -c Apple Development -p`; a certificate that ended, not yet begun, not for development or of a team that is not one gives no team.
+- [`TestTheIOSTeam`](../internal/app/ios_test.go): the setting gives the team even when the keychain cannot be read; no team and several teams are refused before anything is built.
+- [`TestReadPlistRefuses`](../internal/core/ios/plist_test.go): a property list too large, too deep, with too many values, with an entity of its own, an unknown element or text after it is refused.
+- [`TestReadProfileRefuses`](../internal/core/ios/signing_test.go): a profile that is a link, a folder or too large, one that does not decode, without a team or an end, or of another team's identifier is refused.
+- [`TestProvisionRefuses`](../internal/core/ios/provision_test.go): a profile that ended, and a build that embeds none, are refused.
+- [`TestTheIOSTeamInSettings`](../internal/gui/ios_test.go): the desktop app takes ten characters for the team and shows where it came from.
 
 ## A phone's apps are the phone owner's
 
@@ -381,5 +461,11 @@ the screen; the UIs hide what is typed and empty their field as soon as the key 
   allow: Soft says them before the build, and Android asks for the dangerous ones itself.
 - Who else can reach the phone: a phone that allowed this computer to debug it trusts this
   computer, and that choice is the phone owner's.
+- What `glutter-ios` does, and what `codesign` and Xcode do with the account and the key they
+  have: `glutter-ios` is Glutter's own code, at the version the module requires, and it runs with
+  the module's `go.mod` choosing the versions of its dependencies, as any build of the module
+  does; Xcode is Apple's, signed in with the user's own Apple ID.
+- What an app does on an iOS device once the user opens it: iOS asks the user once to trust each
+  free team's developer, and that choice is the device owner's.
 - What an SVG icon refers to: it is copied as it is (without entities), and the icon theme's
   renderer decides what it loads.

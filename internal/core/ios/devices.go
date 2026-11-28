@@ -227,7 +227,8 @@ func (t Tool) AppInstalled(ctx context.Context, d Device, id string, out Output)
 		return false, errors.New(TagInstalledArgInvalid, "asking for an app needs a UDID and a bundle identifier Soft gives", "udid", d.UDID, "id", id)
 	}
 	if d.Simulator {
-		res := t.run(ctx, Xcrun, out, "simctl", "get_app_container", d.UDID, id)
+		// The answer is not shown: "No such file or directory" is the usual one, and only says no.
+		res := t.run(ctx, Xcrun, nil, "simctl", "get_app_container", d.UDID, id)
 		if ctx.Err() != nil {
 			return false, errors.NewErr(TagInstalledCancelled, ctx.Err())
 		}
@@ -312,19 +313,24 @@ func (t Tool) Uninstall(ctx context.Context, d Device, id string, out Output) er
 }
 
 // Launch opens the app of the bundle identifier on the device; on a Simulator, which must be
-// booted, the Simulator app is opened on it first.
+// booted, the Simulator app is opened on it first, or DeviceHub when Xcode has no Simulator app.
 func (t Tool) Launch(ctx context.Context, d Device, id string, out Output) error {
 	if !ValidUDID(d.UDID) || !ValidBundleID(id) {
 		return errors.New(TagLaunchArgInvalid, "opening an app needs a UDID and a bundle identifier Soft gives", "udid", d.UDID, "id", id)
 	}
 	if d.Simulator {
-		if res := t.run(ctx, Open, out, "-a", "Simulator", "--args", "-CurrentDeviceUDID", d.UDID); res.StartErr != nil || res.ExitErr != nil {
+		res := t.run(ctx, Open, out, "-b", SimulatorAppID, "--args", "-CurrentDeviceUDID", d.UDID)
+		if res.StartErr == nil && res.ExitErr != nil && ctx.Err() == nil {
+			// Xcode 27 has no Simulator app; its DeviceHub shows the Simulators.
+			res = t.run(ctx, Open, out, "-b", DeviceHubID)
+		}
+		if res.StartErr != nil || res.ExitErr != nil {
 			if ctx.Err() != nil {
 				return errors.NewErr(TagSimulatorOpenCancelled, ctx.Err())
 			}
 			return errors.New(TagSimulatorOpenFailed, "the Simulator app did not open", "udid", d.UDID, "words", refusal(answer{}, res))
 		}
-		res := t.run(ctx, Xcrun, out, "simctl", "launch", d.UDID, id)
+		res = t.run(ctx, Xcrun, out, "simctl", "launch", d.UDID, id)
 		if ctx.Err() != nil {
 			return errors.NewErr(TagSimLaunchCancelled, ctx.Err())
 		}

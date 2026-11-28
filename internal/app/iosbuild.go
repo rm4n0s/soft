@@ -148,13 +148,14 @@ func (a *App) buildIOS(ctx context.Context, tool GoTool, xc ios.Tool, b iosBuild
 		if err != nil {
 			return nil, err
 		}
-		profile, signing = p, []string{"-team", b.team, "-profile", file}
+		profile, signing = p, []string{"-team=" + b.team, "-profile=" + file}
 	}
 	if b.stage != nil {
 		b.stage(Building)
 	}
 	bundle := filepath.Join(work, "app", bundleName(b.app.Name))
-	args := []string{"build", "-o", bundle, "-id", b.app.ID, "-name", b.app.Name, "-version", iosVersion(b.version)}
+	// Each value comes after "=", so that none is read as a flag (docs/SPEC.md §17).
+	args := []string{"build", "-o=" + bundle, "-id=" + b.app.ID, "-name=" + b.app.Name, "-version=" + iosVersion(b.version)}
 	var warnings []string
 	icon, ok, err := launcherIcon(ctx, b.app, minIOSIconSide)
 	switch {
@@ -168,7 +169,7 @@ func (a *App) buildIOS(ctx context.Context, tool GoTool, xc ios.Tool, b iosBuild
 		if err := os.WriteFile(iconFile, icon, 0o600); err != nil {
 			return nil, errors.NewErr(TagIOSIconWriteFailed, err).SetMetadata("path", iconFile)
 		}
-		args = append(args, "-icon", iconFile)
+		args = append(args, "-icon="+iconFile)
 	}
 	args = append(append(args, signing...), rel)
 	if err := tool.RunTool(ctx, moduleCopy, gotool.ToolGlutterIOS, b.tool.version, storage.Env{}, args, out); err != nil {

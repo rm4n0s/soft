@@ -755,9 +755,9 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Manual checks**: none
 - **Glutter issues**: one fixed (a golden of one window while others are open); none new
 
-## Step 17.1: The tools run inside the module, the manifest's `ios` and the database version 6
+## Step 18.1: The tools run inside the module, the manifest's `ios` and the database version 6
 - **Date**: 2026-11-28
-- **Branch**: feat/step-17.1-ios-manifest-store
+- **Branch**: feat/step-18.1-ios-manifest-store
 - **Summary**: `gotool.RunTool` runs `go run -mod=mod <tool> <args>` in the copy of the module (D55) for `glutter-android`, `gomobile` and the new `glutter-ios` (`ToolGlutterIOS`): `go run tool@version` refuses a module with a `replace` directive, which Glutter v1.17.16 has, so the Android build failed with Glutter's own tool. `manifest`: the platform `ios`; an `[[app]]` for it needs an `id` (`ManifestIOSIDMissing`) that is a bundle identifier (`ManifestIOSIDInvalid`). `store` version 6: the table `ios_apps`, brought from version 5 in one transaction, with `PutIOSApp`, `RemoveIOSApp`, `IOSApps`, `IOSDevices` and `SetIOSChecked` (a Simulator's app has no team and no end, a device's has both). The setting `ios.team` (ten characters of `A-Z 0-9`, or empty), which `soft settings` and `tsoft` show as "Apple team". The spec gained `IOSLaunchUntrusted` (§23.5), from the real iPhone's first launch of an app of a free team.
 - **Decisions**: D53, D55.
 - **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests as a release build, error tags).
@@ -766,9 +766,9 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Manual checks**: none
 - **Glutter issues**: none
 
-## Step 17.2: Xcode, the devices and the team
+## Step 18.2: Xcode, the devices and the team
 - **Date**: 2026-11-28
-- **Branch**: feat/step-17.2-xcode-devices
+- **Branch**: feat/step-18.2-xcode-devices
 - **Summary**: The new package `internal/core/ios` is the only one that starts Xcode's programs, `/usr/bin/security` for certificates and profiles, and `/usr/bin/open` for the Simulator app (archtest rule 6). It provides:
   - `Find`;
   - `Devices`: devicectl's JSON, read from its `properties` and falling back to the deprecated fields, giving the states of §23.2; the iPhone and iPad Simulators of the newest iOS runtime, and those kept;
@@ -796,9 +796,9 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Glutter issues**: none
 
 
-## Step 17.3: The provisioning profile and the build
+## Step 18.3: The provisioning profile and the build
 - **Date**: 2026-11-28
-- **Branch**: feat/step-17.3-provision-build
+- **Branch**: feat/step-18.3-provision-build
 - **Summary**:
   - `ios.StubProject` and `ios.WriteStub` write the stub project into the work folder: one app target of a one-line `main.c`, with the bundle identifier, the team, iOS 15 and automatic signing. Nothing of the module goes into it.
   - `Tool.Provision` builds the stub project with `xcrun xcodebuild … -allowProvisioningUpdates -allowProvisioningDeviceRegistration`. It copies the profile the stub app embeds to `<work>/profile.mobileprovision`, then reads it and checks it against the team, the identifier, the device and the time.
@@ -829,9 +829,9 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Glutter issues**: none
 
 
-## Step 17.4: The operations and the command line
+## Step 18.4: The operations and the command line
 - **Date**: 2026-11-28
-- **Branch**: feat/step-17.4-operations-cli
+- **Branch**: feat/step-18.4-operations-cli
 - **Summary**:
   - `internal/app/ios.go` runs the iOS operations over `ios.Tool`:
     - `IOSDevices`;
@@ -850,14 +850,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
   - `TestCheckUpdateRemoveAndOpenOnAnIPhone`: Open refused while the developer is not trusted (`IOSLaunchUntrusted`, from devicectl's recorded answer), a check without the device, an app expiring and one expired, Open of an expired app refused, an update that renews, a missing app installed again, a remove;
   - `TestRemovingAnIOSAppAlreadyGone`, `TestAnIOSUpdateWhoseAppIsGone`, `TestSomebodyElsesIOSAppIsNeverTouched`, `TestIOSWords`;
   - `TestIOSGolden` (27 goldens of `soft ios`), `TestIOSCallsTheApplication`, `TestIOSUsageErrors`.
-- **Proof**: [17.4-ios.txt](implemented-proof-images/17.4-ios.txt) (the goldens of `soft ios`)
+- **Proof**: [18.4-ios.txt](implemented-proof-images/18.4-ios.txt) (the goldens of `soft ios`)
 - **Manual checks**: none
 - **Glutter issues**: none
 
 
-## Step 17.5: The TUI
+## Step 18.5: The TUI
 - **Date**: 2026-11-28
-- **Branch**: feat/step-17.5-tui
+- **Branch**: feat/step-18.5-tui
 - **Summary**:
   - The Phones page lists the Android phones, then the iOS devices and Simulators, asked of adb and Xcode at once. `Tab` chooses one; `i`, `c`, `u`, `U`, `d` and `o` act on the chosen device, phone or iOS, through the same keys and question page.
   - The apps of an iOS device have a PROFILE column (`expires in 5 days`, `expired`); a Simulator's have none. An app about to expire is drawn as an outdated one, an expired one as a missing one.
@@ -872,14 +872,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
   - `TestInstallOnAnIPhone` (the golden of the question), `TestInstallOnTheSimulator` (a no builds nothing), `TestUpdateOnAnIPhoneRenews`, `TestTheRemoveQuestionOfAnIPhone`;
   - `TestOnLinuxThereIsNoIOS`, `TestOneListingFails` (no Android SDK, golden; no Xcode; neither), `TestAnIOSBuildQuestionCancelledByItsContext`, `TestAHostileIOSDeviceIsMadeSafe`;
   - `TestTheFakesIOSDevices` in `apptest`; `TestIOSWords` gained the advice sentences.
-- **Proof**: [17.5-phones.txt](implemented-proof-images/17.5-phones.txt) (the goldens of the Phones page with iOS devices)
+- **Proof**: [18.5-phones.txt](implemented-proof-images/18.5-phones.txt) (the goldens of the Phones page with iOS devices)
 - **Manual checks**: none
 - **Glutter issues**: none
 
 
-## Step 17.6: The desktop app
+## Step 18.6: The desktop app
 - **Date**: 2026-11-29
-- **Branch**: feat/step-17.6-gui
+- **Branch**: feat/step-18.6-gui
 - **Summary**:
   - The Phones page asks adb and Xcode at once, and lists the Android phones, then the iOS devices and Simulators, in its menu (`Simulator iPhone 17, iOS 27.2` marks a Simulator); the header counts devices when an iOS device is listed. "Install on phone…", "Check for updates", Update, Open and Remove act on the chosen device, whichever its kind; the install dialog says that the application's `soft.toml` must list `ios`, and the question before a build is a dialog ("Build maps for Alex’s iPhone?", "Renew clock on Alex’s iPhone?") with `app.IOSQuestionWords`.
   - An iOS app's row shows the end of its profile (`expires in 5 days`, `expired`), and Renew for an app about to expire or expired; a Simulator's apps have no profile. A device that is not ready gets the sentence of `app.IOSDeviceAdviceWords`. When adb or Xcode cannot be asked, the other's devices are shown with the failure dimmed under the bar; with no device at all the page says both.
@@ -892,6 +892,23 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
   - `TestChoosingAnIOSDeviceInTheMenu`, `TestTheButtonsOnAnIPhone` (check, open, open of an expired app refused, remove, remove cancelled, renew, update), `TestInstallOnAnIPhoneInTheWindow` (golden of the question), `TestInstallOnTheSimulatorCancelled`, `TestAnIOSBuildQuestionCancelledInTheWindow`;
   - `TestWhereIOSIsNotSupported`, `TestOneListingOfDevicesFails`, `TestAHostileIOSDeviceIsShownSafe`, `TestTheIOSTeamInSettings`;
   - the goldens of no phone and of Settings were updated and looked at (the sentence of Xcode under adb's, the iOS group).
-- **Proof**: [17.6-phones.png](implemented-proof-images/17.6-phones.png) (golden of an iPhone's apps)
+- **Proof**: [18.6-phones.png](implemented-proof-images/18.6-phones.png) (golden of an iPhone's apps)
 - **Manual checks**: none
+- **Glutter issues**: none
+
+## Step 18.7: The security pass of iOS, the guide, and a real Simulator
+- **Date**: 2026-11-29
+- **Branch**: feat/step-18.7-security-guide
+- **Summary**:
+  - Security pass: every value Soft gives `glutter-ios` now comes after `=` (`-o=…`, `-id=…`, `-name=…`, `-version=…`, `-icon=…`, `-team=…`, `-profile=…`), so that an app whose name is `-sim` is never read as a flag (`TestAnIOSAppWhoseNameIsAFlag`). docs/SPEC.md §17 covers the iOS tools and Xcode's programs (arguments, the build and its stub, the device's apps, a new "iOS signing" rule, the network), and §23.4 has the `=` form.
+  - Found on the real Simulator: Xcode 27.2 has no Simulator app, so `open -a Simulator` failed. `Launch` now opens the Simulator app by its bundle identifier (`open -b com.apple.iphonesimulator …`), and when it is missing, Xcode 27's DeviceHub (`open -b com.apple.dt.Devices`), never an app by a name another app could have (§23.5 and the Launch table changed; `TestTheRefusalsOfASimulator` "Xcode 27, without the Simulator app, opens DeviceHub"). Whether an app is on a Simulator is asked quietly: simctl's usual "No such file or directory" is no longer printed during an install.
+  - Also found: an app that ran since a Simulator booted comes back if the Simulator is shut down within a few seconds of its removal. The guide says so and how to remove it; the proof waits before shutting down.
+  - docs/SECURITY.md: the arguments section covers the iOS tools and Xcode's programs, and four new sections (an iOS build runs a tool, never the module; Xcode's text is a device's text; an iOS device's apps are its owner's; iOS signing is Xcode's and a profile is hostile text), each with its tests. docs/GUIDE.md and README.md have the iOS section and the `soft ios` commands.
+  - The proof: the fixture module `example.com/hello` (cmd/soft/testdata/proxy/ios, a Glutter app whose `soft.toml` lists `ios`) and `scripts/ios-sim-proof.sh`, which installs, lists, opens, takes the picture, removes and lists again with the real `soft` in `scripts/isolated.sh` on the iPhone 17 Simulator, and puts the Simulator and DeviceHub back as they were. It passed twice in a row.
+- **Decisions**: the `=` flags and opening by bundle identifier with DeviceHub as fallback, both written into docs/SPEC.md (§17, §23.4, §23.5).
+- **Renumbered**: while these steps were made as M17, another session published M17 "Glutter 1.17.17" as `v0.18.0`. iOS became M18: its commits were put on top of that `main`, the steps 17.1–17.7 became 18.1–18.7 (the entries, the proofs' file names, the plan, the spec's table and D49), and iOS is published as `v0.19.0`.
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests as a release build, error tags).
+- **Tests**: `TestAnIOSAppWhoseNameIsAFlag`; `TestAnIOSBuildForADevice` and `TestAnIOSBuildForTheSimulator` with the `=` form; `TestAnAppOnASimulator` (the bundle identifier) and `TestTheRefusalsOfASimulator` (DeviceHub when the Simulator app is missing; neither opens); `TestSecurityNamesRealTests` over the new sections.
+- **Proof**: [18.7-simulator.png](implemented-proof-images/18.7-simulator.png) (`xcrun simctl io screenshot` of Hello, installed and opened by `soft` on the iPhone 17 Simulator)
+- **Manual checks**: pending, see docs/MANUAL-CHECKS.md (a real iPhone or iPad with a real Apple ID)
 - **Glutter issues**: none

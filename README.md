@@ -19,9 +19,10 @@ soft remove viewer
 - Soft updates itself like any program it installed (`soft update --self`, or "Update Soft"), and any failure can be copied to the clipboard for a bug report.
 - It needs no root: everything it writes is in your own folders.
 - An application whose `soft.toml` lists `android` among its platforms also goes onto an Android phone connected by USB: Soft builds it with the application's own Android tool (Glutter's `glutter-android`, or `gomobile`), signs it with your key and installs, updates, opens and removes it there through `adb`.
+- On a Mac, an application whose `soft.toml` lists `ios` also goes onto an iPhone or an iPad connected by cable, or onto an iOS Simulator: Soft builds it with Glutter's `glutter-ios`, has Xcode sign it with your own Apple ID (a free one works), and installs, updates, opens and removes it there. An app of a free Apple ID stops opening after 7 days; `soft ios update` renews it.
 - When you ask, Claude reviews an installed program's code for vulnerabilities and risky behavior, or finds out about the program and its developer. You choose the model, your API key stays in the desktop's keyring, and Soft says what it will send and asks before anything leaves your computer. In `gsoft` a report opens in its own window, organized by its parts, with its text ready to copy.
 
-Soft runs on Linux and macOS and needs Go 1.21 or newer in `PATH`. Installing on a phone also needs the Android SDK (platform-tools, build-tools, the NDK) and a Java JDK: [docs/GUIDE.md](docs/GUIDE.md#phones-installing-on-android) says what a phone needs.
+Soft runs on Linux and macOS and needs Go 1.21 or newer in `PATH`. Installing on a phone also needs the Android SDK (platform-tools, build-tools, the NDK) and a Java JDK: [docs/GUIDE.md](docs/GUIDE.md#phones-installing-on-android) says what a phone needs. Installing on an iPhone, an iPad or the Simulator needs a Mac with Xcode, an Apple ID added in Xcode, and Developer Mode on the device: [docs/GUIDE.md](docs/GUIDE.md#ios-installing-on-an-iphone-an-ipad-or-the-simulator) says how.
 
 ## Three programs
 
@@ -61,6 +62,11 @@ The first line installs the command line; with it, Soft installs its own desktop
 | `soft android update [--device <serial>] [--check] [--yes] [<name>...]` | Install what is outdated on the phone; `--check` only looks |
 | `soft android remove [--device <serial>] <name>...` / `soft android open [--device <serial>] <name>` | Take apps off the phone / start one on it |
 | `soft android key [export <file> \| import [--replace] <file>]` | Whether your Android signing key is stored; back it up or restore it |
+| `soft ios devices` / `soft ios team` | The iPhones, iPads and Simulators Xcode knows, and whether each is ready / the Apple team Soft signs with |
+| `soft ios install [--device <name \| udid>] [--app <name>]... [--all] [--yes] <path>[@<version>]...` | Build an application for the device or Simulator, have Xcode sign it and install it there (asks first) |
+| `soft ios list [--device <name \| udid>] [--json]` | The apps Soft installed there, and when each one's profile ends |
+| `soft ios update [--device <name \| udid>] [--check] [--yes] [<name>...]` | Install what is outdated, and renew what is about to stop opening; `--check` only looks |
+| `soft ios remove [--device <name \| udid>] <name>...` / `soft ios open [--device <name \| udid>] <name>` | Take apps off the device / start one on it |
 | `soft settings [<key> [<value>]]` | Show or change the settings |
 | `soft review [--yes] [--last] <name \| module[@version]>` | Claude reviews a program's or a module's code (asks before it sends) |
 | `soft about [--yes] [--last] <name \| module[@version]>` | Claude finds out about a program or a module and its developer |
@@ -86,7 +92,7 @@ icons      = ["packaging/icons/viewer-*.png", "packaging/viewer.svg"]
 
 Set `terminal = true` on an `[[app]]` that runs in a terminal, so that Soft's Open starts it in one; a program without an `[[app]]` is taken for a command-line program.
 
-For an application that also runs on Android phones, add `platforms = ["linux", "macos", "android"]` and an `id` that is its Android application ID (`io.github.someone.viewer`); Soft builds it with `glutter-android` when your `go.mod` requires Glutter, or with `gomobile` when it requires `golang.org/x/mobile`.
+For an application that also runs on Android phones, add `platforms = ["linux", "macos", "android"]` and an `id` that is its Android application ID (`io.github.someone.viewer`); Soft builds it with `glutter-android` when your `go.mod` requires Glutter, or with `gomobile` when it requires `golang.org/x/mobile`. Add `ios` too, and the same `id` is its bundle identifier: Soft builds a Glutter application with `glutter-ios`.
 
 Without one, Soft reads `packaging/<program>.desktop` and the icons beside it. [docs/GUIDE.md](docs/GUIDE.md) has every key and rule.
 
@@ -94,7 +100,7 @@ Give your repository the topic `soft-app` on GitHub, so that Discover finds it.
 
 ## Security
 
-Soft treats every module as written by a stranger: a module never chooses what is run or where a file goes, everything it reads is bounded, and no text of a module, or of GitHub's answers, reaches your terminal or a menu entry unchecked. Soft opens no web address. Your GitHub tokens stay in the keyring, as your Claude key and your Android signing key do, and go to `api.github.com` only; a private module is fetched by git with your own access, never with them. An app for a phone is built by Glutter's or Go's own tool, never by code of the module, and Soft never touches an app on a phone that it did not install there. [docs/SECURITY.md](docs/SECURITY.md) has each rule and the tests that prove it.
+Soft treats every module as written by a stranger: a module never chooses what is run or where a file goes, everything it reads is bounded, and no text of a module, or of GitHub's answers, reaches your terminal or a menu entry unchecked. Soft opens no web address. Your GitHub tokens stay in the keyring, as your Claude key and your Android signing key do, and go to `api.github.com` only; a private module is fetched by git with your own access, never with them. An app for a phone is built by Glutter's or Go's own tool, never by code of the module, and Soft never touches an app on a phone that it did not install there; the same holds on an iPhone, where Soft never sees your Apple ID and Xcode keeps the signing. [docs/SECURITY.md](docs/SECURITY.md) has each rule and the tests that prove it.
 
 ## License
 

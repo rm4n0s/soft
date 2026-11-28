@@ -13,7 +13,7 @@ import (
 
 // TestTheStubBuildsWithXcode builds the stub project with the real xcodebuild, for the Simulator
 // and without signing, so that no account, device or network is used, when Xcode is there: the
-// project's text has no checker of its own (docs/IMPLEMENTATION.md, step 17.3).
+// project's text has no checker of its own (docs/IMPLEMENTATION.md, step 18.3).
 func TestTheStubBuildsWithXcode(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds with Xcode")

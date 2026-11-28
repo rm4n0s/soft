@@ -111,6 +111,16 @@ const (
 	Open        = "/usr/bin/open"
 )
 
+// The apps that show the Simulators, by their bundle identifiers.
+const (
+	// SimulatorAppID is Xcode's Simulator app, which is told the device to show
+	// (-CurrentDeviceUDID).
+	SimulatorAppID = "com.apple.iphonesimulator"
+	// DeviceHubID is Xcode's DeviceHub, which shows the Simulators in Xcode 27, which has no
+	// Simulator app.
+	DeviceHubID = "com.apple.dt.Devices"
+)
+
 // Output receives the lines a program prints, one at a time, already made safe to show
 // (sanitize.Display). It may be nil.
 type Output func(line string)

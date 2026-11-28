@@ -444,7 +444,7 @@ func TestAnAppOnASimulator(t *testing.T) {
 		"xcrun simctl get_app_container " + simUDID + " " + appID,
 		"xcrun simctl install " + simUDID + " " + app,
 		"xcrun simctl get_app_container " + simUDID + " " + appID,
-		"open -a Simulator --args -CurrentDeviceUDID " + simUDID,
+		"open -b com.apple.iphonesimulator --args -CurrentDeviceUDID " + simUDID,
 		"xcrun simctl launch " + simUDID + " " + appID,
 		"xcrun simctl uninstall " + simUDID + " " + appID,
 	}
@@ -516,7 +516,7 @@ func TestTheRefusalsOfASimulator(t *testing.T) {
 			func(tl ios.Tool) error { return tl.Install(ctx, sim, app, nil) }, "Tool.Install.IOSInstallRefused"},
 		{"uninstall of an app that is not there", func(*iostest.Fake) {},
 			func(tl ios.Tool) error { return tl.Uninstall(ctx, sim, appID, nil) }, "Tool.Uninstall.IOSUninstallRefused"},
-		{"the Simulator app does not open", func(f *iostest.Fake) { f.Fail("-a Simulator", "LSOpenURLsWithRole() failed", 1, "") },
+		{"neither the Simulator app nor DeviceHub opens", func(f *iostest.Fake) { f.Fail("-b com.apple", "LSOpenURLsWithRole() failed", 1, "") },
 			func(tl ios.Tool) error { return tl.Launch(ctx, sim, appID, nil) }, "Tool.Launch.IOSSimulatorOpenFailed"},
 		{"launch of an app that is not there", func(*iostest.Fake) {},
 			func(tl ios.Tool) error { return tl.Launch(ctx, sim, appID, nil) }, "Tool.Launch.IOSSimLaunchRefused"},
@@ -528,6 +528,18 @@ func TestTheRefusalsOfASimulator(t *testing.T) {
 			errtest.Route(t, tt.fn(tool(t, f)), tt.route)
 		})
 	}
+	t.Run("Xcode 27, without the Simulator app, opens DeviceHub", func(t *testing.T) {
+		f := iostest.New(nil, booted)
+		f.WithoutSimulatorApp()
+		f.SetApps(simUDID, appID)
+		if err := tool(t, f).Launch(ctx, sim, appID, nil); err != nil {
+			t.Fatal(err)
+		}
+		want := []string{"open -b com.apple.iphonesimulator --args -CurrentDeviceUDID " + simUDID, "open -b com.apple.dt.Devices", "xcrun simctl launch " + simUDID + " " + appID}
+		if got := f.Calls(); !slices.Equal(got, want) {
+			t.Errorf("calls\n%q\nwant\n%q", got, want)
+		}
+	})
 	t.Run("a Simulator that is shut down", func(t *testing.T) {
 		_, err := tool(t, iostest.New(nil, iostest.Sim(simUDID, "iPhone 17"))).AppInstalled(ctx, sim, appID, nil)
 		errtest.Route(t, err, "Tool.AppInstalled.IOSSimInstalledFailed")

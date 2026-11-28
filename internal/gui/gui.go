@@ -138,6 +138,8 @@ type softState struct {
 	// reportKey.
 	reportWindows map[string]*reportWindow
 	reportShown   map[string]app.Report
+	// detailsWidth is the width the sash gave the details while the app runs; 0 is the first.
+	detailsWidth float64
 	// closingReports says that Dispose closes the report windows, so that their delegates leave
 	// the registry, which goes with the app, alone.
 	closingReports bool

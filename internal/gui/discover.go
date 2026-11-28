@@ -249,7 +249,7 @@ func (s *softState) installResult(bc m.BuildContext, r app.Result) {
 }
 
 // askModule reviews a module (kind store.ReportReview) or finds out about it before it is
-// installed; the report is shown in a dialog, and kept for its programs' details.
+// installed; the report opens in its window (docs/SPEC.md D44), and is kept for its programs' details.
 func (s *softState) askModule(bc m.BuildContext, module, kind string) {
 	a := s.Widget().app
 	run, noun, title := a.ReviewModule, "A review", "Reviewing "+module
@@ -266,34 +266,6 @@ func (s *softState) askModule(bc m.BuildContext, module, kind string) {
 		return nil, nil
 	})
 	if op != nil {
-		op.onDone = func() { s.showModuleReport(bc, report) }
+		op.onDone = func() { s.openReport(report) }
 	}
-}
-
-// showModuleReport shows the report of a module in a dialog.
-func (s *softState) showModuleReport(bc m.BuildContext, r app.Report) {
-	m.ShowDialog[any](bc, func(bc m.BuildContext) m.Widget {
-		t := m.ThemeOf(bc)
-		rows := []m.Widget{m.NewText(app.ReportHeader(r, "", app.WhenWords(r.CreatedAt, s.Widget().opts.Now())),
-			m.TextOpts{Style: t.TextTheme.BodySmall.CopyWith(m.TextStyleOpts{Color: m.Some(t.ColorScheme.OnSurfaceVariant())})})}
-		switch {
-		case r.Review != nil:
-			rows = append(rows, s.buildReview(bc, *r.Review)...)
-		case r.About != nil:
-			for _, l := range app.AboutLines(*r.About) {
-				rows = append(rows, m.NewText(l, m.TextOpts{Style: t.TextTheme.BodyMedium}))
-			}
-		}
-		heading := "Review"
-		if r.Kind == store.ReportAbout {
-			heading = "About"
-		}
-		return m.NewAlertDialog(m.AlertDialogOpts{
-			Title: m.NewText(heading),
-			Content: m.NewSizedBox(m.NewSelectionArea(m.NewSingleChildScrollView(
-				m.NewColumn(rows, m.ColumnOpts{CrossAxisAlignment: m.CrossAxisAlignmentStart, MainAxisSize: m.MainAxisSizeMin}))),
-				m.SizedBoxOpts{Width: m.Some(520.0), Height: m.Some(420.0)}),
-			Actions: []m.Widget{m.NewFilledButton(func() { m.NavigatorPop(bc) }, m.NewText("Close"))},
-		})
-	})
 }

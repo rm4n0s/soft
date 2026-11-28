@@ -11,6 +11,7 @@ import (
 	"github.com/rm4n0s/errors"
 	"github.com/rm4n0s/glutter/gluttertest"
 	m "github.com/rm4n0s/glutter/material"
+	"github.com/rm4n0s/glutter/ui"
 	"github.com/rm4n0s/soft/internal/app"
 	"github.com/rm4n0s/soft/internal/app/apptest"
 	"github.com/rm4n0s/soft/internal/core/errtest"
@@ -258,6 +259,51 @@ func TestDetails(t *testing.T) {
 	tap(tester, gluttertest.ByText("lint · v0.9.1")) // a second tap closes them
 	if s.selected != "" {
 		t.Errorf("selected %q after a second tap", s.selected)
+	}
+}
+
+func TestTheDetailsSash(t *testing.T) {
+	tester := testutil.New(t, 900, 600)
+	s := pump(t, tester, fakeWithIcons(t))
+	tap(tester, gluttertest.ByText("Viewer"))
+	testutil.Settle(t, tester, func() bool { return true })
+	sash := gluttertest.ByKey(m.NewValueKey("sash"))
+	// The window is 900 wide: the page beside the rail leaves the list at least 360.
+	most := tester.Size(gluttertest.ByType[*splitView]()).Width - splitSash - listMinWidth
+	tests := []struct {
+		name   string
+		dx     float64
+		width  float64
+		golden string
+	}{
+		{"wider", -60, detailsWidth + 60, ""},
+		{"widest", -2000, most, "details-wide"},
+		{"narrowest", 2000, detailsMinWidth, "details-narrow"},
+	}
+	for _, tt := range tests {
+		tester.Drag(sash, ui.Offset{Dx: tt.dx})
+		tester.PumpAndSettle()
+		if s.detailsWidth != tt.width {
+			t.Errorf("%s: the details are %v wide, want %v", tt.name, s.detailsWidth, tt.width)
+		}
+		if tt.golden != "" {
+			tester.MatchesGolden(tt.golden)
+		}
+	}
+	// The width stays while the app runs: closing and opening the details keeps it.
+	tap(tester, gluttertest.ByTooltip("Close the details"))
+	tap(tester, gluttertest.ByText("Viewer"))
+	split := gluttertest.ByType[*splitView]()
+	if got := tester.TopLeft(split).Dx + tester.Size(split).Width - tester.TopLeft(sash).Dx - splitSash; got != detailsMinWidth {
+		t.Errorf("the details are %v wide when opened again", got)
+	}
+	// A double click gives the first width again.
+	tester.Tap(sash)
+	tester.Pump(50 * time.Millisecond)
+	tester.Tap(sash)
+	tester.PumpAndSettle()
+	if s.detailsWidth != detailsWidth {
+		t.Errorf("the details are %v wide after a double click", s.detailsWidth)
 	}
 }
 

@@ -143,7 +143,7 @@ func TestTheReportWindowsSash(t *testing.T) {
 	sash := gluttertest.ByKey(m.NewValueKey("sash"))
 	tester.Drag(sash, ui.Offset{Dx: 120})
 	tester.PumpAndSettle()
-	if s.listWidth < reportListWidth+100 {
+	if s.listWidth != reportListWidth+120 {
 		t.Errorf("the list is %v wide after the drag", s.listWidth)
 	}
 	tester.Drag(sash, ui.Offset{Dx: -2000})
@@ -181,26 +181,15 @@ func TestOpenAReportInAWindow(t *testing.T) {
 	fake := fakeWithIcons(t)
 	fake.SetReports([]app.Report{apptest.Review("viewer")})
 	tester := testutil.New(t, 900, 1100)
-	// The window manager that Run puts above the app.
-	tester.PumpWidget(m.NewWindowManager(NewSoft(fake, Options{Now: func() time.Time { return apptest.Now }, Version: testVersion})))
-	s := state(tester)
-	testutil.Settle(t, tester, func() bool { return !s.reading && s.loaded })
+	s := pump(t, tester, fake)
 	openDetails(t, tester, s, "Viewer")
 	testutil.Settle(t, tester, func() bool { return len(s.reports["viewer"]) == 1 })
-	tap(tester, gluttertest.ByText("Open in a window"))
+	tap(tester, gluttertest.ByText("Open review"))
 	if tester.Exists(gluttertest.ByText("The report window cannot be opened.")) {
 		t.Fatal("the window could not be opened")
 	}
-	tap(tester, gluttertest.ByText("Open in a window")) // the open window is brought back, not opened twice
-	var open []string
-	for _, w := range tester.Windows() {
-		if !w.Destroyed {
-			open = append(open, w.Title)
-		}
-	}
-	if !slices.Equal(open, []string{"Review of viewer v1.0.0"}) {
-		t.Errorf("windows %q", open)
-	}
+	tap(tester, gluttertest.ByText("Open review")) // the open window is brought back, not opened twice
+	opened(t, tester, "Review of viewer v1.0.0")
 	if len(s.reportWindows) != 1 {
 		t.Errorf("%d report windows are kept", len(s.reportWindows))
 	}

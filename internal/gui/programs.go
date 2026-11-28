@@ -35,11 +35,15 @@ func (s *softState) buildPrograms(bc m.BuildContext) m.Widget {
 			return s.programRow(bc, s.programs[i])
 		}, m.ListViewOpts{ItemCount: m.Some(len(s.programs)), Padding: m.NewEdgeInsetsSymmetric(8, 0)})
 		if details := s.buildDetails(bc); details != nil {
-			content = m.NewRow([]m.Widget{
-				m.NewExpanded(content),
-				m.NewVerticalDivider(m.VerticalDividerOpts{Width: m.Some(1.0)}),
-				details,
-			}, m.RowOpts{CrossAxisAlignment: m.CrossAxisAlignmentStretch})
+			width := s.detailsWidth
+			if width == 0 {
+				width = detailsWidth
+			}
+			content = &splitView{
+				left: content, right: details, fixedRight: true,
+				width: width, initial: detailsWidth, minFixed: detailsMinWidth, minOther: listMinWidth,
+				onWidth: func(w float64) { s.SetState(func() { s.detailsWidth = w }) },
+			}
 		}
 	}
 	header := []m.Widget{m.NewText("Programs", m.TextOpts{Style: t.TextTheme.HeadlineSmall})}
@@ -137,6 +141,24 @@ func (s *softState) buildProgress(bc m.BuildContext) m.Widget {
 		m.ContainerOpts{Color: m.Some(t.ColorScheme.SurfaceContainer())})
 }
 
+// stateBadge is the state of a program as a small coloured badge: an update to install, a file
+// that is missing, or the others in a quiet colour.
+func stateBadge(bc m.BuildContext, st app.State, words string) m.Widget {
+	t := m.ThemeOf(bc)
+	bg, fg := t.ColorScheme.SurfaceContainerHighest(), t.ColorScheme.OnSurfaceVariant()
+	switch st {
+	case app.Outdated:
+		bg, fg = t.ColorScheme.PrimaryContainer(), t.ColorScheme.OnPrimaryContainer()
+	case app.Missing:
+		bg, fg = t.ColorScheme.ErrorContainer(), t.ColorScheme.OnErrorContainer()
+	}
+	return m.NewContainer(m.NewText(words, m.TextOpts{Style: t.TextTheme.LabelMedium.CopyWith(m.TextStyleOpts{Color: m.Some(fg)})}),
+		m.ContainerOpts{
+			Padding:    m.NewEdgeInsetsSymmetric(2, 8),
+			Decoration: m.NewBoxDecoration(m.BoxDecorationOpts{Color: m.Some(bg), BorderRadius: m.NewBorderRadiusCircular(8)}),
+		})
+}
+
 // counts says how many programs there are and how many can be updated.
 func counts(programs []listed) string {
 	updates := 0
@@ -175,26 +197,19 @@ func (s *softState) message(bc m.BuildContext, icon m.IconData, title, text stri
 	}, m.ColumnOpts{MainAxisSize: m.MainAxisSizeMin})))
 }
 
-// programRow is a row of the list: the icon, the menu name and the program's name, the version,
-// the state, and the buttons Update (when outdated or missing) and Remove. A tap selects it.
+// programRow is a row of the list: the icon, the whole menu name, the program's name and version
+// with the state as a coloured badge, and the buttons Update (when outdated or missing), Open and
+// Remove. A tap selects it.
 func (s *softState) programRow(bc m.BuildContext, p listed) m.Widget {
 	t := m.ThemeOf(bc)
-	subtitle := safe(p.Name) + " · " + safe(p.Version)
+	subtitle := []m.Widget{m.NewText(safe(p.Name)+" · "+safe(p.Version), m.TextOpts{Style: t.TextTheme.BodyMedium.CopyWith(m.TextStyleOpts{Color: m.Some(t.ColorScheme.OnSurfaceVariant())})})}
 	trailing := []m.Widget{}
 	st := app.ProgramState(p.Program)
 	if words := app.ProgramStateWords(p.Program); words != "" {
-		color := t.ColorScheme.OnSurfaceVariant()
-		switch st {
-		case app.Outdated:
-			color = t.ColorScheme.Primary()
-		case app.Missing:
-			color = t.ColorScheme.Error()
-		}
-		trailing = append(trailing, m.NewText(safe(words), m.TextOpts{Style: t.TextTheme.LabelLarge.CopyWith(m.TextStyleOpts{Color: m.Some(color)})}))
+		subtitle = append(subtitle, stateBadge(bc, st, safe(words)))
 	}
 	if st == app.Outdated || st == app.Missing {
-		trailing = append(trailing, m.NewSizedBox(nil, m.SizedBoxOpts{Width: m.Some(12.0)}),
-			m.NewFilledButtonTonal(s.idle(func() { s.update(bc, []string{p.Name}) }), m.NewText("Update")))
+		trailing = append(trailing, m.NewFilledButtonTonal(s.idle(func() { s.update(bc, []string{p.Name}) }), m.NewText("Update")))
 	}
 	trailing = append(trailing, m.NewSizedBox(nil, m.SizedBoxOpts{Width: m.Some(4.0)}),
 		m.NewIconButton(func() { s.open(bc, p.Name) }, m.NewIcon(m.Icons.OpenInNew()), m.IconButtonOpts{Tooltip: "Open " + title(p)}),
@@ -202,8 +217,8 @@ func (s *softState) programRow(bc m.BuildContext, p listed) m.Widget {
 	name := p.Name
 	return m.NewListTile(m.ListTileOpts{
 		Leading:        programIcon(bc, p, 40),
-		Title:          m.NewText(title(p), m.TextOpts{MaxLines: m.Some(1), Overflow: m.TextOverflowEllipsis}),
-		Subtitle:       m.NewText(subtitle, m.TextOpts{MaxLines: m.Some(1), Overflow: m.TextOverflowEllipsis}),
+		Title:          m.NewText(title(p), m.TextOpts{MaxLines: m.Some(2), Overflow: m.TextOverflowEllipsis}),
+		Subtitle:       m.NewPadding(m.NewEdgeInsetsFromLTRB(0, 2, 0, 0), m.NewWrap(subtitle, m.WrapOpts{Spacing: 8, RunSpacing: 4, CrossAxisAlignment: m.WrapCrossAlignmentCenter})),
 		Trailing:       m.NewRow(trailing, m.RowOpts{MainAxisSize: m.MainAxisSizeMin}),
 		ContentPadding: m.NewEdgeInsetsFromLTRB(24, 0, 12, 0),
 		Selected:       s.selected == name,

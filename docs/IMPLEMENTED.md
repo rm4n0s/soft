@@ -666,3 +666,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: `docs/implemented-proof-images/12.1-report-window.png` (golden)
 - **Manual checks**: none
 - **Glutter issues**: none
+
+## Step 12.2: The details panel
+- **Date**: 2026-11-28
+- **Branch**: feat/step-12.2-details
+- **Summary**: the details beside the list are a `splitView`: 340 wide at first, at least 280, and at least 360 left to the list; the width the sash gives stays while the app runs, and a double click gives the first again. The sash now follows the pointer from where it was pressed (`DragStartBehaviorDown`) and adds each move to the last, so moves that come before the next build are not lost (in the report window too). A kept report is a card: the kind and the verdict chip, the header, the summary cut to three lines, the counts by severity as coloured badges ("No findings." for none), "Open review" or "Open about", and "Review again…" or "Ask again…", which stand for the buttons above for a kind with a report. A review or about that ends opens its window; Discover's report of a module opens the window instead of a dialog. The rows of the list keep the whole menu name (two lines at most), the state a coloured badge beside the name and version. Tests put a `WindowManager` above the app, as `Run` does.
+- **Decisions**: the spec's §16.1 says how the rows show the state and that the card's "again" buttons stand for those above.
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests as a release build, error tags).
+- **Tests**: `TestTheDetailsSash` (wider, the widest and narrowest bounds, kept when the details are opened again, a double click) with the goldens `details-wide` and `details-narrow`; `TestAReviewFromTheDetails` and `TestAboutFromTheDetails` (the card's counts, the window opened at the end) with the goldens `review-details`, `review-details-dark` and `about-details`; `TestAReviewFromDiscover` (the window opened); `TestOpenAReportInAWindow` ("Open review"); `TestTheReportWindowsSash` (the exact width). The list's goldens with the badges were looked at: `programs`, `programs-dark`, `programs-soft-banner`, `details`, `open-row`, `install-done`, `install-dialog`, `install-dialog-filled`, `pick`, `pick-dark`, `remove-dialog`, `progress`, `progress-output`, `failure`, `failure-details`, `failure-copied`, `quit-question`, `review-question`, `review-question-dark`.
+- **Proof**: `docs/implemented-proof-images/12.2-details.png` (golden)
+- **Manual checks**: none
+- **Glutter issues**: new entry "A golden of one window while others are open" in docs/GLUTTER-ISSUES.md (`MatchesGolden` renders the last scene of any view; the tests close the report windows before a golden of the main window)

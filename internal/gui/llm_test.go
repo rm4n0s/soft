@@ -2,6 +2,7 @@ package gui
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -51,9 +52,9 @@ func TestAReviewFromTheDetails(t *testing.T) {
 			settle(t, tester, s)
 			calls(t, fake, "Review viewer")
 			finds(t, tester, "Concerns")
-			finds(t, tester, "MEDIUM  Sends crash reports")
-			finds(t, tester, "report.go:41")
-			tester.MatchesGolden("review-details" + suffix)
+			finds(t, tester, "1 medium")
+			opened(t, tester, "Review of viewer v1.0.0")
+			mainGolden(t, tester, s, "review-details"+suffix)
 		})
 	}
 }
@@ -69,9 +70,9 @@ func TestAboutFromTheDetails(t *testing.T) {
 	tester.Tap(gluttertest.ByText("Send")) // the operation runs: its progress bar never settles
 	settle(t, tester, s)
 	calls(t, fake, "About viewer")
-	finds(t, tester, "Developer: Someone (a person)")
-	finds(t, tester, "  https://example.com/someone/viewer")
-	tester.MatchesGolden("about-details")
+	finds(t, tester, "A small program that does one thing well.")
+	opened(t, tester, "About viewer v1.0.0")
+	mainGolden(t, tester, s, "about-details")
 }
 
 func TestCancelSendsNothing(t *testing.T) {
@@ -241,4 +242,18 @@ func TestAKeyringThatFails(t *testing.T) {
 	testutil.Settle(t, tester, func() bool {
 		return tester.Exists(gluttertest.ByText(app.Message(errors.New(app.TagModelNotChosen, ""))))
 	})
+}
+
+// opened checks that the report windows open are the ones titled.
+func opened(t *testing.T, tester *gluttertest.Tester, titles ...string) {
+	t.Helper()
+	var open []string
+	for _, w := range tester.Windows() {
+		if !w.Destroyed {
+			open = append(open, w.Title)
+		}
+	}
+	if !slices.Equal(open, titles) {
+		t.Errorf("windows %q, want %q", open, titles)
+	}
 }

@@ -471,15 +471,7 @@ func verdictChip(bc m.BuildContext, verdict string) m.Widget {
 // severityBadge is the severity of a finding as a small coloured badge.
 func severityBadge(bc m.BuildContext, severity string) m.Widget {
 	t := m.ThemeOf(bc)
-	bg, fg := t.ColorScheme.SurfaceContainerHighest(), t.ColorScheme.OnSurfaceVariant()
-	switch severity {
-	case "critical", "high":
-		bg, fg = t.ColorScheme.ErrorContainer(), t.ColorScheme.OnErrorContainer()
-	case "medium":
-		bg, fg = t.ColorScheme.TertiaryContainer(), t.ColorScheme.OnTertiaryContainer()
-	case "low":
-		bg, fg = t.ColorScheme.SecondaryContainer(), t.ColorScheme.OnSecondaryContainer()
-	}
+	bg, fg := severityColors(t, severity)
 	return m.NewContainer(m.NewText(strings.ToUpper(severity), m.TextOpts{Style: t.TextTheme.LabelSmall.CopyWith(m.TextStyleOpts{Color: m.Some(fg)})}),
 		m.ContainerOpts{
 			Width:      m.Some(70.0),
@@ -487,4 +479,17 @@ func severityBadge(bc m.BuildContext, severity string) m.Widget {
 			Padding:    m.NewEdgeInsetsSymmetric(3, 6),
 			Decoration: m.NewBoxDecoration(m.BoxDecorationOpts{Color: m.Some(bg), BorderRadius: m.NewBorderRadiusCircular(8)}),
 		})
+}
+
+// severityColors are the background and text colours of a severity.
+func severityColors(t *m.ThemeData, severity string) (bg, fg m.Color) {
+	switch severity {
+	case "critical", "high":
+		return t.ColorScheme.ErrorContainer(), t.ColorScheme.OnErrorContainer()
+	case "medium":
+		return t.ColorScheme.TertiaryContainer(), t.ColorScheme.OnTertiaryContainer()
+	case "low":
+		return t.ColorScheme.SecondaryContainer(), t.ColorScheme.OnSecondaryContainer()
+	}
+	return t.ColorScheme.SurfaceContainerHighest(), t.ColorScheme.OnSurfaceVariant()
 }

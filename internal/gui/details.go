@@ -5,8 +5,13 @@ import (
 	"github.com/rm4n0s/soft/internal/app"
 )
 
-// detailsWidth is the width of the details pane beside the list.
-const detailsWidth = 320.0
+// The widths of the details pane beside the list (docs/SPEC.md §16.1): its first, its least, and
+// the least that the sash leaves to the list.
+const (
+	detailsWidth    = 340.0
+	detailsMinWidth = 280.0
+	listMinWidth    = 360.0
+)
 
 // buildDetails builds the details of the selected program beside the list; nil when none is
 // selected or it is no longer in the list.
@@ -72,9 +77,8 @@ func (s *softState) buildDetails(bc m.BuildContext) m.Widget {
 		}
 	}
 	rows = append(rows, s.buildReports(bc, *p)...)
-	return m.NewSizedBox(m.NewSelectionArea(m.NewSingleChildScrollView(m.NewPadding(m.NewEdgeInsetsAll(16),
-		m.NewColumn(rows, m.ColumnOpts{CrossAxisAlignment: m.CrossAxisAlignmentStart})))),
-		m.SizedBoxOpts{Width: m.Some(detailsWidth)})
+	return m.NewSelectionArea(m.NewSingleChildScrollView(m.NewPadding(m.NewEdgeInsetsAll(16),
+		m.NewColumn(rows, m.ColumnOpts{CrossAxisAlignment: m.CrossAxisAlignmentStart}))))
 }
 
 // title is how a program is called in the window: its menu name, else its name.

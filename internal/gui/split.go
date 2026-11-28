@@ -3,6 +3,7 @@ package gui
 import (
 	"math"
 
+	"github.com/rm4n0s/glutter/gestures"
 	m "github.com/rm4n0s/glutter/material"
 	"github.com/rm4n0s/glutter/services"
 )
@@ -29,6 +30,7 @@ func (v *splitView) Build(bc m.BuildContext) m.Widget {
 	return m.NewLayoutBuilder(func(bc m.BuildContext, c m.BoxConstraints) m.Widget {
 		room := c.MaxWidth - splitSash
 		width := clampWidth(v.width, v.minFixed, room-v.minOther)
+		current := width
 		t := m.ThemeOf(bc)
 		sash := m.NewMouseRegion(
 			m.NewGestureDetector(
@@ -40,11 +42,15 @@ func (v *splitView) Build(bc m.BuildContext) m.Widget {
 						if v.fixedRight {
 							dx = -dx
 						}
-						v.onWidth(clampWidth(width+dx, v.minFixed, room-v.minOther))
+						// Several moves can come before the next build: each adds to the last.
+						current = clampWidth(current+dx, v.minFixed, room-v.minOther)
+						v.onWidth(current)
 					},
 					OnDoubleTap: func() { v.onWidth(v.initial) },
-					// The whole sash takes the pointer, not only its line.
-					Behavior: m.HitTestBehaviorOpaque,
+					// The whole sash takes the pointer, not only its line, and the line follows the
+					// pointer from where it was pressed.
+					Behavior:          m.HitTestBehaviorOpaque,
+					DragStartBehavior: gestures.DragStartBehaviorDown,
 				}),
 			m.MouseRegionOpts{Key: m.NewValueKey("sash"), Cursor: services.SystemMouseCursors.ResizeLeftRight, HoldCursorWhilePressed: true})
 		fixed := func(w m.Widget) m.Widget { return m.NewSizedBox(w, m.SizedBoxOpts{Width: m.Some(width)}) }

@@ -13,6 +13,7 @@ import (
 	"github.com/rm4n0s/errors"
 	"github.com/rm4n0s/glutter/gluttertest"
 	m "github.com/rm4n0s/glutter/material"
+	"github.com/rm4n0s/glutter/ui"
 	"github.com/rm4n0s/soft/internal/app"
 	"github.com/rm4n0s/soft/internal/app/apptest"
 	"github.com/rm4n0s/soft/internal/core/manifest"
@@ -56,7 +57,8 @@ func fakeWithIcons(t *testing.T) *apptest.Fake {
 // pump shows the app over fake and waits until it has read the list.
 func pump(t *testing.T, tester *gluttertest.Tester, fake *apptest.Fake) *softState {
 	t.Helper()
-	tester.PumpWidget(NewSoft(fake, Options{Now: func() time.Time { return apptest.Now }, Version: testVersion}))
+	// The window manager that Run puts above the app, for the report windows.
+	tester.PumpWidget(m.NewWindowManager(NewSoft(fake, Options{Now: func() time.Time { return apptest.Now }, Version: testVersion})))
 	var s *softState
 	testutil.Settle(t, tester, func() bool {
 		s = state(tester)
@@ -165,4 +167,21 @@ func TestTheWindowIsTheMenuEntrysWindow(t *testing.T) {
 	if wi.Name != AppID || len(wi.Images) != 3 || wi.Validate() != nil {
 		t.Errorf("window icon %q with %d pictures: %v", wi.Name, len(wi.Images), wi.Validate())
 	}
+}
+
+// mainGolden closes the report windows, as their user would, and compares the main window with
+// a golden. Glutter: MatchesGolden renders the last scene drawn, and each frame draws every view,
+// the report windows after the main one; it should render the implicit view's last scene, or
+// take the view (docs/GLUTTER-ISSUES.md).
+func mainGolden(t *testing.T, tester *gluttertest.Tester, s *softState, name string) {
+	t.Helper()
+	for _, w := range s.reportWindows {
+		w.controller.Destroy()
+	}
+	tester.PumpAndSettle()
+	all, main := tester.Scenes(), tester.ViewScenes(ui.ImplicitViewID)
+	if len(main) == 0 || all[len(all)-1] != main[len(main)-1] {
+		t.Fatal("the main window did not draw last")
+	}
+	tester.MatchesGolden(name)
 }

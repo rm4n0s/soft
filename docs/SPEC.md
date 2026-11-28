@@ -656,7 +656,7 @@ Material 3, light and dark (`ui.theme`), one window (900×600 at first, at least
 
 ### 16.1 Programs
 
-- The list of installed programs: each row has the program's icon (the file of §11 `desktop_icon`; a placeholder for a program without one), its menu name and program name, its version, its state, and the buttons Update (when outdated or missing) and Remove (asks).
+- The list of installed programs: each row has the program's icon (the file of §11 `desktop_icon`; a placeholder for a program without one), its whole menu name (two lines at most) and program name, its version, its state as a coloured badge, and the buttons Update (when outdated or missing) and Remove (asks).
 - A bar above the list: "Install…" (a dialog with one field, `<package>[@<version>]`, and a switch "Without a menu entry"), "Check for updates", "Update all" (enabled when something is outdated).
 - Selecting a row shows the program's details beside or below the list: package, module, query, times, files.
 - While an operation runs: a progress line with the stage, the last lines of the Go command's output in a panel that can be opened, and a Cancel button. One operation at a time; the buttons that start another are disabled.
@@ -664,7 +664,7 @@ Material 3, light and dark (`ui.theme`), one window (900×600 at first, at least
 - An empty list says how to install the first program.
 - Each row and the details have **Open** (§12.7).
 - Installing a module asks which programs in a dialog with a checkbox for each (its icon when the `soft.toml` names one, its name, `id` and comment), apps first (§12.1).
-- The details have "Review the code…" and "About…" (§12.5, §12.6): a dialog says what will be sent and asks; the operation runs like the others, with Cancel. The details show a card of the kept report (the verdict as a coloured chip, the summary cut to three lines, the counts by severity) with "Open review" or "Open about".
+- The details have "Review the code…" and "About…" (§12.5, §12.6): a dialog says what will be sent and asks; the operation runs like the others, with Cancel. The details show a card of the kept report (the verdict as a coloured chip, the summary cut to three lines, the counts by severity) with "Open review" or "Open about", and "Review again…" or "Ask again…", which stand for the buttons above for a kind that has a report. A review or about that ends, of a program or of a module on Discover, opens its window.
 - **The report window** (D44): a report opens in a window of its own, titled "Review of viewer v1.0.0", when a review or about ends and on "Open review"; one window per report, brought back when it is open, closed with the app. A header has the verdict chip, the model, the date, what was sent and "Copy all"; filter chips by severity; the list of the report's parts (Summary, each finding with its severity badge, title and place, What was sent; for about: Summary, License and platforms, Needs, Developer, Sources, What was sent) beside the part selected, each side scrolling on its own and a sash between them; ↑/↓ move in the list; "Copy" copies the part. Every text of the window can be selected; what is copied is made safe as what is shown.
 - **The sash.** The details panel beside the list is as wide as its sash makes it, within bounds, for as long as the app runs; a double click on the sash gives it its first width.
 

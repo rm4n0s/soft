@@ -156,10 +156,8 @@ func TestAReviewFromDiscover(t *testing.T) {
 	askFor(t, tester, "Review…")
 	finds(t, tester, "Review the code of example.org/notes?")
 	tester.Tap(gluttertest.ByText("Send"))
-	testutil.Settle(t, tester, func() bool { return s.op == nil && tester.Exists(gluttertest.ByText("Close")) })
-	finds(t, tester, "Review of example.org/notes v1.0.0, by Claude Opus 5.5, 2026-11-27 12:00 UTC (just now)")
-	finds(t, tester, "MEDIUM  Sends crash reports")
-	tap(tester, gluttertest.ByText("Close"))
+	testutil.Settle(t, tester, func() bool { return s.op == nil && len(s.reportWindows) == 1 })
+	opened(t, tester, "Review of example.org/notes v1.0.0") // the report opens in its window
 	if s.page != pageDiscover {
 		t.Errorf("page %d after the report", s.page)
 	}

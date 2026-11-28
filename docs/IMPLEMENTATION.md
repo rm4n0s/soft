@@ -544,7 +544,7 @@ The user, 2026-11-28: "Can you also make it install soft-app to iOS?", then "Ok 
 ### Step 17.4: The operations and the command line
 - **Read**: SPEC §12, §13, §14, §23.4–23.6.
 - **Tasks**: `IOSDevices`, `IOSApps`, `IOSInstall` (the order of §23.4, the question), `IOSCheck` (versions and profile ends), `IOSUpdate` (renewals), `IOSRemove`, `IOSOpen`, `IOSTeam`; their sentences. `soft ios devices|install|list|update|remove|open|team`; the picker for a module (its `[[app]]` entries with `ios`).
-- **Tests**: over fakes of the devices and the tools: an install on a device and on a Simulator with its question (yes, no, `--yes`, no terminal), an app of somebody else refused before the build, a shut-down Simulator booted after the question, no device, two, an unpaired one, Developer Mode off; check without the device, an app expiring and one expired; an update that renews; a remove of an app already gone; Open of an expired app refused; the `soft` goldens.
+- **Tests**: over fakes of the devices and the tools: an install on a device and on a Simulator with its question (yes, no, `--yes`, no terminal), an app of somebody else refused before the build, a shut-down Simulator booted after the question, no device, two, an unpaired one, Developer Mode off; check without the device, an app expiring and one expired; an update that renews; a remove of an app already gone; Open of an expired app refused; Open refused because the developer is not trusted yet (`IOSLaunchUntrusted`, from devicectl's recorded answer); the `soft` goldens.
 - **Proof** (G): `17.4-ios.txt` (the goldens of `soft ios`).
 
 ### Step 17.5: The TUI

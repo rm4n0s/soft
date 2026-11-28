@@ -165,7 +165,9 @@ func main() {
 // glutterFiles are the files of the fake Glutter module.
 func glutterFiles() map[string]string {
 	return map[string]string{
-		"go.mod":                          "module " + GlutterModule + "\n\ngo 1.21\n",
+		// A replace directive, as the real Glutter has (docs/SPEC.md D55): go run <tool>@<version>
+		// refuses such a module, so the tools must run inside the application's module.
+		"go.mod":                          "module " + GlutterModule + "\n\ngo 1.21\n\nreplace example.com/typesetting => ./third_party/typesetting\n",
 		"foundation/foundation.go":        "package foundation\n\n// Version says that this is a fake.\nconst Version = \"fake\"\n",
 		"cmd/glutter-android/main.go":     fakeGlutterAndroid,
 		"cmd/glutter-android/README.fake": "The fake glutter-android of Soft's tests.\n",

@@ -754,3 +754,15 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: none (the step has no proof item)
 - **Manual checks**: none
 - **Glutter issues**: one fixed (a golden of one window while others are open); none new
+
+## Step 17.1: The tools run inside the module, the manifest's `ios` and the database version 6
+- **Date**: 2026-11-28
+- **Branch**: feat/step-17.1-ios-manifest-store
+- **Summary**: `gotool.RunTool` runs `go run -mod=mod <tool> <args>` in the copy of the module (D55) for `glutter-android`, `gomobile` and the new `glutter-ios` (`ToolGlutterIOS`): `go run tool@version` refuses a module with a `replace` directive, which Glutter v1.17.16 has, so the Android build failed with Glutter's own tool. `manifest`: the platform `ios`; an `[[app]]` for it needs an `id` (`ManifestIOSIDMissing`) that is a bundle identifier (`ManifestIOSIDInvalid`). `store` version 6: the table `ios_apps`, brought from version 5 in one transaction, with `PutIOSApp`, `RemoveIOSApp`, `IOSApps`, `IOSDevices` and `SetIOSChecked` (a Simulator's app has no team and no end, a device's has both). The setting `ios.team` (ten characters of `A-Z 0-9`, or empty), which `soft settings` and `tsoft` show as "Apple team". The spec gained `IOSLaunchUntrusted` (§23.5), from the real iPhone's first launch of an app of a free team.
+- **Decisions**: D53, D55.
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests as a release build, error tags).
+- **Tests**: `TestRealGoForAndroid` (the fixture Glutter has a `replace`; `go run tool@version` is refused with "replace directives", `RunTool` builds); the `ios` cases of `TestRefusals` and `TestPlatforms`; `TestVersion5IsBroughtTo6`, `TestAnIOSDevicesApps`, `TestIOSFailures`; `TestTheTeamSetting`; the goldens `Golden-settings` (soft) and the settings pages of `tsoft` (`settings*`, `key-*`, `text-*`) were looked at: the new row "Apple team".
+- **Proof**: none (the step has no proof item)
+- **Manual checks**: none
+- **Glutter issues**: none
+

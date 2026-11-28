@@ -117,6 +117,8 @@ func SettingText(key string) (label, explanation string) {
 		return "Language model", "The Claude model of reviews and about. With none, nothing is sent."
 	case settings.TerminalCommand:
 		return "Terminal", "Opens command-line programs, such as wezterm start --; empty finds one."
+	case settings.IOSTeam:
+		return "Apple team", "Signs apps for iPhones and iPads; empty reads it from Xcode's certificate."
 	}
 	return key, ""
 }

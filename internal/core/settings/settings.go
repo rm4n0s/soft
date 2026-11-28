@@ -5,6 +5,7 @@ package settings
 
 import (
 	"encoding/json"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -32,7 +33,10 @@ const (
 	UITheme       = "ui.theme"
 	// TerminalCommand is the terminal that opens command-line programs (docs/SPEC.md §12.7).
 	TerminalCommand = "terminal.command"
-	LLMModel        = "llm.model"
+	// IOSTeam is the Apple development team that signs a build for an iOS device (docs/SPEC.md
+	// §23.3); empty takes it from the keychain's Apple Development certificates.
+	IOSTeam  = "ios.team"
+	LLMModel = "llm.model"
 	// LastCheck is when a check that updates.check started last ran; it is kept with the
 	// settings and is not shown as one.
 	LastCheck = "updates.lastCheck"
@@ -91,7 +95,14 @@ type Def struct {
 	Choices []string
 	// DesktopOnly says that only the desktop app uses it.
 	DesktopOnly bool
+	// Pattern, when set, is what a KindText value other than the empty one must match; Want
+	// says it in words.
+	Pattern *regexp.Regexp
+	Want    string
 }
+
+// teamPattern is an Apple development team: ten characters of A-Z and 0-9.
+var teamPattern = regexp.MustCompile(`^[A-Z0-9]{10}$`)
 
 // Schema returns the settings in the order the UIs show them.
 func Schema() []Def {
@@ -102,6 +113,7 @@ func Schema() []Def {
 		{Key: NotifyUpdates, Kind: KindBool, Default: true, DesktopOnly: true},
 		{Key: UITheme, Kind: KindChoice, Default: ThemeSystem, Choices: []string{ThemeSystem, ThemeLight, ThemeDark}, DesktopOnly: true},
 		{Key: TerminalCommand, Kind: KindText, Default: ""},
+		{Key: IOSTeam, Kind: KindText, Default: "", Pattern: teamPattern, Want: "ten characters of A-Z and 0-9, or nothing"},
 		{Key: LLMModel, Kind: KindChoice, Default: ModelNone, Choices: []string{ModelNone, ModelOpus, ModelSonnet, ModelHaiku, ModelFable}},
 	}
 }
@@ -134,7 +146,8 @@ func (d Def) valid(value any) bool {
 		}
 	case KindText:
 		s, ok := value.(string)
-		return ok && utf8.ValidString(s) && utf8.RuneCountInString(s) <= MaxTextRunes && !sanitize.HasUnsafe(s) && !strings.ContainsAny(s, "\t\n\r")
+		return ok && utf8.ValidString(s) && utf8.RuneCountInString(s) <= MaxTextRunes && !sanitize.HasUnsafe(s) && !strings.ContainsAny(s, "\t\n\r") &&
+			(d.Pattern == nil || s == "" || d.Pattern.MatchString(s))
 	}
 	return false
 }
@@ -185,6 +198,9 @@ func Parse(key, text string) (any, error) {
 			want = strings.Join(def.Choices, ", ")
 		case KindText:
 			want = "one line of at most 200 characters"
+			if def.Want != "" {
+				want = def.Want
+			}
 		}
 		return nil, errors.New(TagTextInvalid, "the value does not fit the setting", "key", key, "value", text, "want", want)
 	}

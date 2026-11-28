@@ -57,6 +57,8 @@ const (
 	TagTooManyPlatforms     = "ManifestTooManyPlatforms"
 	TagAndroidIDMissing     = "ManifestAndroidIDMissing"
 	TagAndroidIDInvalid     = "ManifestAndroidIDInvalid"
+	TagIOSIDMissing         = "ManifestIOSIDMissing"
+	TagIOSIDInvalid         = "ManifestIOSIDInvalid"
 	TagTooManyPermissions   = "ManifestTooManyPermissions"
 	TagPermissionInvalid    = "ManifestPermissionInvalid"
 )
@@ -90,11 +92,18 @@ const (
 	PlatformMacOS = "macos"
 	// PlatformAndroid is a phone: the application can be built into an APK (docs/SPEC.md §21).
 	PlatformAndroid = "android"
+	// PlatformIOS is an iPhone, an iPad or the iOS Simulator: the application can be built into an
+	// iOS app (docs/SPEC.md §23).
+	PlatformIOS = "ios"
 )
 
 // validAndroidID matches an Android application ID: two parts or more separated by ".", each
 // starting with a letter and made of letters, digits and "_".
 var validAndroidID = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$`)
+
+// validBundleID matches a bundle identifier: two parts or more separated by ".", none empty,
+// made of letters, digits and "-", none starting with "-" (docs/SPEC.md §8.3).
+var validBundleID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]*(\.[A-Za-z0-9][A-Za-z0-9-]*)+$`)
 
 // validPermission matches an Android permission's name.
 var validPermission = regexp.MustCompile(`^[A-Za-z0-9._]+$`)
@@ -125,7 +134,7 @@ type App struct {
 	WMClass string
 	// Icons are the icon files, absolute paths inside the module's folder, sorted.
 	Icons []string
-	// Platforms are where it runs, among PlatformLinux, PlatformMacOS and PlatformAndroid, in the
+	// Platforms are where it runs, among PlatformLinux, PlatformMacOS, PlatformAndroid and PlatformIOS, in the
 	// manifest's order; [Computer] when the manifest does not say.
 	Platforms []string
 	// AndroidPermissions are the permissions its APK asks for; only with PlatformAndroid.
@@ -316,7 +325,8 @@ func readApp(moduleDir, modulePath string, i int, t toml.Table) (App, []Warning,
 
 // readPlatforms reads platforms and android-permissions of the n-th [[app]] into app, whose id
 // was given (hasID) or is the program's name: an unknown platform is left out with a warning, and
-// an application for Android needs an Android application ID and checked permissions.
+// an application for Android needs an Android application ID and checked permissions, and one for
+// iOS a bundle identifier.
 func readPlatforms(app *App, t toml.Table, n int, hasID bool) ([]Warning, error) {
 	var warnings []Warning
 	names, err := listField(t, n, "platforms")
@@ -332,10 +342,19 @@ func readPlatforms(app *App, t toml.Table, n int, hasID bool) ([]Warning, error)
 	app.Platforms = []string{}
 	for _, p := range names {
 		switch {
-		case p != PlatformLinux && p != PlatformMacOS && p != PlatformAndroid:
+		case p != PlatformLinux && p != PlatformMacOS && p != PlatformAndroid && p != PlatformIOS:
 			warnings = append(warnings, warnf("soft.toml: the platform %q of an [[app]] is not known to this Soft and is left out", p))
 		case !slices.Contains(app.Platforms, p):
 			app.Platforms = append(app.Platforms, p)
+		}
+	}
+	if app.RunsOn(PlatformIOS) {
+		if !hasID {
+			return nil, errors.New(TagIOSIDMissing, "an [[app]] for ios needs an id, its bundle identifier", "app", n)
+		}
+		if len(app.ID) > MaxIDRunes || !validBundleID.MatchString(app.ID) {
+			return nil, errors.New(TagIOSIDInvalid, "the id of an [[app]] for ios must be a bundle identifier: two parts or more separated by ., each made of letters, digits and - and not starting with -",
+				"app", n, "id", app.ID)
 		}
 	}
 	permissions, err := listField(t, n, "android-permissions")

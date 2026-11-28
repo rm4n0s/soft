@@ -12,5 +12,5 @@ Settings  Enter or Space changes the selected one
     Light, dark, or as the system says.
   Terminal                 found by Soft
     Opens command-line programs, such as wezterm start --; …
-  Language model           none
+  Apple team               found by Soft
 ↑↓ move  enter change  esc back

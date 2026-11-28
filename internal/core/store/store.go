@@ -59,7 +59,7 @@ const (
 )
 
 // SchemaVersion is the version of the schema this Soft writes (user_version).
-const SchemaVersion = 5
+const SchemaVersion = 6
 
 // KindGo is the kind of every program: the column kind is kept for kinds to come.
 const KindGo = "go"
@@ -101,8 +101,8 @@ CREATE TABLE settings (
   key   TEXT PRIMARY KEY,
   value TEXT NOT NULL
 ) STRICT, WITHOUT ROWID;
-` + reportsTable + androidAppsTable + profilesTable + `
-PRAGMA user_version = 5;
+` + reportsTable + androidAppsTable + profilesTable + iosAppsTable + `
+PRAGMA user_version = 6;
 `
 
 // reportsTable is the table of the reports by module, which version 3 made of version 2's
@@ -153,6 +153,9 @@ PRAGMA user_version = 4;`,
 	// §22.4).
 	profilesTable + `
 PRAGMA user_version = 5;`,
+	// Version 6 keeps what Soft installed on each iOS device and Simulator (docs/SPEC.md §23).
+	iosAppsTable + `
+PRAGMA user_version = 6;`,
 }
 
 // busyTimeout is how long a busy database is waited for.

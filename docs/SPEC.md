@@ -232,7 +232,7 @@ An argument of install is `<path>[@<version>]`, where `<path>` is a **module** (
 | `Packages(dir)` | `go list -f '{{.ImportPath}} {{.Name}}' ./...` in `dir` (`-mod=readonly`) | the module's packages and which are `main`; it runs nothing of the module (it may download its dependencies) |
 | `Deps(dir, pkg, env)` | `go list -json -deps <pkg>` in `dir` with the given `GOOS`, `GOARCH` and `CGO_ENABLED` | the packages a build compiles and their cgo flags; it runs nothing |
 | `ModFile(dir)` | `go mod edit -json` in `dir` | the module's `go.mod`: its requirements (direct or indirect) and its `replace` directives; it runs nothing of the module |
-| `RunTool(dir, tool, args)` | `go run -mod=mod <tool> <args>` in `dir`, the copy of the module (D55) | what the tool did, at the version the module requires; only the tools of §21.1 and §23.1, whose package paths are Soft's own constants |
+| `RunTool(dir, tool, version, args)` | `go run -mod=mod <tool> <args>` in `dir`, the copy of the module (D55) | what the tool did, at the version the module requires (`version`, which `ToolVersion` read, is checked and kept for the errors); only the tools of §21.1 and §23.1, whose package paths are Soft's own constants |
 
 Each has its own Tag when the command cannot be started, fails, or answers something Soft cannot read.
 
@@ -340,7 +340,7 @@ Everything in a module is hostile (§17). An `[[app]]` is refused, with a Tag fo
 - `id` is 1 to 100 characters of `A-Z a-z 0-9 . _ -`, starts with a letter or a digit and does not end in `.desktop`.
 - every icon path is a path of plain names inside the module (no `..`, not absolute, no backslash), 32 files at most.
 - with `android` in `platforms`: `id` is an Android application ID, 1 to 100 characters, at least two parts separated by `.`, each part starting with a letter and made of `A-Z a-z 0-9 _` (`ManifestAndroidIDInvalid`); each of at most 32 `android-permissions` is 1 to 100 characters of `A-Z a-z 0-9 . _` (`ManifestPermissionInvalid`).
-- with `ios` in `platforms`: `id` is a bundle identifier, 1 to 100 characters of `A-Z a-z 0-9 . -`, at least two parts separated by `.`, none empty, none starting with `-` (`ManifestIOSIDInvalid`).
+- with `ios` in `platforms`: `id` is a bundle identifier, 1 to 100 characters of `A-Z a-z 0-9 . -`, at least two parts separated by `.`, none empty, none starting with `-` (`ManifestIOSIDInvalid`); an `[[app]]` for `ios` without an `id` is `ManifestIOSIDMissing`. An app for both `android` and `ios` meets both rules.
 
 ### 8.4 Without a manifest: the `packaging/` layout
 
@@ -949,7 +949,7 @@ No test, proof or check touches the user's Soft folders, programs folder, menu, 
 - `IOSDevices(ctx)`: the devices and Simulators (§23.2). `IOSApps(ctx, device)`: the device's list from the database (no device needed); with the device available, or the Simulator booted, an app that is no longer there is `missing`.
 - `IOSCheck(ctx, device, names, progress)`: §12.2 over the device's list (the same questions to the Go command, recorded per device), and the ends of the profiles (§23.3); no device needed.
 - `IOSUpdate(ctx, device, names, confirm, progress)`: what the check found, and the apps that are `expiring` or `expired`, installed as §23.4 with their query kept (a renewal keeps the version); the question is asked again and says which are renewals.
-- `IOSOpen(ctx, device, name)`: §12.7 on the device: `devicectl device process launch --device <udid> <id>`; on a Simulator, booted if needed, the Simulator app is opened on it (`open -a Simulator --args -CurrentDeviceUDID <udid>`) and `simctl launch <udid> <id>`. An `expired` app is not opened on a device (`IOSAppExpired`: its sentence says to update it).
+- `IOSOpen(ctx, device, name)`: §12.7 on the device: `devicectl device process launch --device <udid> <id>`; on a Simulator, booted if needed, the Simulator app is opened on it (`open -a Simulator --args -CurrentDeviceUDID <udid>`) and `simctl launch <udid> <id>`. An `expired` app is not opened on a device (`IOSAppExpired`: its sentence says to update it). A device that refuses the launch because the user has not yet trusted the developer, which iOS asks once for each team of a free Apple ID (devicectl's error `FBSOpenApplicationErrorDomain` 3, `Security`), is `IOSLaunchUntrusted`, whose sentence says: on the device, open Settings → General → VPN & Device Management, tap the Apple Development entry and choose Trust, then open the app again. The first install of a team's app on a device says the same after it succeeded.
 - `IOSRemove(ctx, device, names, progress)`: on a device `devicectl device uninstall app --device <udid> <id>`, on a Simulator (booted if needed) `simctl uninstall <udid> <id>`, of an app the device's list holds, then off the list; an app already gone is no error.
 - An app is named by its program's name, or by its bundle identifier when two apps of the device share a name (`IOSNameAmbiguous`).
 

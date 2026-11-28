@@ -188,7 +188,7 @@ func TestInspect(t *testing.T) {
 	g.files["someone/badmod/go.mod"] = "module -toolexec=evil\n"
 	g.files["someone/phone/soft.toml"] = "[[app]]\ncmd = \".\"\nname = \"Phone\"\nid = \"io.example.phone\"\nplatforms = [\"android\", \"linux\"]\n" +
 		"[[app]]\ncmd = \"./cmd/p\"\nname = \"Pocket\"\nid = \"io.example.pocket\"\nplatforms = [\"android\"]\n"
-	g.files["someone/nowhere/soft.toml"] = "[[app]]\ncmd = \".\"\nname = \"Later\"\nplatforms = [\"ios\"]\n"
+	g.files["someone/nowhere/soft.toml"] = "[[app]]\ncmd = \".\"\nname = \"Later\"\nplatforms = [\"windows\"]\n"
 	f := newFixture(t)
 	a := f.open(t, g.options)
 	found, err := a.Search(context.Background(), "", false, 1)

@@ -26,6 +26,9 @@ Every error Tag has a test that asserts its route (CLAUDE.md "Definition of done
 - `StoreAndroidAppsReadFailed`: an error after the last row of a query that started needs the disk to fail in the middle of a read
 - `StoreAndroidDeviceRowInvalid`: `device` and `model` are `TEXT NOT NULL` in a `STRICT` table, and `max(updated_at)` of a group of such rows is one of them, so they always scan into strings
 - `StoreAndroidDevicesReadFailed`: an error after the last row of a query that started needs the disk to fail in the middle of a read
+- `StoreIOSAppsReadFailed`: an error after the last row of a query that started needs the disk to fail in the middle of a read
+- `StoreIOSDeviceRowInvalid`: `device`, `model` and `simulator` are `NOT NULL` in a `STRICT` table, and `max(updated_at)` of a group of such rows is one of them, so they always scan
+- `StoreIOSDevicesReadFailed`: an error after the last row of a query that started needs the disk to fail in the middle of a read
 - `StoreProfileRowInvalid`: `login` is `TEXT` and `token` `INTEGER`, both `NOT NULL`, in a `STRICT` table, so they always scan into a string and an integer
 - `StoreProfilesReadFailed`: an error after the last row of a query that started needs the disk to fail in the middle of a read
 - `ReviewEncodeFailed`: `json.Marshal` of a report holds only strings, numbers and lists of them, which always encode

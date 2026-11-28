@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -144,6 +145,7 @@ func (m *Model) receiveDone(msg doneMsg) tea.Cmd {
 		op.onDone()
 	case msg.err != nil:
 		m.fail(msg.err)
+		m.failedOutput = slices.Clone(op.output)
 		op.addOutput(splitLines(app.Message(msg.err))...)
 	}
 	if m.base == modePhones {

@@ -425,7 +425,7 @@ The user, 2026-11-28: "remove the list of rm4n0s projects and let user add githu
 
 ### Step 11.3: The TUI
 - **Read**: SPEC §15, §22.
-- **Tasks**: Discover shows the profiles above the results; `P` opens the Profiles page: the list, `a` adds, `e` edits (login and token, the token typed hidden), `d` removes (asks), `esc` back. `y` copies the error shown (a failure page, a notice, Discover's failure) to the clipboard (OSC 52), and says so.
+- **Tasks**: Discover shows the profiles above the results; `Ctrl+P` (or `P` in the results) opens the Profiles page: the list, `a` adds, `e` edits (login and token, the token typed hidden), `d` removes (asks), `esc` back. `y` copies the error shown (a failure page, a notice, Discover's failure) to the clipboard (OSC 52), and says so.
 - **Tests**: text goldens of Discover with profiles and with none, of the Profiles page and its forms; the keys over the fake application; the token never drawn; `y` copies `ErrorText`.
 - **Proof** (G): `11.3-profiles.txt` (goldens).
 

@@ -1,0 +1,24 @@
+Discover  GitHub, soft-app repositories
+
+Search:
+Enter searches; Tab: all Go repositories
+No profile: ctrl+p adds a GitHub user or organization to list its apps.
+
+From your profiles: none yet.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+enter search  tab all Go  ctrl+p profiles  esc back

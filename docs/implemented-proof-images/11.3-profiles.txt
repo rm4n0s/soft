@@ -1,0 +1,225 @@
+=== discover-profiles
+Discover  GitHub, soft-app repositories
+
+Search:
+Enter searches; Tab: all Go repositories; ↓ the results
+Profiles: rm4n0s, someone (token) · ctrl+p edits
+
+From your profiles (6 repositories)
+  ★120  rm4n0s/soft  Installs Go applications, with their menu entries
+      Soft (linux)
+  ★12  someone/notes  Writes notes
+      Notes (linux), Sync (linux) · module example.org/notes
+  ★3  someone/tool  A command-line tool
+      no soft.toml
+  ★1  someone/evil
+      soft.toml refused: The module's soft.toml: the cmd of application 1 must …
+  ★0  someone/away
+      cannot be read: GitHub's files cannot be reached. Check the network and t…
+  ★2  someone/old  An old viewer
+      Old (linux) · archived
+
+
+
+
+enter search  tab all Go  ↓ results  ctrl+p profiles  esc back
+=== profiles
+Profiles  the GitHub users and organizations Discover lists
+
+> rm4n0s
+  someone                                 token: private repositories too
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+a add  e edit  d remove  esc back
+=== profiles-add
+Profiles  the GitHub users and organizations Discover lists
+
+Add a profile
+
+  Login: acme
+    a GitHub user's or organization's login, such as rm4n0s
+> Token: ••••••••••••••••█
+    optional: lists the private repositories too; kept in the keyring
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+tab next field  enter save  esc cancel
+=== profiles-edit
+Profiles  the GitHub users and organizations Discover lists
+
+Edit the profile someone
+
+> Login: someone█
+    a GitHub user's or organization's login, such as rm4n0s
+  Token:
+    empty keeps the stored token; a new one replaces it
+  [ ] Remove the stored token
+    space ticks
+
+
+
+
+
+
+
+
+
+
+
+
+
+tab next field  enter save  esc cancel
+=== profiles-remove
+Profiles  the GitHub users and organizations Discover lists
+
+  rm4n0s
+> someone
+  acme                                    token: private repositories too
+
+Remove the profile someone?
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+y remove  n keep
+=== profiles-none
+Profiles  the GitHub users and organizations Discover lists
+
+No profile. a adds a GitHub user or organization: Discover then lists its
+repositories with the topic soft-app, and with a token its private ones too.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+a add  esc back
+=== discover-no-profile
+Discover  GitHub, soft-app repositories
+
+Search:
+Enter searches; Tab: all Go repositories
+No profile: ctrl+p adds a GitHub user or organization to list its apps.
+
+From your profiles: none yet.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+enter search  tab all Go  ctrl+p profiles  esc back
+=== failure-copy
+Soft  5 programs, 1 update available
+
+  NAME    VERSION  STATE                      MENU
+> editor  v2.3.0   up to date                 Editor
+  lint    v0.9.1   pinned
+  notes   v1.2.0   missing                    Notes
+  tool    v0.1.0
+  viewer  v1.0.0   update available (v1.1.0)  Viewer
+
+
+
+
+
+
+
+
+
+
+
+
+
+go install example.com/broken@latest failed.
+  go: example.com/broken: no such module
+y copy the error  l output  ? keys  i install  c check  u update  q quit
+=== discover-failure-copy
+Discover  GitHub, soft-app repositories
+
+Search:
+Enter searches; Tab: all Go repositories
+Profiles: rm4n0s · ctrl+p edits
+
+GitHub's limit of searches is reached until 2026-11-27T12:01:00Z. With a GitHub
+token GitHub allows more: soft github key set.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ctrl+y copy the error  enter search  tab all Go  ctrl+p profiles  esc back

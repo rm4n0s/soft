@@ -1,0 +1,24 @@
+Profiles  the GitHub users and organizations Discover lists
+
+Edit the profile someone
+
+> Login: someone█
+    a GitHub user's or organization's login, such as rm4n0s
+  Token:
+    empty keeps the stored token; a new one replaces it
+  [ ] Remove the stored token
+    space ticks
+
+
+
+
+
+
+
+
+
+
+
+
+
+tab next field  enter save  esc cancel

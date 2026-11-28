@@ -21,4 +21,4 @@ notes was not updated
 viewer was not updated
 the first failed
 the second failed
-? keys  i install  c check  u update  U update all  d remove  r review  q quit
+y copy the error  l output  ? keys  i install  c check  u update  q quit

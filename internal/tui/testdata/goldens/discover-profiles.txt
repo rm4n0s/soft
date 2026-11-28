@@ -1,0 +1,24 @@
+Discover  GitHub, soft-app repositories
+
+Search:
+Enter searches; Tab: all Go repositories; ↓ the results
+Profiles: rm4n0s, someone (token) · ctrl+p edits
+
+From your profiles (6 repositories)
+  ★120  rm4n0s/soft  Installs Go applications, with their menu entries
+      Soft (linux)
+  ★12  someone/notes  Writes notes
+      Notes (linux), Sync (linux) · module example.org/notes
+  ★3  someone/tool  A command-line tool
+      no soft.toml
+  ★1  someone/evil
+      soft.toml refused: The module's soft.toml: the cmd of application 1 must …
+  ★0  someone/away
+      cannot be read: GitHub's files cannot be reached. Check the network and t…
+  ★2  someone/old  An old viewer
+      Old (linux) · archived
+
+
+
+
+enter search  tab all Go  ↓ results  ctrl+p profiles  esc back

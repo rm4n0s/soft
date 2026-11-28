@@ -2,6 +2,7 @@ Discover  GitHub, soft-app repositories
 
 Search:
 Enter searches; Tab: all Go repositories
+Profiles: rm4n0s · ctrl+p edits
 
 GitHub's limit of searches is reached until 2026-11-27T12:01:00Z. With a GitHub
 token GitHub allows more: soft github key set.
@@ -20,5 +21,4 @@ token GitHub allows more: soft github key set.
 
 
 
-
-enter search  tab all Go  esc back
+ctrl+y copy the error  enter search  tab all Go  ctrl+p profiles  esc back

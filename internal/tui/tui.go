@@ -40,6 +40,10 @@ type Application interface {
 	RemoveKey(ctx context.Context) (bool, error)
 	Open(ctx context.Context, name string) (app.Opened, error)
 	FromProfiles(ctx context.Context) (app.Results, error)
+	Profiles(ctx context.Context) ([]app.Profile, error)
+	AddProfile(ctx context.Context, login, token string) error
+	EditProfile(ctx context.Context, login string, edit app.ProfileEdit) error
+	RemoveProfile(ctx context.Context, login string) error
 	Search(ctx context.Context, words string, all bool, page int) (app.Results, error)
 	Inspect(ctx context.Context, results []app.Result) []app.Result
 	ReviewModule(ctx context.Context, module, version string, confirm app.Confirm, progress app.Progress) (app.Report, error)
@@ -102,6 +106,12 @@ const (
 	modePhones
 	// modeAndroidAsk: the question before a build for a phone.
 	modeAndroidAsk
+	// modeProfiles: the Profiles page of Discover.
+	modeProfiles
+	// modeProfileForm: the form of an added or edited profile.
+	modeProfileForm
+	// modeProfileRemove: the question whether to remove a profile.
+	modeProfileRemove
 )
 
 // Model is the TUI's state, a tea.Model.
@@ -133,8 +143,10 @@ type Model struct {
 	quitting bool
 	// notice is what the lower part says until the next key: results, a failure, a refusal.
 	notice []noticeLine
-	// lastErr is the error of the last failure, for the tests of its route.
-	lastErr error
+	// lastErr is the error of the last failure, which y copies; failedOutput is the output of
+	// the operation that ended with it, nil for a failure of no operation.
+	lastErr      error
+	failedOutput []string
 	// outputOffset is the first line the output page draws; -1 follows the end.
 	outputOffset int
 	// details is the name of the program the details page is about; detailsOffset and
@@ -191,6 +203,8 @@ type Model struct {
 	// androidQuestion is the question before a build for a phone that waits for its answer, nil
 	// when none.
 	androidQuestion *androidQuestionMsg
+	// prof is the profiles of Discover and their page.
+	prof profilesState
 }
 
 // noticeLine is a line of the notice.
@@ -267,6 +281,10 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.receiveOpened(msg)
 	case discoverMsg:
 		m.receiveDiscover(msg)
+	case profilesMsg:
+		m.receiveProfiles(msg)
+	case profileDoneMsg:
+		return m, m.receiveProfileDone(msg)
 	case reportsMsg:
 		m.receiveReports(msg)
 	case keyStatusMsg:
@@ -291,6 +309,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if !m.disc.inList {
 				m.typeSearch(msg.Content)
 			}
+		case modeProfileForm:
+			m.typeProfile(msg.Content)
 		}
 	case tea.KeyPressMsg:
 		return m, m.key(msg)
@@ -321,7 +341,7 @@ func (m *Model) receivePrograms(msg programsMsg) {
 
 // fail shows the sentence of err until the next key; a line already shown is not shown twice.
 func (m *Model) fail(err error) {
-	m.lastErr = err
+	m.lastErr, m.failedOutput = err, nil
 	for _, l := range failureLines(err) {
 		if !slices.Contains(m.notice, l) {
 			m.notice = append(m.notice, l)
@@ -344,7 +364,14 @@ func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
 	if k == "ctrl+c" && m.mode != modeQuit {
 		return m.quit()
 	}
+	if k == "ctrl+y" && m.lastErr != nil && m.mode != modeQuit {
+		return m.copyError()
+	}
 	switch m.mode {
+	case modeProfileForm:
+		return m.profileFormKey(msg)
+	case modeProfileRemove:
+		return m.profileRemoveKey(k)
 	case modeInstall:
 		return m.installKey(msg)
 	case modeKey:
@@ -384,8 +411,13 @@ func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
 		}
 		return nil
 	}
+	if k == "y" && m.failureShown() && (m.mode != modeDiscover || m.disc.inList || m.disc.failure != "" && len(m.disc.field) == 0) {
+		return m.copyError()
+	}
 	m.notice = nil // a notice goes away with the next key
 	switch m.mode {
+	case modeProfiles:
+		return m.profilesKey(k)
 	case modeOutput:
 		return m.pageKey(k, &m.outputOffset, len(m.last.output), true)
 	case modeDetails:

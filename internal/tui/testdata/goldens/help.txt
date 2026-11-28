@@ -12,13 +12,13 @@ Keys
   r           review the selected program's code with Claude (asks)
   a           find out about the selected program and its developer (asks)
   o           open the selected program (in a new terminal when it needs one)
-  /           discover: Soft's featured applications, and a search of GitHub
+  /           discover: your profiles' apps, and a search of GitHub
+  Ctrl+P      on Discover: the profiles, with tokens for private repositories
   p           phones: the apps Soft installed on a phone (Tab chooses the phone)
   l           the whole output of the last install, check, update or remove
+  y  Ctrl+Y   copy the error shown (Ctrl+Y also while typing in a field)
   s           settings
   ?           these keys
   Esc         back
   q  Ctrl+C   quit (asks while something runs; quitting cancels it)
-
-  One install, check, update or remove runs at a time.
 ↑↓ scroll  esc back  q quit

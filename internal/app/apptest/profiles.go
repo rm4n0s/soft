@@ -95,11 +95,10 @@ func (f *Fake) EditProfile(_ context.Context, login string, edit app.ProfileEdit
 	}
 	switch {
 	case edit.Token != "":
-		token = edit.Token
+		token, p.HasToken = edit.Token, true
 	case edit.RemoveToken:
-		token = ""
+		token, p.HasToken = "", false
 	}
-	p.HasToken = token != ""
 	f.setTokenLocked(p.Login, token)
 	list[i] = p
 	f.profiles = list

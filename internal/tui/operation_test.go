@@ -19,7 +19,7 @@ func calls(t *testing.T, fake *apptest.Fake, want ...string) {
 	t.Helper()
 	var got []string
 	for _, c := range fake.Calls() {
-		if c != "Programs" && c != "Settings" && c != "KeyStatus" && c != "GitHubTokenStatus" && !strings.HasPrefix(c, "Reports ") { // reads
+		if c != "Programs" && c != "Settings" && c != "KeyStatus" && c != "GitHubTokenStatus" && c != "Profiles" && !strings.HasPrefix(c, "Reports ") { // reads
 			got = append(got, c)
 		}
 	}

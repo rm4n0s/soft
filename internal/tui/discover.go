@@ -19,7 +19,7 @@ type discover struct {
 	all   bool
 	// inList says that the keys move in the results; otherwise they type into the field.
 	inList bool
-	// loaded says that the featured list was asked for once; loading that a search runs, seq
+	// loaded says that the profiles' list was asked for once; loading that a search runs, seq
 	// numbers the searches so that an older answer is left out.
 	loaded, loading bool
 	seq             int
@@ -42,28 +42,32 @@ type discoverMsg struct {
 	err     error
 }
 
+// profilesTitle is the title of the profiles' repositories.
+const profilesTitle = "From your profiles"
+
 // resultLines is how many lines a result takes.
 const resultLines = 2
 
-// openDiscover shows the Discover page; the featured list is read the first time.
+// openDiscover shows the Discover page; the profiles and their repositories are read the first
+// time.
 func (m *Model) openDiscover() tea.Cmd {
 	m.mode = modeDiscover
 	if m.disc.loaded {
 		return nil
 	}
 	m.disc.loaded = true
-	return m.runSearch()
+	return tea.Batch(m.loadProfiles(), m.runSearch())
 }
 
 // runSearch returns the command that searches for what the field holds, among soft-app
 // repositories or all Go ones, and reads the results' soft.toml and go.mod; an empty field among
-// soft-app repositories is the featured list.
+// soft-app repositories is the profiles' list.
 func (m *Model) runSearch() tea.Cmd {
 	m.disc.seq++
 	seq, words, all := m.disc.seq, strings.TrimSpace(string(m.disc.field)), m.disc.all
 	m.disc.loading, m.disc.failure = true, ""
 	featured := words == "" && !all
-	title := "Featured"
+	title := profilesTitle
 	switch {
 	case featured:
 	case words == "":
@@ -122,6 +126,8 @@ func (m *Model) discoverKey(msg tea.KeyPressMsg) tea.Cmd {
 	case "tab":
 		m.disc.all = !m.disc.all
 		return m.runSearch()
+	case "ctrl+p":
+		return m.openProfiles()
 	}
 	if !m.disc.inList {
 		switch k {
@@ -164,6 +170,8 @@ func (m *Model) discoverKey(msg tea.KeyPressMsg) tea.Cmd {
 		d.selected = last
 	case "/":
 		d.inList = false
+	case "P":
+		return m.openProfiles()
 	case "q":
 		return m.quit()
 	case "enter":
@@ -258,9 +266,9 @@ func (m *Model) resultRows() int {
 	return max(1, (m.height-discoverTop-footerLines-len(m.pageNotice()))/resultLines)
 }
 
-// discoverTop is the number of lines above the results: the title, the field and its hint, and
-// the line that says what the results are.
-const discoverTop = 6
+// discoverTop is the number of lines above the results: the title, the field and its hint, the
+// profiles, and the line that says what the results are.
+const discoverTop = 7
 
 // discoverPage draws the Discover page.
 func (m *Model) discoverPage() string {
@@ -279,6 +287,7 @@ func (m *Model) discoverPage() string {
 		"",
 		m.styles.key.Render("Search: ") + m.searchFieldText(),
 		m.styles.dim.Render(cut(hint, m.width)),
+		m.profilesLine(),
 		"",
 	}
 	switch {
@@ -288,6 +297,8 @@ func (m *Model) discoverPage() string {
 		for _, l := range wrapLines(splitLines(d.failure), m.width) {
 			lines = append(lines, m.styles.failure.Render(cut(l, m.width)))
 		}
+	case len(d.results) == 0 && d.title == profilesTitle && m.prof.loaded && len(m.prof.list) == 0:
+		lines = append(lines, cut(d.title+": none yet.", m.width))
 	case len(d.results) == 0 && d.title != "":
 		lines = append(lines, cut(d.title+": GitHub found no repository.", m.width))
 	case d.title != "":
@@ -316,15 +327,18 @@ func (m *Model) discoverPage() string {
 	}
 	lines = lines[:min(len(lines), room)]
 	lines = append(lines, notice...)
-	keys := [][2]string{{"enter", "search"}, {"tab", "all Go"}, {"↓", "results"}, {"esc", "back"}}
+	keys := [][2]string{{"enter", "search"}, {"tab", "all Go"}, {"↓", "results"}, {"ctrl+p", "profiles"}, {"esc", "back"}}
 	if d.all {
 		keys[1][1] = "soft-app"
 	}
 	if len(d.results) == 0 {
-		keys = append(keys[:2], keys[3])
+		keys = append(keys[:2], keys[3:]...)
 	}
 	if d.inList {
 		keys = [][2]string{{"↑↓", "move"}, {"enter", "install"}, {"r", "review"}, {"a", "about"}, {"/", "search"}, {"tab", keys[1][1]}, {"esc", "back"}}
+	}
+	if m.failureShown() {
+		keys = append([][2]string{{"ctrl+y", "copy the error"}}, keys...)
 	}
 	lines = append(lines, m.keys(keys))
 	return strings.Join(lines, "\n")

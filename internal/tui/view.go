@@ -82,6 +82,8 @@ func (m *Model) render() string {
 		return m.drawPage(m.androidQuestionPage(), 0, [][2]string{{"y", "build and install"}, {"n", "build nothing"}})
 	case modePhones:
 		return m.phonesPage()
+	case modeProfiles, modeProfileForm, modeProfileRemove:
+		return m.profilesPage()
 	case modeInstall, modeRemove, modeQuit:
 		if m.base == modePhones {
 			return m.phonesPage()
@@ -371,6 +373,10 @@ func (m *Model) footer() string {
 		return m.keys([][2]string{{"y", "yes"}, {"n", "no"}})
 	case m.op != nil:
 		return m.keys([][2]string{{"↑↓", "move"}, {"l", "output"}, {"q", "cancel and quit"}})
+	case m.failureShown() && m.failedOutput != nil:
+		return m.keys(append([][2]string{{"y", "copy the error"}, {"l", "output"}}, listKeys...))
+	case m.failureShown():
+		return m.keys(append([][2]string{{"y", "copy the error"}}, listKeys...))
 	}
 	return m.keys(listKeys)
 }

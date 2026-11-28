@@ -2,6 +2,7 @@ Discover  GitHub, all Go repositories
 
 Search: nothing-matches
 Enter searches; Tab: soft-app repositories
+Profiles: rm4n0s · ctrl+p edits
 
 Results for "nothing-matches": GitHub found no repository.
 
@@ -20,5 +21,4 @@ Results for "nothing-matches": GitHub found no repository.
 
 
 
-
-enter search  tab soft-app  esc back
+enter search  tab soft-app  ctrl+p profiles  esc back

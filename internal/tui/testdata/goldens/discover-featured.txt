@@ -2,8 +2,9 @@ Discover  GitHub, soft-app repositories
 
 Search:
 Enter searches; Tab: all Go repositories; ↓ the results
+Profiles: rm4n0s · ctrl+p edits
 
-Featured (1 repository)
+From your profiles (1 repository)
   ★120  rm4n0s/soft  Installs Go applications, with their menu entries
       Soft (linux)
 
@@ -20,5 +21,4 @@ Featured (1 repository)
 
 
 
-
-enter search  tab all Go  ↓ results  esc back
+enter search  tab all Go  ↓ results  ctrl+p profiles  esc back

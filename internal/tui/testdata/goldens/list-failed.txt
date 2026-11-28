@@ -17,4 +17,4 @@ Soft
 
 
 the database is broken
-? keys  i install  c check  u update  U update all  d remove  r review  q quit
+y copy the error  ? keys  i install  c check  u update  U update all  q quit

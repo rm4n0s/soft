@@ -611,3 +611,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: `docs/implemented-proof-images/11.2-profiles.txt` (the goldens of `soft profile` and `soft search`)
 - **Manual checks**: none
 - **Glutter issues**: none
+
+## Step 11.3: The TUI
+- **Date**: 2026-11-28
+- **Branch**: feat/step-11.3-tui
+- **Summary**: Discover reads the profiles with its first list and names them above the results ("Profiles: rm4n0s, acme (token) · ctrl+p edits", or how to add one); its first list is "From your profiles" ("none yet" without a profile). `Ctrl+P` (and `P` in the results) opens the Profiles page: the list with the profiles that have a token marked, `a` adds, `e`/`Enter` edits, `d` removes after a question that names the token only when there is one, `Esc` goes back and lists the profiles' repositories again when they changed. The form has the login, the token drawn as dots (overwritten when the form closes, never recorded) and, for a profile with a token, a switch that removes it; `Tab`/`Shift+Tab` move, `Enter` saves, `Esc` cancels. `y` copies the failure shown (the list's notice, Discover's or the Profiles page's failure, the settings' sentences) with `app.ErrorText` and the output of the operation that failed, through `tea.SetClipboard` (OSC 52), and says so; `Ctrl+Y` does it where `y` would be typed. The footers name `y copy the error` (and `l output` after a failed operation) while a failure is shown; the help page has `Ctrl+P` and `y`.
+- **Decisions**: `Ctrl+P` rather than `P` alone, because `P` types into Discover's search field; the spec says so.
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests as a release build, error tags).
+- **Tests**: `TestProfilesGolden`, `TestProfilesKeys`, `TestDiscoverWithoutProfiles`, `TestAProfileRefused`, `TestTheErrorShownIsCopied` and the goldens `discover-profiles`, `discover-no-profile`, `discover-failure-copy`, `failure-copy`, `profiles*`; the Discover, help and failure goldens changed by the new line and keys were looked at.
+- **Proof**: `docs/implemented-proof-images/11.3-profiles.txt` (goldens)
+- **Manual checks**: none
+- **Glutter issues**: none

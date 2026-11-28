@@ -446,3 +446,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: [8.4-pick.png](implemented-proof-images/8.4-pick.png) (golden)
 - **Manual checks**: none
 - **Glutter issues**: none
+
+## Step 8.5: The security pass of picking and opening, and the guide
+- **Date**: 2026-11-28
+- **Branch**: feat/step-8.5-security
+- **Summary**: `docs/SECURITY.md`'s rule on starting programs now says all of Open: only on the user's Open in each program, by the full path, with no arguments, detached, in the home folder, without `SOFT_` variables, never during an operation; when a terminal is used and which one; the fixed shell line with the path and the name as its arguments. It names the tests of each refusal, a new one among them (no install, pick, check, update or removal starts anything). A new rule, "Picking from a module runs nothing of it", says what `go list` is run with and why it builds, runs and writes nothing, and that the choices are bounded, checked, made safe and the only packages that can be installed, with their tests. What Soft does not check names the user's own terminal. The guide has installing from a repository (the question, `--app`, `--all`), Open and the terminal, the `o` key and the picker of `tsoft`, Open, the picker and the Terminal group of `gsoft`, `terminal.command` in the table of settings, and, for authors, how the picker lists their programs and when to set `terminal = true`. The README names the picker and Open, and their commands.
+- **Decisions**: reading the launcher once more found that a terminal setting such as `../x` was looked up by joining it to each folder of `PATH`, which could leave the folder; a name with a slash is now never looked up in `PATH` (a full path still works).
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests as a release build, error tags).
+- **Tests**: `TestNoOperationStartsAProgram`; `TestFindInPath` with `../<folder>/term` and `./term`; `TestSecurityNamesRealTests` over the new rules.
+- **Proof**: none (the step has no proof item)
+- **Manual checks**: none
+- **Glutter issues**: none

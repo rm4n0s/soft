@@ -18,7 +18,7 @@ name       = "Viewer"                           # the name in the menu
 comment    = "Looks at pictures"                # optional: one line
 categories = ["Graphics", "Viewer"]             # optional: categories of the menu specification
 keywords   = ["picture", "image"]               # optional: more words a launcher's search finds
-terminal   = false                              # optional: true for a program that needs a terminal
+terminal   = false                              # optional: true for a program that needs a terminal (Open runs it in one)
 id         = "io.github.someone.viewer"         # optional: names the menu entry and the icons; the program's name when left out
 wm-class   = "io.github.someone.viewer"         # optional: the application id or window class of its windows
 icon       = "packaging/viewer.svg"             # optional: one icon file
@@ -26,6 +26,8 @@ icons      = ["packaging/icons/viewer-*.png"]   # optional: more icon files, one
 ```
 
 - One `[[app]]` for each desktop application of the module. A program without an `[[app]]` is installed without a menu entry, like plain `go install`.
+- Users may give Soft just your repository (`soft install github.com/someone/viewer`): Soft then lists your `[[app]]` entries first, in their order, with their names, ids, comments and icons, and then your other `main` packages as command-line programs, and lets the user pick.
+- Soft's Open starts a program with `terminal = true`, or one without an `[[app]]`, in a terminal window, so that a command-line program shows its output. Set `terminal = true` on an `[[app]]` whose program reads or prints on a terminal; leave it out for one with a window.
 - `cmd` and `name` are required. Two applications may not share a `cmd` or an `id`.
 - A key Soft does not know is left out with a warning, so a manifest written for a newer Soft still works.
 
@@ -77,7 +79,10 @@ Soft treats everything in a module as written by a stranger. A module never choo
 ### The commands
 
 ```sh
-soft install github.com/someone/viewer/cmd/viewer          # the latest version
+soft install github.com/someone/viewer                     # a repository: Soft lists its programs and asks which
+soft install --app Viewer github.com/someone/viewer        # the program of the app named Viewer (or its id)
+soft install --all github.com/someone/viewer               # every program of the repository
+soft install github.com/someone/viewer/cmd/viewer          # one package, the latest version
 soft install github.com/someone/viewer/cmd/viewer@v1       # the newest v1.x.y; update keeps to v1
 soft install github.com/someone/viewer/cmd/viewer@v1.4.2   # exactly this version: pinned
 soft install github.com/someone/tools/...                  # every program of a module
@@ -89,6 +94,7 @@ soft update               # install every update
 soft update viewer        # only this one
 soft info viewer          # everything Soft knows of it, its files among it
 soft remove viewer        # the program, its menu entry and its icons
+soft open viewer          # start it; a command-line program opens in a terminal
 
 soft key set              # store your Claude API key in the desktop's keyring
 soft review viewer        # Claude reviews the code of viewer (asks first)
@@ -96,6 +102,8 @@ soft about viewer         # Claude finds out about viewer and its developer (ask
 soft review --last viewer # the kept review, without asking Claude again
 ```
 
+- **A repository** is a module path without a package: Soft downloads it, reads its `soft.toml`, and lists its programs, the desktop applications first (their names, ids and comments) and then the command-line programs. One program is installed without asking; for several, `soft` asks on the terminal (`Install which?`, numbers separated by commas, or `all`), and `tsoft` and `gsoft` show a checkbox for each. Without a terminal, name them with `--app` (repeatable, by name or id) or take them all with `--all`. Listing a repository runs none of its code: it only asks the Go command for its packages.
+- **Open** starts an installed program, by its full path and with no arguments, only when you ask: `soft open <name>`, `o` in `tsoft`, the Open buttons of `gsoft`. A program whose `soft.toml` says `terminal = true`, or that has no menu entry, opens in a new terminal window, which stays open until you press Enter after the program ended. The terminal is the setting `terminal.command` when you set it (such as `wezterm start --`, `kitty` or `/opt/term/term -e`: Soft adds the program's command after it), else `xdg-terminal-exec`, else the first it finds of ptyxis, kgx, gnome-terminal, konsole, xfce4-terminal, foot, kitty, alacritty and xterm.
 - Soft remembers the version you asked for and asks the same question on every update: `latest` follows new releases, `v1` stays in v1, a branch follows the branch. An exact version pins the program; install it again with another version to change that.
 - `soft update` asks the Go command what each query means now (`go list -m`), through your own Go setup: by default the module proxy, or the repository itself for private modules. Only the module's path and the query leave your computer.
 - A program whose file was deleted is shown as `missing`; `soft update` installs it again.
@@ -128,13 +136,14 @@ The last review and the last about of each program are kept: `soft info` shows t
 |---|---|
 | `↑` `↓` `j` `k`, `PgUp` `PgDn`, `Home` `End` | Move in the list |
 | `Enter` | The details of the selected program: its package, query, times and files |
-| `i` | Install: type `<package>[@<version>]`, then `Enter` |
+| `i` | Install: type a repository or `<package>[@<version>]`, then `Enter`; for a repository of several programs, `Space` ticks the ones to install and `Enter` installs them |
 | `c` | Look for updates |
 | `u`, `U` | Update the selected program, every program |
 | `d` | Remove the selected program (asks) |
 | `r`, `a` | Review the selected program, find out about it (asks before it sends) |
+| `o` | Open the selected program; one that needs a terminal opens in a new terminal window |
 | `l` | The whole output of the last install, check, update or remove |
-| `s` | The settings: `Enter` or `Space` changes the selected one; `Enter` on the key's row asks for the key, drawn as `•` |
+| `s` | The settings: `Enter` or `Space` changes the selected one, and opens a field for the terminal; `Enter` on the key's row asks for the key, drawn as `•` |
 | `?` | Every key |
 | `Esc` | Back |
 | `q`, `Ctrl+C` | Quit; asks while something runs, and quitting cancels it |
@@ -143,7 +152,7 @@ One install, check, update or remove runs at a time; while it runs, the lower pa
 
 ### The desktop app: `gsoft`
 
-`gsoft` has two pages. **Programs** lists your programs with their icons, versions and states, with Update and Remove on each row, and Install…, Check for updates and Update all above the list; a click on a row shows its details beside it, with "Review the code…" and "About…" and the reports kept. While an operation runs, a progress bar shows its stage, the Go command's output can be opened, and Cancel stops it. **Settings** has every setting below, the Claude API key (a field that hides what you type, Save and Remove), the folders and the version.
+`gsoft` has two pages. **Programs** lists your programs with their icons, versions and states, with Update, Open and Remove on each row, and Install…, Check for updates and Update all above the list; a click on a row shows its details beside it, with Open, "Review the code…" and "About…" and the reports kept. Installing a repository of several programs asks which in a dialog with a checkbox, an icon, a name, an id and a comment for each. While an operation runs, a progress bar shows its stage, the Go command's output can be opened, and Cancel stops it. **Settings** has every setting below, the terminal (a field and Save), the Claude API key (a field that hides what you type, Save and Remove), the folders and the version.
 
 - **The tray.** With the setting `tray.enabled` and a desktop that shows tray icons (KDE Plasma, Xfce, and GNOME with the AppIndicator extension), `gsoft` keeps an icon in the tray. It gets a dot when updates are available; its menu has Show, Check for updates, Update all and Quit. The window's close button then hides the window, and Quit of the menu ends `gsoft`.
 - **Checks by itself.** With `updates.check`, `gsoft` looks for updates when it starts and at the interval you chose, also while it is hidden, and with `notify.updates` shows a notification when it found some. It never installs an update without you.
@@ -168,6 +177,7 @@ soft settings updates.check daily   # change one
 | `updates.check` | `never`, `onStart`, `daily`, `weekly` | `never` | When the apps look for updates by themselves; they never install one without you |
 | `notify.updates` | `true`, `false` | `true` | The desktop app shows a notification when it found updates by itself |
 | `ui.theme` | `system`, `light`, `dark` | `system` | The desktop app's theme |
+| `terminal.command` | a command line of at most 200 characters | empty | The terminal Open runs command-line programs in; Soft adds the program's command after it. Empty: Soft finds one |
 | `llm.model` | `none`, `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`, `claude-fable-5-2` | `none` | The Claude model of reviews and about; with `none`, nothing is sent |
 
 ### Folders

@@ -64,3 +64,29 @@ func TestOpenAProgramRefusals(t *testing.T) {
 		t.Errorf("%d starts; a missing program was started", n)
 	}
 }
+
+func TestNoOperationStartsAProgram(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	f.notesModule(t)
+	f.appModule(t, "v1.0.0")
+	a := f.open(t, nil)
+	k := &asked{answer: []int{0, 1, 2}}
+	if _, err := a.Install(ctx, []string{"github.com/someone/notes"}, InstallOptions{Pick: k.pick}, nil); err != nil {
+		t.Fatal(err)
+	}
+	install(t, a, InstallOptions{}, "github.com/someone/app/cmd/app@v1.0.0")
+	f.appModule(t, "v1.1.0")
+	if _, err := a.Check(ctx, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.Update(ctx, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.Remove(ctx, []string{"app", "gen"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.launch.Calls(); len(got) != 0 {
+		t.Errorf("an operation started %q", got)
+	}
+}

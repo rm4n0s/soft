@@ -72,8 +72,12 @@ func New(env storage.Env) Launcher {
 	return l
 }
 
-// findInPath finds name in the PATH of the launcher's environment.
+// findInPath finds name in the PATH of the launcher's environment. A name with a slash is no
+// name of PATH: joined to a folder of it, "../" could leave the folder.
 func (l Launcher) findInPath(name string) (string, error) {
+	if strings.Contains(name, "/") {
+		return "", exec.ErrNotFound
+	}
 	for _, dir := range filepath.SplitList(l.env["PATH"]) {
 		if dir == "" || !filepath.IsAbs(dir) {
 			continue

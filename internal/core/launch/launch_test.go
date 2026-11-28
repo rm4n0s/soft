@@ -175,7 +175,9 @@ func TestFindInPath(t *testing.T) {
 	if p, err := l.findInPath("term"); err != nil || p != filepath.Join(dir, "term") {
 		t.Errorf("findInPath = %s, %v", p, err)
 	}
-	if _, err := l.findInPath("nothing"); err == nil {
-		t.Error("a missing program was found")
+	for _, name := range []string{"nothing", "../" + filepath.Base(dir) + "/term", "./term"} {
+		if p, err := l.findInPath(name); err == nil {
+			t.Errorf("findInPath(%s) found %s", name, p)
+		}
 	}
 }

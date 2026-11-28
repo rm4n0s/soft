@@ -99,16 +99,42 @@ that none becomes a flag (`-toolexec=…`).
 ## Soft starts an installed program only when the user asks
 
 Building a module runs no code of it, but starting the program does: that is the user's decision,
-as with `go install`. Soft starts an installed program only on the user's Open, by its full path,
-with no arguments and nothing of the module, never during an install, a check or an update. In a
-terminal, the program's path and name are arguments of the shell, never part of its text.
+as with `go install`. Soft starts an installed program only on the user's Open (`soft open`, `o`
+in the TUI, the Open buttons of the desktop app), by its full path, with no arguments and nothing
+of the module, detached in a session of its own, in the home folder, without Soft's `SOFT_`
+variables; never during an install, a check, an update or a removal. A program runs in a terminal
+when its `[[app]]` says `terminal = true` or it has no `[[app]]`: the terminal is the user's setting
+`terminal.command` (its first word found in `PATH`, never one that starts with `-`), else
+`xdg-terminal-exec`, else a known terminal, and it runs `/bin/sh -c` with a fixed line in which the
+program's path and name are the shell's arguments `$1` and `$2`, never part of its text.
 
 - [`TestNothingElseIsStarted`](../internal/archtest/security_test.go): no source file starts a program with `os.StartProcess`, `syscall.Exec` and the like.
 - [`TestCheckBoundariesReportsEachRule`](../internal/archtest/archtest_test.go) and [`TestModuleKeepsTheBoundaries`](../internal/archtest/archtest_test.go): only `internal/core/gotool` and `internal/core/launch` import `os/exec`.
 - [`TestStart`](../internal/core/launch/launch_test.go) and [`TestStartInTerminal`](../internal/core/launch/launch_test.go): a program is started by its absolute path alone, in a session of its own, without Soft's `SOFT_` variables; a relative path and a terminal setting that starts with `-` are refused.
+- [`TestFindInPath`](../internal/core/launch/launch_test.go): a terminal of the setting is looked up in the folders of `PATH` only; a name with a slash, such as `../x`, is not.
 - [`TestTheScriptKeepsItsArgumentsArguments`](../internal/core/launch/launch_test.go): a program's path and a name with quotes, `$(...)` and `;` are run as nothing.
 - [`TestOpenAProgramRefusals`](../internal/app/open_test.go): a name that is not installed and a program whose file is gone are not started.
+- [`TestNoOperationStartsAProgram`](../internal/app/open_test.go): an install that picks from a module, an install, a check, an update and a removal start nothing.
+- [`TestTheTextSetting`](../internal/core/settings/settings_test.go): `terminal.command` is one line of at most 200 characters, without a control or format character.
+- [`TestOpen`](../internal/tui/pick_test.go) and [`TestOpenFromARowGolden`](../internal/gui/pick_test.go): the TUI and the desktop app open a program on the user's key or button, and say whether it went to a terminal.
 - [`TestTheCheckersFindWhatTheyRefuse`](../internal/archtest/security_test.go): the checks above find what they look for.
+
+## Picking from a module runs nothing of it
+
+A repository given to `install` is downloaded by the Go command and listed: the `[[app]]` entries
+of its `soft.toml`, read with every check of an install, and its other `main` packages, from
+`go list -mod=readonly -e -json=ImportPath,Name ./...` in the module's folder with `GOWORK=off`.
+That lists packages: it builds, runs and writes nothing, and a `go.work` beside the module is not
+read. At most 100 programs are listed, every text of them is made safe before it is shown, an
+import path that starts with `-` is left out, and only packages among those listed can be
+installed, at the module's version.
+
+- [`TestPackagesWithAFakeGo`](../internal/core/gotool/gotool_test.go): the command's arguments, its folder and `GOWORK=off`; an import path that starts with `-` is left out; each failure by its route.
+- [`TestRealGo`](../internal/core/gotool/realgo_test.go): the real Go command lists the packages of a fixture module from the proxy on disk.
+- [`TestPickingRefusals`](../internal/app/pick_test.go): nothing can ask, nothing picked, and a package the module does not have install nothing.
+- [`TestTheChoicesAreBounded`](../internal/app/pick_test.go): a module of more than 100 programs lists 100.
+- [`TestTheChoicesIcons`](../internal/app/pick_test.go): an icon is checked as an install checks it, and a broken one is not drawn.
+- [`TestPickWordsAreSafe`](../internal/app/pick_test.go), [`TestAHostilePickerIsMadeSafe`](../internal/tui/pick_test.go) and [`TestAHostilePickerIsMadeSafe`](../internal/gui/pick_test.go): escape, bidi and bell characters of a module reach neither the command line, the TUI nor the desktop app.
 
 ## Soft adds no network access of its own but the Claude API, and that only when asked
 
@@ -162,6 +188,8 @@ the screen; the UIs hide what is typed and empty their field as soon as the key 
 - What the program does once the user starts it, and what the Go command does with the module
   (a `toolchain` line, cgo flags): as with `go install`, those are the module's and the Go
   command's, under the user's own Go settings.
+- What the terminal of `terminal.command` does with the command it is given: it is the user's own
+  choice of program.
 - Whether a review is right: it is advice from a model that read code written by others and can
   be misled by it, and the three programs say so under every review.
 - What the Claude API does with the source it was sent: that is Anthropic's, under the user's own

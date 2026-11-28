@@ -3,7 +3,8 @@
 Soft installs and updates applications written in Go. It does what `go install` does, and one thing more: an application with a window also goes into your desktop's menu, with its name and its logo.
 
 ```sh
-soft install github.com/someone/viewer/cmd/viewer@latest
+soft install github.com/someone/viewer      # lists the repository's programs and asks which
+soft open viewer
 soft update
 soft remove viewer
 ```
@@ -11,6 +12,8 @@ soft remove viewer
 - Programs are built by your own Go command, exactly like `go install`, and go where `go install` puts them (`GOBIN`, else `~/go/bin`). Soft downloads nothing by itself: your proxy and checksum settings apply.
 - An application whose module says it is a desktop application gets a menu entry in `~/.local/share/applications` and its icons in the icon theme under `~/.local/share/icons`, so it shows up in GNOME, KDE Plasma, Xfce and the launchers of Sway and Hyprland.
 - Soft remembers what it installed and the version you asked for (`latest`, `v1`, a branch), and `soft update` asks the Go command what that means now. An exact version such as `@v1.4.2` pins a program.
+- Give it a repository and pick among its programs: the desktop applications first, with their names and logos, then the command-line programs. A package path works as with `go install`.
+- It opens what it installed when you ask, a command-line program in a terminal window.
 - It needs no root: everything it writes is in your own folders.
 - When you ask, Claude reviews an installed program's code for vulnerabilities and risky behavior, or finds out about the program and its developer. You choose the model, your API key stays in the desktop's keyring, and Soft says what it will send and asks before anything leaves your computer.
 
@@ -39,11 +42,12 @@ The first line installs the command line; with it, Soft installs its own desktop
 
 | Command | What it does |
 |---|---|
-| `soft install [--no-desktop] <package>[@<version>]...` | Build and install packages, with menu entries for desktop applications |
+| `soft install [--no-desktop] [--app <name>]... [--all] <path>[@<version>]...` | Build and install a repository's programs (it asks which) or packages, with menu entries for desktop applications |
 | `soft update [--check] [<name>...]` | Install what is outdated; `--check` only looks |
 | `soft list [--json]` | The installed programs and what the last check found |
 | `soft info <name>` | Everything Soft knows of one program, its menu files among it |
 | `soft remove <name>...` | Take programs, their menu entries and their icons away |
+| `soft open <name>` | Start an installed program; one without a window opens in a terminal |
 | `soft settings [<key> [<value>]]` | Show or change the settings |
 | `soft review [--yes] [--last] <name>` | Claude reviews a program's code (asks before it sends) |
 | `soft about [--yes] [--last] <name>` | Claude finds out about a program and its developer |
@@ -66,6 +70,8 @@ comment    = "Looks at pictures"
 categories = ["Graphics", "Viewer"]
 icons      = ["packaging/icons/viewer-*.png", "packaging/viewer.svg"]
 ```
+
+Set `terminal = true` on an `[[app]]` that runs in a terminal, so that Soft's Open starts it in one; a program without an `[[app]]` is taken for a command-line program.
 
 Without one, Soft reads `packaging/<program>.desktop` and the icons beside it. [docs/GUIDE.md](docs/GUIDE.md) has every key and rule.
 

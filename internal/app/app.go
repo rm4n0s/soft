@@ -38,6 +38,12 @@ type GoTool interface {
 	Download(ctx context.Context, module, version string, out gotool.Output) (string, error)
 	// Packages lists the packages of the module whose source is in dir.
 	Packages(ctx context.Context, dir string, out gotool.Output) ([]gotool.Package, error)
+	// ModFile reads the go.mod of the module whose source is in dir.
+	ModFile(ctx context.Context, dir string, out gotool.Output) (gotool.ModFile, error)
+	// Deps lists the packages a build of pkg compiles, with the variables of env.
+	Deps(ctx context.Context, dir, pkg string, env storage.Env, out gotool.Output) ([]gotool.DepPackage, error)
+	// RunTool runs one of the Android tools in dir.
+	RunTool(ctx context.Context, dir, tool, version string, env storage.Env, args []string, out gotool.Output) error
 }
 
 // Keyring is where the API key is kept (keyring.Keyring); tests give a fake.

@@ -420,3 +420,60 @@ func TestTheAnswerIsBounded(t *testing.T) {
 		t.Errorf("an answer of %d bytes, %v; want %d", len(res.stdout), res.exitErr, maxAnswerBytes)
 	}
 }
+
+func TestTheAndroidCommandsFail(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	missing := func(t *testing.T) Tool {
+		tool := fakeGo(t, "")
+		tool.Path = filepath.Join(t.TempDir(), "no-go")
+		return tool
+	}
+	modFile := func(ctx context.Context, tool Tool) error { _, err := tool.ModFile(ctx, dir, nil); return err }
+	deps := func(ctx context.Context, tool Tool) error {
+		_, err := tool.Deps(ctx, dir, "./cmd/app", nil, nil)
+		return err
+	}
+	runTool := func(ctx context.Context, tool Tool) error {
+		return tool.RunTool(ctx, dir, ToolGomobile, "v0.1.0", nil, []string{"build", "-o=/x.apk", "./cmd/app"}, nil)
+	}
+	tests := []struct {
+		name                           string
+		fn                             func(context.Context, Tool) error
+		start, fail, cancel, badAnswer string
+	}{
+		{"ModFile", modFile, "Tool.ModFile.GoModFileStartFailed", "Tool.ModFile.GoModFileFailed", "Tool.ModFile.GoModFileCancelled", "Tool.ModFile.GoModFileAnswerInvalid"},
+		{"Deps", deps, "Tool.Deps.GoDepsStartFailed", "Tool.Deps.GoDepsFailed", "Tool.Deps.GoDepsCancelled", "Tool.Deps.GoDepsAnswerInvalid"},
+		{"RunTool", runTool, "Tool.RunTool.GoRunToolStartFailed", "Tool.RunTool.GoRunToolFailed", "Tool.RunTool.GoRunToolCancelled", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			errtest.Route(t, tt.fn(ctx, missing(t)), tt.start)
+			errtest.Route(t, tt.fn(ctx, fakeGo(t, "echo broken >&2; exit 1")), tt.fail)
+			errtest.Route(t, tt.fn(errtest.Cancelled(), fakeGo(t, "")), tt.cancel)
+			if tt.badAnswer != "" {
+				errtest.Route(t, tt.fn(ctx, fakeGo(t, "echo '{not json'")), tt.badAnswer)
+			}
+		})
+	}
+	_, err := fakeGo(t, "").ModFile(ctx, "relative", nil)
+	errtest.Route(t, err, "Tool.ModFile.GoModFileDirInvalid")
+	_, err = fakeGo(t, "").Deps(ctx, dir, "-toolexec=evil", nil, nil)
+	errtest.Route(t, err, "Tool.Deps.GoDepsArgInvalid")
+	_, err = fakeGo(t, "").Deps(ctx, "relative", "./cmd/app", nil, nil)
+	errtest.Route(t, err, "Tool.Deps.GoDepsArgInvalid")
+	errtest.Route(t, fakeGo(t, "").RunTool(ctx, "relative", ToolGomobile, "v0.1.0", nil, nil, nil), "Tool.RunTool.GoRunToolArgInvalid")
+}
+
+func TestModFileAndDepsRead(t *testing.T) {
+	ctx := context.Background()
+	tool := fakeGo(t, `if [ "$1" = mod ]; then echo '{"Module":{"Path":"example.com/a"},"Require":[{"Path":"golang.org/x/mobile","Version":"v0.1.0","Indirect":true}],"Replace":[{"Old":{"Path":"x"},"New":{"Path":"../x"}}]}'; else printf '{"ImportPath":"a","CgoLDFLAGS":["-lm"]}\n{"ImportPath":"fmt","Standard":true}\n'; fi`)
+	mf, err := tool.ModFile(ctx, t.TempDir(), nil)
+	if err != nil || mf.Module.Path != "example.com/a" || len(mf.Require) != 1 || !mf.Require[0].Indirect || mf.Replace[0].New.Path != "../x" {
+		t.Errorf("ModFile() = %+v, %v", mf, err)
+	}
+	deps, err := tool.Deps(ctx, t.TempDir(), "./a", storage.Env{"GOOS": "android"}, nil)
+	if err != nil || len(deps) != 2 || deps[0].CgoLDFLAGS[0] != "-lm" || !deps[1].Standard {
+		t.Errorf("Deps() = %+v, %v", deps, err)
+	}
+}

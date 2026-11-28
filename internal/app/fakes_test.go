@@ -20,6 +20,7 @@ import (
 	"github.com/rm4n0s/soft/internal/core/keyring"
 	"github.com/rm4n0s/soft/internal/core/launch/launchtest"
 	"github.com/rm4n0s/soft/internal/core/pkgarg"
+	"github.com/rm4n0s/soft/internal/core/storage"
 	"github.com/rm4n0s/soft/internal/core/storage/storagetest"
 )
 
@@ -30,6 +31,7 @@ const (
 	tagFakeDownload = "FakeGoDownloadFailed"
 	tagFakeNoModule = "FakeGoNoModule"
 	tagFakeNoVer    = "FakeGoNoVersion"
+	tagFakeAndroid  = "FakeGoAndroidNotFaked"
 	tagFakeRead     = "FakeReadInfoFailed"
 )
 
@@ -247,6 +249,20 @@ func (g *fakeGo) Packages(_ context.Context, dir string, _ gotool.Output) ([]got
 		out = append(out, gotool.Package{ImportPath: mv[0] + "/" + l, Name: "lib"})
 	}
 	return out, nil
+}
+
+// ModFile, Deps and RunTool are not faked: the tests of an Android build run the real Go
+// command (androidbuild_test.go).
+func (g *fakeGo) ModFile(context.Context, string, gotool.Output) (gotool.ModFile, error) {
+	return gotool.ModFile{}, &errors.Error{Tag: tagFakeAndroid}
+}
+
+func (g *fakeGo) Deps(context.Context, string, string, storage.Env, gotool.Output) ([]gotool.DepPackage, error) {
+	return nil, &errors.Error{Tag: tagFakeAndroid}
+}
+
+func (g *fakeGo) RunTool(context.Context, string, string, string, storage.Env, []string, gotool.Output) error {
+	return &errors.Error{Tag: tagFakeAndroid}
 }
 
 // callsOf returns the calls made so far.

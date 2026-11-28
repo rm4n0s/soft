@@ -31,3 +31,8 @@ Every error Tag has a test that asserts its route (CLAUDE.md "Definition of done
 - `SigningKeyGenerateFailed`: since Go 1.26, `rsa.GenerateKey` takes its random bytes from the system whatever reader it is given, and fails for 3072 bits only when the system has none, when Go crashes instead
 - `SigningKeyMarshalFailed`: `x509.MarshalPKCS8PrivateKey` of an RSA key Go just made does not fail
 - `SigningCertCreateFailed`: `x509.CreateCertificate` of a template Soft fills, signed by the RSA key Go just made, does not fail
+- `AndroidModuleInfoFailed`: a file of the module's folder whose information cannot be read just after the folder was listed needs the file to go away in between
+- `AndroidCopyWriteFailed`: writing into a file Soft just made in its own work folder fails only when the disk does
+- `AndroidKeyWriteFailed`: writing a file into the folder of mode 0700 that Soft just made fails only when the disk does
+- `AndroidKeyRemoveFailed`: removing files Soft wrote into its own folder of mode 0700 fails only when the disk does
+- `AndroidIconWriteFailed`: writing a file into the work folder Soft just made fails only when the disk does

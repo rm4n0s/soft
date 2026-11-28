@@ -21,6 +21,11 @@ const waitDelay = 5 * time.Second
 // and cut, to out and to the tail; standard output is collected. When ctx ends, the whole group
 // is killed: the Go command starts compilers and a linker.
 func (t Tool) run(ctx context.Context, extra storage.Env, out Output, args ...string) result {
+	return t.runMax(ctx, extra, out, maxAnswerBytes, args...)
+}
+
+// runMax is run with a bound of its own on standard output.
+func (t Tool) runMax(ctx context.Context, extra storage.Env, out Output, maxStdout int, args ...string) result {
 	cmd := exec.CommandContext(ctx, t.Path, args...)
 	cmd.Dir = t.WorkDir
 	cmd.Env = t.Environ.With(extra).List()
@@ -29,7 +34,7 @@ func (t Tool) run(ctx context.Context, extra storage.Env, out Output, args ...st
 		return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
 	}
 	cmd.WaitDelay = waitDelay
-	stdout := &limitedBuffer{max: maxAnswerBytes}
+	stdout := &limitedBuffer{max: maxStdout}
 	cmd.Stdout = stdout
 	stderr, err := cmd.StderrPipe()
 	if err != nil {

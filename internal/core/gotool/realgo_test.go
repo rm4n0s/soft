@@ -4,11 +4,13 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/rm4n0s/soft/internal/core/errtest"
 	"github.com/rm4n0s/soft/internal/core/gotool/gotooltest"
+	"github.com/rm4n0s/soft/internal/core/storage"
 	"github.com/rm4n0s/soft/internal/core/storage/storagetest"
 )
 
@@ -131,4 +133,101 @@ func TestRealGo(t *testing.T) {
 		err := tool.Install(errtest.Cancelled(), "example.com/hello/cmd/hello@latest", binDir, nil)
 		errtest.Route(t, err, "Tool.Install.GoInstallCancelled")
 	})
+}
+
+func TestRealGoForAndroid(t *testing.T) {
+	tool, proxy, _ := realGo(t)
+	ctx := context.Background()
+	proxy.AddAndroidTools(t)
+	proxy.Add(t, "example.com/notes", "v1.0.0", gotooltest.GlutterApp("example.com/notes", gotooltest.GlutterVersion, map[string]string{
+		"cgo/cgo.go": "package cgo\n\n// #cgo LDFLAGS: -llog -lssl\n// #cgo pkg-config: gtk+-3.0\nimport \"C\"\n",
+		"cgo/own.c":  "int answer(void) { return 42; }\n",
+	}))
+	dir, err := tool.Download(ctx, "example.com/notes", "v1.0.0", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mf, err := tool.ModFile(ctx, dir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mf.Module.Path != "example.com/notes" || len(mf.Require) != 1 || mf.Require[0] != (Require{Path: gotooltest.GlutterModule, Version: gotooltest.GlutterVersion}) || len(mf.Replace) != 0 {
+		t.Errorf("ModFile() = %+v", mf)
+	}
+	android := storage.Env{"GOOS": "android", "GOARCH": "arm64", "CGO_ENABLED": "1"}
+	deps, err := tool.Deps(ctx, dir, "./cmd/notes", android, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var paths []string
+	for _, d := range deps {
+		if !d.Standard {
+			paths = append(paths, d.ImportPath)
+		}
+	}
+	if !slices.Equal(paths, []string{gotooltest.GlutterModule + "/foundation", "example.com/notes/cmd/notes"}) {
+		t.Errorf("Deps() = %q", paths)
+	}
+	cgo, err := tool.Deps(ctx, dir, "./cgo", android, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	last := cgo[len(cgo)-1]
+	if last.ImportPath != "example.com/notes/cgo" || !slices.Equal(last.CgoLDFLAGS, []string{"-llog", "-lssl"}) ||
+		!slices.Equal(last.CgoPkgConfig, []string{"gtk+-3.0"}) || !slices.Equal(last.CFiles, []string{"own.c"}) {
+		t.Errorf("the cgo package: %+v", last)
+	}
+	work := t.TempDir()
+	log := filepath.Join(t.TempDir(), "tool.log")
+	env := storage.Env{gotooltest.EnvToolLog: log, "ANDROID_HOME": "/sdk", "ANDROID_NDK_HOME": "/sdk/ndk/27"}
+	copyTree(t, dir, work)
+	certFile := filepath.Join(t.TempDir(), "cert.pem")
+	if err := os.WriteFile(certFile, []byte("-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	apk := filepath.Join(t.TempDir(), "app.apk")
+	args := []string{"build", "-o=" + apk, "-abi=arm64", "-app-id=io.example.notes", "-label=-Notes", "-key=" + certFile, "-cert=" + certFile, "./cmd/notes"}
+	if err := tool.RunTool(ctx, work, ToolGlutterAndroid, gotooltest.GlutterVersion, env, args, nil); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(apk)
+	if err != nil || !strings.Contains(string(data), "package: io.example.notes\nlabel: -Notes\nabi: arm64\n") {
+		t.Errorf("the APK %q, %v", data, err)
+	}
+	logged, err := os.ReadFile(log)
+	if err != nil || !strings.HasPrefix(string(logged), "glutter-android dir="+work+" ANDROID_HOME=/sdk ANDROID_NDK_HOME=/sdk/ndk/27 build -o=") {
+		t.Errorf("the log %q, %v", logged, err)
+	}
+	failing := env.With(storage.Env{gotooltest.EnvToolFail: "1"})
+	errtest.Route(t, tool.RunTool(ctx, work, ToolGlutterAndroid, gotooltest.GlutterVersion, failing, args, nil), "Tool.RunTool.GoRunToolFailed")
+	errtest.Route(t, tool.RunTool(ctx, work, "example.com/evil/cmd/evil", "v1.0.0", env, args, nil), "Tool.RunTool.GoRunToolInvalid")
+	errtest.Route(t, tool.RunTool(ctx, work, ToolGomobile, "-v1", env, args, nil), "Tool.RunTool.GoRunToolArgInvalid")
+	for _, bad := range [][]string{{"build", "-Label=x"}, {"build", "-=x"}, {"build", "a\nb"}, {"build", ""}} {
+		errtest.Route(t, tool.RunTool(ctx, work, ToolGomobile, gotooltest.MobileVersion, env, bad, nil), "Tool.RunTool.GoRunToolArgInvalid")
+	}
+}
+
+// copyTree copies the files of a module's folder into dst, writable.
+func copyTree(t *testing.T, src, dst string) {
+	t.Helper()
+	err := filepath.WalkDir(src, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(src, path)
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			return os.MkdirAll(filepath.Join(dst, rel), 0o755)
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(filepath.Join(dst, rel), data, 0o644)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 }

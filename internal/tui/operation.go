@@ -75,7 +75,7 @@ func (m *Model) start(title string, w work) tea.Cmd {
 		case <-ctx.Done():
 		}
 	}
-	ask := asks{confirm: confirmOn(op), pick: pickOn(op), android: androidConfirmOn(op)}
+	ask := asks{confirm: confirmOn(op), pick: pickOn(op), android: androidConfirmOn(op), ios: iosConfirmOn(op)}
 	var lines []string
 	run := errors.Async(func() error {
 		var err error
@@ -129,10 +129,10 @@ func (m *Model) receiveDone(msg doneMsg) tea.Cmd {
 	if m.mode == modeQuit {
 		m.mode = m.base // nothing runs any more: there is nothing to ask
 	}
-	if m.mode == modeAsk || m.mode == modePick || m.mode == modeAndroidAsk {
+	if m.mode == modeAsk || m.mode == modePick || m.mode == modePhoneAsk {
 		m.mode = m.base
 	}
-	m.question, m.picking, m.androidQuestion = nil, nil, nil // a question that waits went with its operation
+	m.question, m.picking, m.phoneQuestion = nil, nil, nil // a question that waits went with its operation
 	for _, l := range msg.lines {
 		m.notice = append(m.notice, noticeLine{text: l})
 	}

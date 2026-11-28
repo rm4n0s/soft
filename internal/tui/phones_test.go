@@ -29,7 +29,7 @@ func phoneCalls(t *testing.T, fake *apptest.Fake, want ...string) {
 	t.Helper()
 	var got []string
 	for _, c := range fake.Calls() {
-		if c != "Programs" && c != "Settings" && c != "AndroidPhones" && !strings.HasPrefix(c, "AndroidApps ") {
+		if c != "Programs" && c != "Settings" && c != "AndroidPhones" && c != "IOSDevices" && !strings.HasPrefix(c, "AndroidApps ") && !strings.HasPrefix(c, "IOSApps ") {
 			got = append(got, c)
 		}
 	}
@@ -38,11 +38,11 @@ func phoneCalls(t *testing.T, fake *apptest.Fake, want ...string) {
 	}
 }
 
-// askAndroid presses keys and waits for the question before a build.
-func (h *harness) askAndroid(keys ...string) {
+// askPhone presses keys and waits for the question before a build.
+func (h *harness) askPhone(keys ...string) {
 	h.t.Helper()
 	h.pressNoWait(keys...)
-	h.until(func() bool { return h.m.mode == modeAndroidAsk })
+	h.until(func() bool { return h.m.mode == modePhoneAsk })
 }
 
 func TestThePhonesPage(t *testing.T) {
@@ -159,7 +159,7 @@ func TestInstallOnAPhone(t *testing.T) {
 	h.typeText("example.com/clock/cmd/clock@latest")
 	h.checkSize(80, 24)
 	golden(t, "phones-install-field", h.screen())
-	h.askAndroid("enter")
+	h.askPhone("enter")
 	h.checkSize(80, 24)
 	golden(t, "phones-question", h.screen())
 	h.press("y")
@@ -177,11 +177,11 @@ func TestANoBuildsNothing(t *testing.T) {
 			h := newHarness(t, fake, 80, 24)
 			h.press("p", "i")
 			h.typeText("example.com/clock/cmd/clock")
-			h.askAndroid("enter")
+			h.askPhone("enter")
 			h.press(key)
 			phoneCalls(t, fake, "AndroidInstall "+apptest.PixelSerial+" example.com/clock/cmd/clock")
-			if h.m.mode != modePhones || h.m.androidQuestion != nil {
-				t.Errorf("mode %d, question %v after %q", h.m.mode, h.m.androidQuestion, key)
+			if h.m.mode != modePhones || h.m.phoneQuestion != nil {
+				t.Errorf("mode %d, question %v after %q", h.m.mode, h.m.phoneQuestion, key)
 			}
 			if !strings.Contains(h.screen(), nothingBuilt) {
 				t.Errorf("the screen does not say that nothing was built:\n%s", h.screen())
@@ -201,12 +201,12 @@ func TestUpdateOnAPhoneAsks(t *testing.T) {
 	fake := phoneFake(apptest.Phones()...)
 	h := newHarness(t, fake, 80, 24)
 	h.press("p")
-	h.askAndroid("U")
+	h.askPhone("U")
 	if !strings.Contains(h.screen(), "Soft will build editor v2.3.0 for Android") {
 		t.Errorf("the question is not about the missing editor:\n%s", h.screen())
 	}
 	h.pressNoWait("y")
-	h.until(func() bool { return h.m.androidQuestion != nil && h.m.androidQuestion.q.App == "viewer" })
+	h.until(func() bool { return h.m.phoneQuestion != nil && h.m.phoneQuestion.app == "viewer" })
 	if !strings.Contains(h.screen(), "viewer v1.1.0") {
 		t.Errorf("the question is not about viewer:\n%s", h.screen())
 	}
@@ -224,13 +224,13 @@ func TestQuittingWhileTheBuildQuestionWaits(t *testing.T) {
 	fake := phoneFake(apptest.Phones()...)
 	h := newHarness(t, fake, 80, 24)
 	h.press("p")
-	h.askAndroid("U")
+	h.askPhone("U")
 	h.pressNoWait("ctrl+c")
 	if h.m.mode != modeQuit {
 		t.Fatalf("mode %d after Ctrl+C, want the quit question", h.m.mode)
 	}
 	h.pressNoWait("n")
-	if h.m.mode != modeAndroidAsk {
+	if h.m.mode != modePhoneAsk {
 		t.Fatalf("mode %d after keeping it running, want the question again", h.m.mode)
 	}
 	h.pressNoWait("ctrl+c")
@@ -255,7 +255,7 @@ func TestABuildQuestionCancelledByItsContext(t *testing.T) {
 func TestABuildQuestionOfAnOperationThatEnded(t *testing.T) {
 	h := newHarness(t, phoneFake(), 80, 24)
 	answer := make(chan bool, 1)
-	h.send(androidQuestionMsg{id: 99, answer: answer})
+	h.send(phoneQuestionMsg{id: 99, answer: answer})
 	if h.m.mode != modeList || <-answer {
 		t.Errorf("mode %d: a question of no operation was shown or answered yes", h.m.mode)
 	}

@@ -78,8 +78,8 @@ func (m *Model) render() string {
 		return m.discoverPage()
 	case modeAsk:
 		return m.drawPage(m.questionPage(), 0, [][2]string{{"y", "send"}, {"n", "send nothing"}})
-	case modeAndroidAsk:
-		return m.drawPage(m.androidQuestionPage(), 0, [][2]string{{"y", "build and install"}, {"n", "build nothing"}})
+	case modePhoneAsk:
+		return m.drawPage(m.phoneQuestionPage(), 0, [][2]string{{"y", "build and install"}, {"n", "build nothing"}})
 	case modePhones:
 		return m.phonesPage()
 	case modeProfiles, modeProfileForm, modeProfileRemove:
@@ -144,7 +144,7 @@ func count(n int, one, many string) string {
 var columnHeadings = []string{"NAME", "VERSION", "STATE", "MENU"}
 
 // columnMin are the narrowest the columns are cut to.
-var columnMin = []int{8, 7, 10, 6}
+var columnMin = []int{8, 7, 10, 6, 6}
 
 // maxCell is the most characters a cell keeps before it is fitted to its column.
 const maxCell = 200
@@ -283,13 +283,19 @@ func (m *Model) lower() []string {
 	switch {
 	case m.mode == modeInstall:
 		hint := "<package>[@<version>], several with spaces, such as github.com/someone/app/cmd/app@latest"
-		if m.base == modePhones {
+		if d, _ := m.chosenDevice(); m.base == modePhones && d.isIOS {
+			hint = "<package>[@<version>] of a Glutter application whose soft.toml lists ios"
+		} else if m.base == modePhones {
 			hint = "<package>[@<version>] of an application whose soft.toml lists android"
 		}
 		lines = []string{m.styles.key.Render(m.installLabel()) + m.fieldText(), m.styles.dim.Render(cut(hint, m.width))}
 	case m.mode == modeRemove && m.base == modePhones:
-		phone, _ := m.chosenPhone()
-		lines = []string{m.styles.key.Render(cut("Remove "+sanitize.Display(m.removing, maxCell)+" from "+phoneName(phone)+"? Its data on the phone goes with it. y/n", m.width))}
+		d, _ := m.chosenDevice()
+		where := "phone"
+		if d.isIOS {
+			where = "device"
+		}
+		lines = []string{m.styles.key.Render(cut("Remove "+sanitize.Display(m.removing, maxCell)+" from "+d.name()+"? Its data on the "+where+" goes with it. y/n", m.width))}
 	case m.mode == modeRemove:
 		lines = []string{m.styles.key.Render(cut("Remove "+sanitize.Display(m.removing, maxCell)+", its menu entry and its icons? y/n", m.width))}
 	case m.mode == modeQuit:
@@ -426,7 +432,9 @@ func (m *Model) keys(keys [][2]string) string {
 
 // installLabel is the label of the install field: of the list, or of the Phones page.
 func (m *Model) installLabel() string {
-	if m.base == modePhones {
+	if d, _ := m.chosenDevice(); m.base == modePhones && d.isIOS {
+		return "Install on " + d.name() + ": "
+	} else if m.base == modePhones {
 		return "Install on phone: "
 	}
 	return "Install: "

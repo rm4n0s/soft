@@ -12,6 +12,7 @@ import (
 	"github.com/rm4n0s/errors"
 	"github.com/rm4n0s/soft/internal/app"
 	"github.com/rm4n0s/soft/internal/core/android"
+	"github.com/rm4n0s/soft/internal/core/ios"
 	"github.com/rm4n0s/soft/internal/core/settings"
 	"github.com/rm4n0s/soft/internal/core/store"
 )
@@ -59,6 +60,13 @@ type Application interface {
 	AndroidUpdate(ctx context.Context, device string, names []string, confirm app.AndroidConfirm, progress app.Progress) ([]app.AndroidResult, error)
 	AndroidRemove(ctx context.Context, device string, names []string, progress app.Progress) ([]string, error)
 	AndroidOpen(ctx context.Context, device, name string) error
+	IOSDevices(ctx context.Context) ([]ios.Device, error)
+	IOSApps(ctx context.Context, device string) ([]app.IOSApp, error)
+	IOSInstall(ctx context.Context, device string, args []string, opts app.IOSInstallOptions, progress app.Progress) ([]app.IOSResult, error)
+	IOSCheck(ctx context.Context, device string, names []string, progress app.Progress) ([]app.CheckResult, error)
+	IOSUpdate(ctx context.Context, device string, names []string, confirm app.IOSConfirm, progress app.Progress) ([]app.IOSResult, error)
+	IOSRemove(ctx context.Context, device string, names []string, progress app.Progress) ([]string, error)
+	IOSOpen(ctx context.Context, device, name string) error
 }
 
 // Options are what a Model is made with.
@@ -107,8 +115,8 @@ const (
 	modeDiscover
 	// modePhones: the Phones page.
 	modePhones
-	// modeAndroidAsk: the question before a build for a phone.
-	modeAndroidAsk
+	// modePhoneAsk: the question before a build for a phone.
+	modePhoneAsk
 	// modeProfiles: the Profiles page of Discover.
 	modeProfiles
 	// modeProfileForm: the form of an added or edited profile.
@@ -204,9 +212,9 @@ type Model struct {
 	// the quit question are drawn over and go back to: the list or the Phones page.
 	ph   phones
 	base mode
-	// androidQuestion is the question before a build for a phone that waits for its answer, nil
-	// when none.
-	androidQuestion *androidQuestionMsg
+	// phoneQuestion is the question before a build for a phone or an iOS device that waits for
+	// its answer, nil when none.
+	phoneQuestion *phoneQuestionMsg
 	// prof is the profiles of Discover and their page.
 	prof profilesState
 }
@@ -278,8 +286,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.receiveQuestion(msg)
 	case pickMsg:
 		return m, m.receivePick(msg)
-	case androidQuestionMsg:
-		return m, m.receiveAndroidQuestion(msg)
+	case phoneQuestionMsg:
+		return m, m.receivePhoneQuestion(msg)
 	case phonesMsg:
 		return m, m.receivePhones(msg)
 	case phoneAppsMsg:
@@ -390,15 +398,15 @@ func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
 	case modeAsk:
 		m.answer(k == "y")
 		return nil
-	case modeAndroidAsk:
-		m.answerAndroid(k == "y")
+	case modePhoneAsk:
+		m.answerPhone(k == "y")
 		return nil
 	case modeRemove:
 		m.mode = m.base
 		switch {
 		case k != "y":
 		case m.base == modePhones:
-			return m.startAndroidRemove(m.removing)
+			return m.startPhoneRemove(m.removing)
 		default:
 			return m.startRemove(m.removing)
 		}
@@ -411,8 +419,8 @@ func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
 		switch {
 		case m.question != nil:
 			m.mode = modeAsk // the question still waits for its answer
-		case m.androidQuestion != nil:
-			m.mode = modeAndroidAsk
+		case m.phoneQuestion != nil:
+			m.mode = modePhoneAsk
 		case m.picking != nil:
 			m.mode = modePick
 		}
@@ -588,7 +596,7 @@ func (m *Model) installKey(msg tea.KeyPressMsg) tea.Cmd {
 		}
 		m.mode = m.base
 		if m.base == modePhones {
-			return m.startAndroidInstall(args)
+			return m.startPhoneInstall(args)
 		}
 		return m.startInstall(args)
 	case "backspace":

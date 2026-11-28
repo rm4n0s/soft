@@ -1,0 +1,24 @@
+Phones  5 devices
+
+○ Pixel 9 (PIXEL9A1), Android 15 · ready
+○ Alex’s iPhone (iPhone 12), iOS 18.7.3 · ready
+○ Alex’s iPad (iPad Air), iOS 18.7 · Developer Mode is off: Settings, Privacy &…
+● Simulator iPhone 17, iOS 27.2 · booted
+
+  NAME    VERSION  STATE                      LABEL
+> clock   v0.9.0                              Clock
+  editor  v2.3.0                              Editor
+  notes   v1.3.0                              Notes
+  viewer  v1.0.0   update available (v1.1.0)  Viewer
+
+
+
+
+
+
+
+
+
+
+
+tab phone  i install  c check  u update  U all  d remove  o open  esc back

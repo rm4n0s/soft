@@ -2,8 +2,8 @@ Phones  no phones
 
   No phone is connected. Connect one by USB and turn on USB debugging in its
   developer options.
-
-
+  No iPhone or iPad is connected and Xcode has no Simulator. Connect a device
+  with its cable, or add a Simulator in Xcode, Settings, Components.
 
 
 

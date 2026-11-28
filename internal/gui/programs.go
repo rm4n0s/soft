@@ -190,6 +190,7 @@ func (s *softState) programRow(bc m.BuildContext, p listed) m.Widget {
 			m.NewFilledButtonTonal(s.idle(func() { s.update(bc, []string{p.Name}) }), m.NewText("Update")))
 	}
 	trailing = append(trailing, m.NewSizedBox(nil, m.SizedBoxOpts{Width: m.Some(4.0)}),
+		m.NewIconButton(func() { s.open(bc, p.Name) }, m.NewIcon(m.Icons.OpenInNew()), m.IconButtonOpts{Tooltip: "Open " + title(p)}),
 		m.NewIconButton(s.idle(func() { s.askRemove(bc, p) }), m.NewIcon(m.Icons.DeleteOutline()), m.IconButtonOpts{Tooltip: "Remove " + title(p)}))
 	name := p.Name
 	return m.NewListTile(m.ListTileOpts{

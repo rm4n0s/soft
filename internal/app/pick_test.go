@@ -84,6 +84,35 @@ func TestPickingFromAModule(t *testing.T) {
 	}
 }
 
+func TestTheChoicesIcons(t *testing.T) {
+	f := newFixture(t)
+	f.go_.add("example.com/suite", "v1.0.0", []string{"cmd/draw", "cmd/paint", "cmd/broken", "cmd/plain"}, map[string]string{
+		"go.mod": "module example.com/suite",
+		"soft.toml": "[[app]]\ncmd = \"./cmd/draw\"\nname = \"Draw\"\nid = \"io.example.Draw\"\nicons = [\"p/draw-*.png\", \"p/draw.svg\"]\n" +
+			"[[app]]\ncmd = \"./cmd/paint\"\nname = \"Paint\"\nid = \"io.example.Paint\"\nicons = \"p/paint-*.png\"\n" +
+			"[[app]]\ncmd = \"./cmd/broken\"\nname = \"Broken\"\nid = \"io.example.Broken\"\nicon = \"p/broken.png\"\n",
+		"p/draw-48.png":   pngData(t, 48),
+		"p/draw.svg":      "<svg/>",
+		"p/paint-48.png":  pngData(t, 48),
+		"p/paint-256.png": pngData(t, 256),
+		"p/broken.png":    "\x89PNG\r\n\x1a\nnot a png",
+	})
+	k := &asked{answer: []int{0}}
+	if _, err := f.open(t, nil).Install(context.Background(), []string{"example.com/suite"}, InstallOptions{Pick: k.pick}, nil); err != nil {
+		t.Fatal(err)
+	}
+	c := k.questions[0].Choices
+	if len(c) != 4 || !c[0].Icon.SVG || string(c[0].Icon.Data) != "<svg/>" {
+		t.Fatalf("choices %+v", c)
+	}
+	if c[1].Icon.SVG || string(c[1].Icon.Data) != pngData(t, 256) {
+		t.Errorf("Paint's icon is not its largest PNG")
+	}
+	if c[2].Icon.Data != nil || c[3].Icon.Data != nil {
+		t.Errorf("a broken icon or a program without an [[app]] has an icon")
+	}
+}
+
 func TestPickingIsNotAskedForOneProgram(t *testing.T) {
 	f := newFixture(t)
 	f.appModule(t, "v1.0.0")

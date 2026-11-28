@@ -2,6 +2,7 @@ package gui
 
 import (
 	"context"
+	"strings"
 
 	m "github.com/rm4n0s/glutter/material"
 	"github.com/rm4n0s/soft/internal/app"
@@ -27,6 +28,7 @@ func (s *softState) loadSettings(then func()) {
 				return
 			}
 			s.settings, s.settingsLoaded, s.settingsFailure = snap, true, ""
+			s.syncTerminal()
 		})
 		if err == nil {
 			if !s.settings.Bool(settings.TrayEnabled) && s.hidden {
@@ -71,7 +73,7 @@ func (s *softState) autoCheck() {
 	w := s.Widget()
 	now := w.opts.Now()
 	found := 0
-	op := s.start(s.home, "A check", "Looking for updates", func(ctx context.Context, progress app.Progress, _ app.Confirm) ([]string, error) {
+	op := s.start(s.home, "A check", "Looking for updates", func(ctx context.Context, progress app.Progress, _ asks) ([]string, error) {
 		if err := w.app.SetLastCheck(ctx, now); err != nil {
 			return nil, err
 		}
@@ -170,6 +172,8 @@ func (s *softState) buildSettings(bc m.BuildContext) m.Widget {
 			s.settingSwitch(bc, settings.NotifyUpdates),
 			section("Appearance"),
 			s.settingChoice(bc, settings.UITheme),
+			section("Terminal"),
+			s.terminalSetting(bc),
 			section("Language model"),
 		)
 		children = append(children, s.buildLanguageModel(bc)...)
@@ -197,6 +201,53 @@ func (s *softState) buildSettings(bc m.BuildContext) m.Widget {
 	)
 	return m.NewAlign(m.NewConstrainedBox(m.NewBoxConstraints(m.BoxConstraintsOpts{MaxWidth: m.Some(760.0)}), m.NewSelectionArea(m.NewListView(children))),
 		m.AlignOpts{Alignment: m.AlignmentTopLeft})
+}
+
+// syncTerminal fills the Terminal field with terminal.command, unless the user changed what it
+// was last filled with.
+func (s *softState) syncTerminal() {
+	value := s.settings.String(settings.TerminalCommand)
+	if s.terminalController.Text() == s.terminalSynced && value != s.terminalSynced {
+		s.terminalController.SetText(value)
+	}
+	if s.terminalController.Text() == value {
+		s.terminalSynced = value
+	}
+}
+
+// terminalSetting is the field of terminal.command with its explanation and Save; an empty field
+// saves the default, with which Soft finds a terminal itself.
+func (s *softState) terminalSetting(bc m.BuildContext) m.Widget {
+	t := m.ThemeOf(bc)
+	_, explanation := app.SettingText(settings.TerminalCommand)
+	text := strings.TrimSpace(s.terminalController.Text())
+	var save func()
+	if text != s.settings.String(settings.TerminalCommand) {
+		save = func() { s.set(bc, settings.TerminalCommand, text) }
+	}
+	decoration := m.NewInputDecoration(m.InputDecorationOpts{
+		LabelText:  m.Some("Terminal command"),
+		HintText:   m.Some("Empty: found by Soft"),
+		HelperText: m.Some("Command-line programs open in it; Soft adds the program's command."),
+	})
+	return m.NewPadding(m.NewEdgeInsetsFromLTRB(24, 4, 24, 8), m.NewColumn([]m.Widget{
+		m.NewText(explanation, m.TextOpts{Style: t.TextTheme.BodyMedium.CopyWith(m.TextStyleOpts{Color: m.Some(t.ColorScheme.OnSurfaceVariant())})}),
+		m.NewSizedBox(nil, m.SizedBoxOpts{Height: m.Some(12.0)}),
+		m.NewRow([]m.Widget{
+			m.NewExpanded(m.NewTextField(m.TextFieldOpts{
+				Controller: s.terminalController,
+				Decoration: &decoration,
+				MaxLength:  m.Some(settings.MaxTextRunes),
+				OnSubmitted: func(string) {
+					if save != nil {
+						save()
+					}
+				},
+			})),
+			m.NewSizedBox(nil, m.SizedBoxOpts{Width: m.Some(12.0)}),
+			m.NewFilledButton(save, m.NewText("Save")),
+		}, m.RowOpts{CrossAxisAlignment: m.CrossAxisAlignmentStart}),
+	}, m.ColumnOpts{CrossAxisAlignment: m.CrossAxisAlignmentStart}))
 }
 
 // settingSwitch is the switch of a boolean setting, with its explanation. The tray's switch

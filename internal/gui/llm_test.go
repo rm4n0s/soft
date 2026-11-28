@@ -190,7 +190,7 @@ func TestTheModel(t *testing.T) {
 func TestTheKey(t *testing.T) {
 	const key = "sk-ant-api03-secret"
 	fake := apptest.NewFake(nil)
-	tester := testutil.New(t, 900, 1600)
+	tester := testutil.New(t, 900, 1800)
 	s := pump(t, tester, fake)
 	openSettings(t, tester, s)
 	testutil.Settle(t, tester, func() bool { return s.keyKnown })
@@ -198,12 +198,12 @@ func TestTheKey(t *testing.T) {
 	if enabled(tester, "Save") || enabled(tester, "Remove") {
 		t.Error("Save or Remove can be pressed with nothing to save or remove")
 	}
-	tester.EnterText(gluttertest.ByType[*m.TextField](), key)
+	tester.EnterText(gluttertest.Last(gluttertest.ByType[*m.TextField]()), key)
 	tester.PumpAndSettle()
 	if !enabled(tester, "Save") {
 		t.Fatal("Save cannot be pressed with a key typed")
 	}
-	tap(tester, gluttertest.ByText("Save"))
+	tap(tester, gluttertest.Last(gluttertest.ByText("Save"))) // the key's, after the terminal's
 	testutil.Settle(t, tester, func() bool { return s.keyStored })
 	if fake.Key() != key || s.keyController.Text() != "" {
 		t.Errorf("key %q, field %q after Save", fake.Key(), s.keyController.Text())
@@ -230,14 +230,14 @@ func TestAKeyringThatFails(t *testing.T) {
 	fake.OnSetKey = func(context.Context, string) error {
 		return errors.New(app.TagModelNotChosen, "refused")
 	}
-	tester := testutil.New(t, 900, 1600)
+	tester := testutil.New(t, 900, 1800)
 	s := pump(t, tester, fake)
 	openSettings(t, tester, s)
 	testutil.Settle(t, tester, func() bool { return s.keyKnown })
 	errtest.Route(t, s.lastErr, "TestAKeyringThatFails.func1.ReportUnreadable")
-	tester.EnterText(gluttertest.ByType[*m.TextField](), "sk-ant-x")
+	tester.EnterText(gluttertest.Last(gluttertest.ByType[*m.TextField]()), "sk-ant-x")
 	tester.PumpAndSettle()
-	tap(tester, gluttertest.ByText("Save"))
+	tap(tester, gluttertest.Last(gluttertest.ByText("Save"))) // the key's, after the terminal's
 	testutil.Settle(t, tester, func() bool {
 		return tester.Exists(gluttertest.ByText(app.Message(errors.New(app.TagModelNotChosen, ""))))
 	})

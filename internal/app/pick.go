@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/rm4n0s/errors"
+	"github.com/rm4n0s/soft/internal/core/icons"
 	"github.com/rm4n0s/soft/internal/core/manifest"
 	"github.com/rm4n0s/soft/internal/core/pkgarg"
 	"github.com/rm4n0s/soft/internal/core/sanitize"
@@ -33,6 +34,9 @@ type Choice struct {
 	ID, Comment string
 	// Terminal says that it runs in a terminal: its [[app]] says so, or it has none.
 	Terminal bool
+	// Icon is the icon of its [[app]] for a UI to draw: the SVG, else the largest PNG, checked as
+	// an install checks it. Its Data is nil when it has none or none could be read.
+	Icon Icon
 }
 
 // PickQuestion asks which programs of a module to install.
@@ -130,7 +134,7 @@ func (a *App) choices(ctx context.Context, tool GoTool, module, version string, 
 	var choices []Choice
 	for _, app := range apps {
 		choices = append(choices, Choice{Package: app.Package, Program: pkgarg.ProgramName(app.Package), App: app.Name,
-			ID: app.ID, Comment: app.Comment, Terminal: app.Terminal})
+			ID: app.ID, Comment: app.Comment, Terminal: app.Terminal, Icon: a.choiceIcon(ctx, app)})
 	}
 	packages, err := tool.Packages(ctx, dir, out)
 	if err != nil {
@@ -150,6 +154,30 @@ func (a *App) choices(ctx context.Context, tool GoTool, module, version string, 
 		choices = choices[:maxChoices]
 	}
 	return choices, nil
+}
+
+// choiceIcon reads the icons of an application of a module and returns the one a UI draws. An
+// icon that cannot be read is no reason not to pick: the picker draws a placeholder, and the
+// install says what is wrong with it.
+func (a *App) choiceIcon(ctx context.Context, app manifest.App) Icon {
+	if len(app.Icons) == 0 {
+		return Icon{}
+	}
+	set, err := icons.Load(ctx, app.Icons)
+	if err != nil {
+		a.log.Warn("the icons of an application cannot be read for the picker", "app", app.ID, "err", err)
+		return Icon{}
+	}
+	var best *icons.File
+	for i, f := range set.Files {
+		switch {
+		case f.Kind == icons.SVG:
+			return Icon{Data: f.Data, SVG: true}
+		case best == nil || f.Width > best.Width:
+			best = &set.Files[i]
+		}
+	}
+	return Icon{Data: best.Data}
 }
 
 // PickHeader is the line above the choices: which module and version, and how many programs.

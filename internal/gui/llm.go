@@ -41,7 +41,7 @@ func (s *softState) askQuestion(bc m.BuildContext, op *operation, q app.Question
 			yes, _ := v.(bool)
 			s.post(func() {
 				if !yes {
-					op.declined = true
+					op.declined = "Nothing was sent."
 				}
 				answer <- yes
 			})
@@ -84,8 +84,8 @@ func (s *softState) askModel(bc m.BuildContext, name, kind string) {
 		run, noun, title = a.About, "A question about a program", "Finding out about "+name
 	}
 	var report app.Report
-	op := s.start(bc, noun, title, func(ctx context.Context, progress app.Progress, ask app.Confirm) ([]string, error) {
-		r, err := run(ctx, name, ask, progress)
+	op := s.start(bc, noun, title, func(ctx context.Context, progress app.Progress, ask asks) ([]string, error) {
+		r, err := run(ctx, name, ask.confirm, progress)
 		if err != nil {
 			return nil, err
 		}
@@ -145,6 +145,7 @@ func (s *softState) buildReports(bc m.BuildContext, p listed) []m.Widget {
 	}
 	rows := []m.Widget{
 		m.NewPadding(m.NewEdgeInsetsFromLTRB(0, 16, 0, 0), m.NewWrap([]m.Widget{
+			m.NewFilledButtonIcon(func() { s.open(bc, p.Name) }, m.NewText("Open"), m.FilledButtonIconOpts{Icon: m.NewIcon(m.Icons.OpenInNew())}),
 			m.NewOutlinedButton(review, m.NewText("Review the code…")),
 			m.NewOutlinedButton(about, m.NewText("About…")),
 		}, m.WrapOpts{Spacing: 8, RunSpacing: 8})),

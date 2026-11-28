@@ -50,7 +50,7 @@ func TestSettingsGolden(t *testing.T) {
 			if err := fake.SetLastCheck(context.Background(), apptest.Now.Add(-3*time.Hour)); err != nil {
 				t.Fatal(err)
 			}
-			tester := testutil.New(t, 900, 1600) // the whole page
+			tester := testutil.New(t, 900, 1800) // the whole page
 			if dark {
 				testutil.Dark(tester)
 			}

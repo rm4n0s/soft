@@ -29,9 +29,10 @@ type operation struct {
 	// ctx ends when the user cancels the operation.
 	ctx    context.Context
 	cancel context.CancelFunc
-	// declined says that the question of a review or about was answered no; onDone, when set,
-	// runs on the UI thread when the operation ended without an error.
-	declined bool
+	// declined is what the window says when a question was answered no (a review or about not
+	// sent, nothing picked), in place of the error that answer ends with; onDone, when set, runs on
+	// the UI thread when the operation ended without an error.
+	declined string
 	onDone   func()
 }
 
@@ -43,9 +44,9 @@ func (op *operation) addOutput(lines ...string) {
 	}
 }
 
-// work is what an operation does: it reports progress, asks a review's or about's question with
-// ask, and returns the sentences of its results.
-type work func(ctx context.Context, progress app.Progress, ask app.Confirm) ([]string, error)
+// work is what an operation does: it reports progress, asks a review's or about's question or
+// which programs of a module to install with ask, and returns the sentences of its results.
+type work func(ctx context.Context, progress app.Progress, ask asks) ([]string, error)
 
 // start runs w as the only operation, on a goroutine that State.GoErr starts (it hands the work
 // over through errors.Async). Its progress comes back through SetState; at its end the results
@@ -58,7 +59,7 @@ func (s *softState) start(bc m.BuildContext, noun, title string, w work) *operat
 	ctx, cancel := context.WithCancel(context.Background())
 	op := &operation{noun: noun, title: title, ctx: ctx, cancel: cancel}
 	s.SetState(func() { s.op, s.outputOpen = op, false })
-	ask := s.confirmOn(bc, op)
+	ask := asks{confirm: s.confirmOn(bc, op), pick: s.pickOn(bc, op)}
 	var lines []string
 	s.GoErr(func(ctx context.Context) error {
 		ctx, stop := context.WithCancel(ctx)
@@ -96,8 +97,8 @@ func (s *softState) finish(bc m.BuildContext, op *operation, lines []string, err
 	case s.quitAfterOp:
 		s.exit() // the user quit while it ran
 		return
-	case op.declined:
-		s.snack(bc, "Nothing was sent.")
+	case op.declined != "":
+		s.snack(bc, op.declined)
 	case op.silent:
 		if err != nil && !cancelled {
 			s.Widget().opts.Logger.Warn("a check that the settings started failed", "err", err)
@@ -150,8 +151,9 @@ func resultLines[R any](results []R, words func(R) string, warnings func(R) []st
 // install installs the packages of args.
 func (s *softState) install(bc m.BuildContext, args []string, noDesktop bool) {
 	a := s.Widget().app
-	s.start(bc, "An install", "Installing "+strings.Join(args, " "), func(ctx context.Context, progress app.Progress, _ app.Confirm) ([]string, error) {
-		results, err := a.Install(ctx, args, app.InstallOptions{NoDesktop: noDesktop}, progress)
+	// What the user typed is shown made safe, as everything else is.
+	s.start(bc, "An install", "Installing "+safe(strings.Join(args, " ")), func(ctx context.Context, progress app.Progress, ask asks) ([]string, error) {
+		results, err := a.Install(ctx, args, app.InstallOptions{NoDesktop: noDesktop, Pick: ask.pick}, progress)
 		return resultLines(results, app.InstallWords, func(r app.InstallResult) []string { return r.Warnings }), err
 	})
 }
@@ -159,7 +161,7 @@ func (s *softState) install(bc m.BuildContext, args []string, noDesktop bool) {
 // check looks for updates of every program.
 func (s *softState) check(bc m.BuildContext) {
 	a := s.Widget().app
-	s.start(bc, "A check", "Looking for updates", func(ctx context.Context, progress app.Progress, _ app.Confirm) ([]string, error) {
+	s.start(bc, "A check", "Looking for updates", func(ctx context.Context, progress app.Progress, _ asks) ([]string, error) {
 		results, err := a.Check(ctx, nil, progress)
 		if results == nil && err != nil {
 			return nil, err
@@ -175,7 +177,7 @@ func (s *softState) update(bc m.BuildContext, names []string) {
 	if len(names) > 0 {
 		title = "Updating " + strings.Join(names, " ")
 	}
-	s.start(bc, "An update", title, func(ctx context.Context, progress app.Progress, _ app.Confirm) ([]string, error) {
+	s.start(bc, "An update", title, func(ctx context.Context, progress app.Progress, _ asks) ([]string, error) {
 		results, err := a.Update(ctx, names, progress)
 		return resultLines(results, app.UpdateWords, func(r app.UpdateResult) []string { return r.Warnings }), err
 	})
@@ -184,7 +186,7 @@ func (s *softState) update(bc m.BuildContext, names []string) {
 // remove removes the program name.
 func (s *softState) remove(bc m.BuildContext, name string) {
 	a := s.Widget().app
-	s.start(bc, "A removal", "Removing "+name, func(ctx context.Context, progress app.Progress, _ app.Confirm) ([]string, error) {
+	s.start(bc, "A removal", "Removing "+name, func(ctx context.Context, progress app.Progress, _ asks) ([]string, error) {
 		removed, err := a.Remove(ctx, []string{name}, progress)
 		var lines []string
 		for _, n := range removed {

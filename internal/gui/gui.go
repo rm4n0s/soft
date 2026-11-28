@@ -35,6 +35,7 @@ type Application interface {
 	KeyStatus(ctx context.Context) (bool, error)
 	SetKey(ctx context.Context, key string) error
 	RemoveKey(ctx context.Context) (bool, error)
+	Open(ctx context.Context, name string) (app.Opened, error)
 }
 
 // Options are what the desktop UI is made with.
@@ -165,6 +166,11 @@ type softState struct {
 	keyController       *m.TextEditingController
 	keyKnown, keyStored bool
 	keyFailure          string
+	// terminalController is the text of the Terminal field; terminalSynced is the value of
+	// terminal.command it was last filled with, so that a new read fills it again only while
+	// the user has not changed it.
+	terminalController *m.TextEditingController
+	terminalSynced     string
 }
 
 // InitState reads the list and the settings; the settings are read again whenever the window
@@ -175,6 +181,8 @@ func (s *softState) InitState() {
 	s.reports, s.reportsFailure = map[string][]app.Report{}, map[string]string{}
 	s.keyController = m.NewTextEditingController()
 	s.keyController.AddListener(func() { s.SetState(func() {}) }) // Save follows the text
+	s.terminalController = m.NewTextEditingController()
+	s.terminalController.AddListener(func() { s.SetState(func() {}) })
 	s.binding = m.WidgetsBindingOf(s.Context())
 	s.lifecycle = m.NewAppLifecycleListener(s.binding, m.AppLifecycleListenerOpts{
 		OnResume:        func() { s.loadSettings(nil) },
@@ -229,6 +237,7 @@ func listenTo[T any](s *softState, ch <-chan T, f func()) {
 func (s *softState) Dispose() {
 	s.lifecycle.Dispose()
 	s.keyController.Dispose()
+	s.terminalController.Dispose()
 }
 
 // load reads the list and the icons on a goroutine and shows them.

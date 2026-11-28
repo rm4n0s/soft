@@ -417,6 +417,13 @@ func TestLaunch(t *testing.T) {
 	errtest.Route(t, tl.Launch(ctx, "PIXEL1", "io.example.gone", nil), "Tool.Launch.AndroidLaunchFailed")
 	errtest.Route(t, tl.Launch(ctx, "-s", "io.example.notes", nil), "Tool.Launch.AndroidLaunchArgInvalid")
 	errtest.Route(t, tl.Launch(ctx, "PIXEL1", "-p", nil), "Tool.Launch.AndroidLaunchArgInvalid")
+	// adb shell joins its arguments into a command line of the phone's shell: an ID is only a name.
+	for _, id := range []string{"io.x;reboot", "io.x $(reboot)", "io.x`reboot`", "io.x|sh", "io.x\nreboot", "io.x&&reboot"} {
+		errtest.Route(t, tl.Launch(ctx, "PIXEL1", id, nil), "Tool.Launch.AndroidLaunchArgInvalid")
+	}
+	if got := f.Launched(); len(got) != 1 {
+		t.Errorf("launched %q", got)
+	}
 	errtest.Route(t, tl.Launch(errtest.Cancelled(), "PIXEL1", "io.example.notes", nil), "Tool.Launch.AndroidLaunchCancelled")
 	f.Break("adb monkey", androidtest.BreakStart)
 	errtest.Route(t, tl.Launch(ctx, "PIXEL1", "io.example.notes", nil), "Tool.Launch.AndroidLaunchStartFailed")

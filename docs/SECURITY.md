@@ -2,8 +2,8 @@
 
 Soft reads files and text that anybody on the internet wrote: a module's `soft.toml`, its
 `.desktop` file and its icons, the versions a module proxy gives, what the Go command prints,
-what GitHub answers to a search (and a repository's `soft.toml` and `go.mod` it gives), and what a
-language model answers after it read a module's code.
+what GitHub answers to a search (and a repository's `soft.toml` and `go.mod` it gives), what a
+language model answers after it read a module's code, and what `adb` says of a phone and its apps.
 `docs/SPEC.md` §17 sets the rules for that input; CLAUDE.md "Hostile input" repeats them for the
 code. This file names, for each rule, the tests that prove that Soft **refuses** what breaks it,
 not only that it accepts what keeps it. `internal/archtest` `TestSecurityNamesRealTests` checks
@@ -88,14 +88,24 @@ the data a script reads stays exact.
 - [`TestListGolden`](../internal/tui/tui_test.go): hostile names in the TUI's list.
 - [`TestHostileTextIsShownSafe`](../internal/gui/security_test.go): every text of a hostile program in the desktop app's list and details.
 - [`TestTheLogHoldsNothingUnsafe`](../internal/core/logging/logging_test.go): hostile text in a log message, an attribute and an error's metadata.
+- [`TestHostilePhones`](../internal/core/android/android_test.go) and [`TestRefusalWords`](../internal/core/android/parse_test.go): a phone's model and Android version, and the words of a phone's refusal, are bounded and made safe.
+- [`TestAHostilePhoneIsMadeSafe`](../internal/tui/phones_test.go) and [`TestAHostilePhoneIsShownSafe`](../internal/gui/phones_test.go): the TUI and the desktop app draw a hostile phone and app without their escape sequences, bidi overrides or bells.
 
-## Arguments to the Go command never start with `-`
+## Arguments to the Go command, the Android tools and adb never start with `-`
 
 A package argument, a version and a module path are checked before the Go command gets them, so
-that none becomes a flag (`-toolexec=…`).
+that none becomes a flag (`-toolexec=…`). The Android tools get Soft's own flags with their values
+after `=` (`-label=<name>`), so that a value of a module is never read as a flag, and nothing
+else but `./<cmd>`. `adb`, `zipalign` and `apksigner` get serials and application IDs that Soft
+checked (letters, digits and a few signs, never a `-` first; an ID is only a name, since
+`adb shell` hands its arguments to the phone's shell) and absolute paths of files Soft made.
 
 - [`TestParseRefuses`](../internal/core/pkgarg/pkgarg_test.go): `-toolexec=evil`, a version `-x`, local paths, spaces, control characters.
 - [`TestInstallWithAFakeGo`](../internal/core/gotool/gotool_test.go), [`TestResolveWithAFakeGo`](../internal/core/gotool/gotool_test.go) and [`TestDownloadWithAFakeGo`](../internal/core/gotool/gotool_test.go): an argument Soft never gives is refused before the Go command starts, and a version that the Go command answers with is checked.
+- [`TestRealGoForAndroid`](../internal/core/gotool/realgo_test.go): an Android tool's arguments that are not Soft's flags with their values after `=`, and a version that starts with `-`, are refused before anything runs.
+- [`TestApps`](../internal/core/android/android_test.go) and [`TestFailures`](../internal/core/android/android_test.go): no argument of `adb`, `zipalign` or `apksigner` that comes from a module or a user starts with `-`; a serial, an ID or a file Soft does not give is refused before the program starts.
+- [`TestLaunch`](../internal/core/android/android_test.go): an ID with `;`, `$(…)`, a backquote, `|`, `&&` or a new line never reaches `adb shell`.
+- [`TestHostilePhones`](../internal/core/android/android_test.go): a serial that adb answers with and that Soft would not give back (`-s`, a space, a control character) is left out.
 
 ## Soft starts an installed program only when the user asks
 
@@ -118,7 +128,60 @@ program's path and name are the shell's arguments `$1` and `$2`, never part of i
 - [`TestNoOperationStartsAProgram`](../internal/app/open_test.go): an install that picks from a module, an install, a check, an update and a removal start nothing.
 - [`TestTheTextSetting`](../internal/core/settings/settings_test.go): `terminal.command` is one line of at most 200 characters, without a control or format character.
 - [`TestOpen`](../internal/tui/pick_test.go) and [`TestOpenFromARowGolden`](../internal/gui/pick_test.go): the TUI and the desktop app open a program on the user's key or button, and say whether it went to a terminal.
+- [`TestCheckUpdateRemoveAndOpenOnAPhone`](../internal/app/android_test.go), [`TestTheKeysOfThePhonesPage`](../internal/tui/phones_test.go) and [`TestTheButtonsOfThePhonesPage`](../internal/gui/phones_test.go): an app on a phone is started only by Open (`soft android open`, `o`, the Open button), as its icon starts it; an install, a check, an update and a removal start nothing on the phone.
 - [`TestTheCheckersFindWhatTheyRefuse`](../internal/archtest/security_test.go): the checks above find what they look for.
+
+## An Android build runs a tool, never the module
+
+An app for a phone is built by `glutter-android` or `gomobile`, chosen from the module's `go.mod`
+(read with `go mod edit -json`, which runs nothing) and run with `go run <tool>@<version>`: code of
+Glutter's or Go's own repository, at the version the module requires, downloaded through the Go
+command with the user's proxy and checksum settings. No other program is ever given to `go run`.
+A `go.mod` with a `replace` is refused, so the tool's code cannot be swapped for the module's.
+Before anything is built, Soft says the application, its version, the tool, the module the tool
+comes from and its version, the phone and the permissions the app asks for, and asks; a no, or
+nothing to ask with, builds nothing. The cgo check reads the build's `#cgo` directives with
+`go list` and runs nothing. Only `internal/core/gotool` runs the Go command and only
+`internal/core/android` runs `adb`, `zipalign` and `apksigner`.
+
+- [`TestChooseTool`](../internal/app/androidbuild_test.go) and [`TestPrepareRefuses`](../internal/app/androidbuild_test.go): a `replace`, neither tool, a Glutter too old, a C library Android lacks, `pkg-config`, a hostile `AndroidManifest.xml` are refused before any tool runs.
+- [`TestRealGoForAndroid`](../internal/core/gotool/realgo_test.go): `go run` takes the paths of the two tools and nothing else.
+- [`TestABuildOfAGlutterApp`](../internal/app/androidbuild_test.go) and [`TestABuildOfAGomobileApp`](../internal/app/androidbuild_test.go): the tool's exact command, in a copy of the module, with Soft's key.
+- [`TestAnInstallOnAPhone`](../internal/app/android_test.go): the question says the tool, its module and version, the phone and the permissions.
+- [`TestAnInstallOnAPhoneRefusals`](../internal/app/android_test.go): a no and nothing to ask build nothing, make no key and put nothing on the phone.
+- [`TestANoBuildsNothing`](../internal/tui/phones_test.go) and [`TestCancelBuildsNothing`](../internal/gui/phones_test.go): a no in the TUI and Cancel in the desktop app build nothing.
+- [`TestModuleKeepsTheBoundaries`](../internal/archtest/archtest_test.go): only `internal/core/gotool`, `internal/core/android` and `internal/core/launch` import `os/exec`.
+
+## A phone's apps are the phone owner's
+
+Soft installs on a phone only an app whose ID the phone does not have, or that Soft's list holds
+for that phone; it removes, updates and starts only the apps of its list. An app is found by its
+name or ID in the list, never on the phone. Android itself refuses an update signed with another
+key, and Soft says so.
+
+- [`TestAnInstallOnAPhoneRefusals`](../internal/app/android_test.go): an app of somebody else with the same ID is refused before anything is built.
+- [`TestSomebodyElsesAppIsNeverTouched`](../internal/app/android_test.go): an app on the phone that the list does not hold is neither removed, updated, checked nor started, by its name or by its ID, and stays on the phone.
+- [`TestRemovingAnAppAlreadyGone`](../internal/app/android_test.go): an app gone from the phone is only taken off the list.
+- [`TestTheRefusalsOfAPhone`](../internal/core/android/android_test.go): an update signed with another key is refused by the phone, and the sentence says why.
+- [`TestAFailureOnAPhoneHasItsRoute`](../internal/tui/phones_test.go) and [`TestAFailureOnAPhoneIsADialog`](../internal/gui/phones_test.go): a phone that has not allowed the computer has nothing removed.
+
+## The Android signing key is in the keyring, and in files only for the length of a build
+
+One key signs every app Soft installs on a phone. It is made with the standard library, kept in
+the Secret Service as PEM (checked, at most 32 KiB), and written to files only during a build:
+two files of mode `0600` in a folder of mode `0700` inside the build's work folder, removed as soon
+as the APK is signed and, whatever happened, when the build ends. It is never in the database,
+the log, an error or the screen; the UIs never get it, only whether it is stored. An export writes
+it to the file the user chose, with mode `0600`, never over a file that exists; an import replaces
+a stored key only when the user said so after the question that says what that costs.
+
+- [`TestABuildOfAGlutterApp`](../internal/app/androidbuild_test.go): the key's files are gone when the APK is installed.
+- [`TestNoKeyFileIsLeft`](../internal/app/androidbuild_test.go): after a failure, a cancellation and the phone's refusal, no file of the key and no work folder is left.
+- [`TestParseSigningKeyRefuses`](../internal/core/android/signing_test.go): every refusal of a key file, and none holds the key.
+- [`TestTheSigningKeyBesideTheKey`](../internal/core/keyring/keyring_test.go) and [`TestValidPEM`](../internal/core/keyring/keyring_test.go): the key is an item of its own, and what is not a PEM of at most 32 KiB is refused before the keyring is asked.
+- [`TestTheSigningKey`](../internal/app/android_test.go): an export of mode `0600`, never over a file; an import that replaces only with `replace`; a file that is no key refused; the key in no log.
+- [`TestImportingTheSigningKey`](../internal/gui/phones_test.go): the desktop app replaces a stored key only after the question.
+- [`TestTheSigningKeyIsNeverInTheWindow`](../internal/gui/phones_test.go): the desktop app has no way to get the key and shows none.
 
 ## Picking from a module runs nothing of it
 
@@ -250,5 +313,12 @@ the screen; the UIs hide what is typed and empty their field as soon as the key 
 - Whether a repository with the topic `soft-app` is what it says: anybody can give a repository
   that topic. Only the featured list is chosen (the repositories of Soft's own author); a review
   before the install is there for the others.
+- What the Android tools do: `glutter-android` and `gomobile` are Glutter's and Go's own code,
+  at the version the module requires, and Soft trusts them as it trusts the Go command. What a
+  module's C files do at build time is the NDK's compiler's business; nothing of the module runs.
+- What an app does on the phone once the user starts it, and what the permissions it asks for
+  allow: Soft says them before the build, and Android asks for the dangerous ones itself.
+- Who else can reach the phone: a phone that allowed this computer to debug it trusts this
+  computer, and that choice is the phone owner's.
 - What an SVG icon refers to: it is copied as it is (without entities), and the icon theme's
   renderer decides what it loads.

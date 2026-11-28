@@ -34,3 +34,30 @@ go build -o /tmp/soft ./cmd/soft
 
 While the key is stored, it shows in your keyring's window (Seahorse, KWalletManager) as "Soft: Claude API key". Say whether each line did what it says, and whether the keyring asked to be unlocked when it was locked.
 
+
+## Step 10.7: a real phone, a real SDK
+
+The automatic tests use fake `adb`, `zipalign` and `apksigner`, fake Android tools and a fake
+keyring; these need the real ones. You need the Android SDK (platform-tools, build-tools, ndk), a
+Java JDK in `PATH`, a 64-bit phone with USB debugging on, and a Glutter application whose
+`soft.toml` has `platforms = ["linux", "android"]` and an `id` such as `io.github.you.app` (below,
+`<module>`; push a tag, or use `@<branch>`). The keyring is your session's (the signing key is
+stored there as "Soft: Android signing key"); the list is kept in a folder of its own:
+
+```sh
+go build -o /tmp/soft ./cmd/soft
+export SOFT_STATE_DIR=$(mktemp -d)       # Soft's list for this check only
+/tmp/soft android devices                # your phone, "ready" (before you accept the prompt: "not allowed yet")
+/tmp/soft android install <module>       # the question names glutter-android, its version and your phone; answer y
+/tmp/soft android list                   # the app, its version, its label and id
+/tmp/soft android open <name>            # the app starts on the phone, with its icon in the launcher
+/tmp/soft android key export /tmp/soft-key.pem   # mode 0600; "ls -l /tmp/soft-key.pem"
+/tmp/soft android install <module>@<an older or newer version>   # "updated … -> …": the data of the app is kept
+/tmp/soft android remove <name>          # gone from the phone
+rm -r "$SOFT_STATE_DIR" /tmp/soft-key.pem
+```
+
+Say whether each line did what it says, whether the app's name and icon on the phone are those of
+your `soft.toml`, and the exact words of any failure. Optionally, the same in `go run ./cmd/tsoft`
+(`p`) and `go run -tags debug_mode ./cmd/gsoft` (the Phones page), with `SOFT_STATE_DIR` set the same way.
+Afterwards, remove "Soft: Android signing key" from your keyring if you do not keep it.

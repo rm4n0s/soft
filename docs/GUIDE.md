@@ -23,6 +23,8 @@ id         = "io.github.someone.viewer"         # optional: names the menu entry
 wm-class   = "io.github.someone.viewer"         # optional: the application id or window class of its windows
 icon       = "packaging/viewer.svg"             # optional: one icon file
 icons      = ["packaging/icons/viewer-*.png"]   # optional: more icon files, one string or a list
+platforms  = ["linux", "android"]               # optional: where it runs; ["linux"] when left out
+android-permissions = ["android.permission.INTERNET"]  # optional: what its Android app asks for
 ```
 
 - One `[[app]]` for each desktop application of the module. A program without an `[[app]]` is installed without a menu entry, like plain `go install`.
@@ -43,6 +45,9 @@ The rules every value must keep (Soft refuses the application otherwise):
 | `id` | 1 to 100 letters, digits, `.`, `_` or `-`; starts with a letter or a digit; does not end in `.desktop` |
 | `wm-class` | at most 100 characters on one line |
 | `icon`, `icons` | paths of plain names inside the module, with `/` between folders, 32 files at most |
+| `platforms` | `linux` and `android`, each once, 8 names at most; another name is left out with a warning |
+| `id` with `android` | required: an Android application ID, 1 to 100 characters, at least two parts separated by `.`, each starting with a letter and made of letters, digits and `_` |
+| `android-permissions` | 32 at most, each 1 to 100 letters, digits, `.` or `_` |
 
 "On one line" means no control character, no format character (such as a bidirectional override) and no line separator.
 
@@ -60,6 +65,17 @@ Comments, bare and quoted keys, `key = value`, `[tables]` and `[[arrays of table
 - PNGs of other sizes are left out with a warning, unless they are all you give: then the largest is used as it is.
 - Soft does not scale or convert images. An SVG and a 256-pixel PNG are a good pair.
 - In `icons`, a `*` stands for any characters in the last name of a path (`packaging/icons/viewer-*.png`). A pattern that matches nothing is a warning; a plain path that does not exist is an error. A pattern that is only `*` is refused. Links and folders are refused.
+
+### Android: `platforms`
+
+An `[[app]]` with `android` in `platforms` can also be installed on an Android phone (`soft android install`). Without `linux`, the application is only for phones: on the computer it is installed as a plain program without a menu entry. Only `soft.toml` makes an application one for phones; the `packaging/` layout gives `linux` only.
+
+- **The tool** comes from your `go.mod`: a direct requirement of `github.com/rm4n0s/glutter` (v1.17.16 or newer) means Glutter's `glutter-android`; else a direct requirement of `golang.org/x/mobile` means `gomobile`. Soft runs it with `go run <tool>@<version>`, at the version your `go.mod` requires. A `go.mod` with a `replace` directive is refused, as `go install <package>@<version>` refuses one.
+- **With `glutter-android`** the app's ID is your `id`, the name under its icon your `name`, its icon your largest square PNG of 48 pixels or more (without one, the tool's own icon and a warning), and its permissions your `android-permissions`.
+- **With `gomobile`** the label, icon and permissions are gomobile's own: your package's `AndroidManifest.xml` and `assets/icon.png`. Soft reads the manifest only for the names of its `<uses-permission>`, to say them before the build; `android-permissions` is then left out with a warning.
+- **C code**: the build may use cgo, with the NDK's compiler, for your own C files and the NDK's system libraries (`c`, `m`, `dl`, `log`, `android`, `EGL`, `GLESv2`, `GLESv3`, `vulkan`, `aaudio`, `OpenSLES`, `mediandk`, `camera2ndk`, `jnigraphics`, `z`). A package that links any other library (`-l<name>`) or asks `pkg-config` is refused before the build, with the library's name: Android does not have it.
+- The phone must be 64-bit (`arm64-v8a` or `x86_64`): the tools build for those.
+- Both tools write version code 1; `adb install -r` takes an update of the same code, so updates work, and Soft's list keeps your real version.
 
 ### Without `soft.toml`: the `packaging/` layout
 
@@ -120,6 +136,44 @@ soft review github.com/someone/viewer   # review a module before you install it
 - Soft manages only the programs it installed. A program of the same name that `go install` put there is replaced, as `go install` would; one that Soft installed from another package is refused until you remove it.
 - If a menu entry or icon of the same name exists and Soft did not write it, the install stops before anything changes. Move the file away, or use `--no-desktop`.
 
+### Phones: installing on Android
+
+An application whose `soft.toml` lists `android` among its platforms can be built for an Android phone and installed on it. The app on the phone is separate from the program on the computer: installing on a phone installs nothing on the computer, and the other way round.
+
+**What it needs**:
+
+1. **The Android SDK** with `platform-tools` (adb), `build-tools` (zipalign and apksigner) and the `ndk`. Install them with Android Studio's SDK Manager, or `sdkmanager "platform-tools" "build-tools;<version>" "ndk;<version>"`. Soft finds the SDK at `--android-sdk`, else `SOFT_ANDROID_SDK`, else `ANDROID_HOME`, else `ANDROID_SDK_ROOT`, else `~/Android/Sdk`; when something is missing, it says which `sdkmanager` package to install.
+2. **A Java JDK**, with `java` in `PATH` (the Android tools need it).
+3. **The phone**: in its settings, About phone, tap "Build number" seven times to turn on the developer options; there, turn on "USB debugging". Connect it by USB and accept the prompt that asks whether this computer may debug it. `soft android devices` then says `ready`. A phone that says "not allowed yet" waits for that prompt. Only 64-bit phones are supported.
+
+**Installing**:
+
+```sh
+soft android devices                                      # serial, model, Android version, state
+soft android install github.com/someone/viewer            # asks which application, then asks before the build
+soft android install --device R5CX12AB github.com/someone/viewer@v1.4.2   # with several phones, name one
+soft android list                                         # what Soft installed on the phone
+soft android update --check                               # look for updates of the phone's apps
+soft android update                                       # build and install them (asks before each build)
+soft android open viewer                                  # start it on the phone
+soft android remove viewer                                # uninstall it from the phone
+```
+
+Before each build Soft says what it will build, with which tool and version (and where that tool comes from), on which phone, and which permissions the app asks for, and asks; `--yes` answers for scripts, and without a terminal and without `--yes` nothing is built. The build runs the tool, never code of the module, in a copy of the module in Soft's state folder, and the app is installed with `adb install -r`, which keeps its data on an update. Soft installs only an app whose ID the phone does not have yet or that Soft installed there itself, and removes, updates and opens only the apps of its list for that phone.
+
+In `tsoft`, `p` opens the Phones page; in `gsoft`, the Phones page of the rail. Both list the phones (`Tab`, or the menu, chooses one) and the apps Soft installed on the chosen phone, with install, check, update, open and remove.
+
+**The signing key**: Android installs an update of an app only when it is signed with the same key as the installed app. Soft makes one key at your first install on a phone (RSA, 3072 bits, valid for 30 years), keeps it in the desktop's keyring, and signs every app for every phone with it. **Back it up**: with a new key, the apps you installed can only be removed and installed again, which loses their data on the phone.
+
+```sh
+soft android key                          # whether a key is stored
+soft android key export ~/soft-key.pem    # write it to a file (mode 0600; an existing file is not written over)
+soft android key import ~/soft-key.pem    # store it on a new computer
+soft android key import --replace ~/other.pem   # replace the stored key (asks: the apps signed with the old one lose their updates)
+```
+
+`gsoft` has the same in its Settings page (Android: Export… and Import…). Keep the file safe: whoever has it can sign updates of your apps. During a build the key is written to two files of mode `0600`, which are removed as soon as the app is signed.
+
 ### Discover: finding applications on GitHub
 
 Discover lists **Soft's featured applications** (the repositories of Soft's author with the topic `soft-app`) and **searches GitHub** for more: among the repositories with the topic `soft-app`, or among all Go repositories (`--all`, `Tab` in `tsoft`, the chip "All Go repositories" in `gsoft`). Each result shows its stars, its last update, its license, whether it is archived, its address (shown, never opened) and, for the first 20, what Soft read from its default branch: the desktop applications of its `soft.toml` and their platforms, "no soft.toml" (it installs as command-line programs), or why its `soft.toml` is refused, and its module path when it is not the repository's. From a result:
@@ -164,6 +218,7 @@ The last review and the last about of each program are kept: `soft info` shows t
 | `r`, `a` | Review the selected program, find out about it (asks before it sends) |
 | `o` | Open the selected program; one that needs a terminal opens in a new terminal window |
 | `l` | The whole output of the last install, check, update or remove |
+| `p` | Phones: the phones (`Tab` chooses one) and the apps Soft installed on the chosen phone, with `i`, `c`, `u`, `U`, `d` and `o` as on the list; `p` again asks `adb` again; before each build a page says what will be built and asks (`y` builds) |
 | `/` | Discover: type words and `Enter` searches, `Tab` switches between `soft-app` and all Go repositories, `↓` goes into the results; there `Enter` installs the selected one, `r` and `a` review it or find out about it, and `/` goes back to the field |
 | `s` | The settings: `Enter` or `Space` changes the selected one, and opens a field for the terminal; `Enter` on the key's or the GitHub token's row asks for it, drawn as `•` |
 | `?` | Every key |
@@ -174,7 +229,7 @@ One install, check, update or remove runs at a time; while it runs, the lower pa
 
 ### The desktop app: `gsoft`
 
-`gsoft` has three pages. **Programs** lists your programs with their icons, versions and states, with Update, Open and Remove on each row, and Install…, Check for updates and Update all above the list; a click on a row shows its details beside it, with Open, "Review the code…" and "About…" and the reports kept. Installing a repository of several programs asks which in a dialog with a checkbox, an icon, a name, an id and a comment for each. While an operation runs, a progress bar shows its stage, the Go command's output can be opened, and Cancel stops it. **Discover** has a search field, the chip "All Go repositories" and Refresh, and a card for each result with Install, Review… and About…; it shows the featured applications when it is first opened. **Settings** has every setting below, the terminal (a field and Save), the Claude API key and the GitHub token (each a field that hides what you type, Save and Remove), the folders and the version.
+`gsoft` has four pages. **Programs** lists your programs with their icons, versions and states, with Update, Open and Remove on each row, and Install…, Check for updates and Update all above the list; a click on a row shows its details beside it, with Open, "Review the code…" and "About…" and the reports kept. Installing a repository of several programs asks which in a dialog with a checkbox, an icon, a name, an id and a comment for each. While an operation runs, a progress bar shows its stage, the Go command's output can be opened, and Cancel stops it. **Discover** has a search field, the chip "All Go repositories" and Refresh, and a card for each result with Install, Review… and About…; it shows the featured applications when it is first opened. **Phones** asks `adb` for the phones when it is shown and on Refresh, has a menu to choose one when there are several, and lists the apps Soft installed on the chosen phone with Update, Open and Remove, and "Install on phone…" and "Check for updates" above them; before each build a dialog says what will be built and asks. **Settings** has every setting below, the terminal (a field and Save), the Claude API key and the GitHub token (each a field that hides what you type, Save and Remove), the Android signing key (whether it is stored, Export… and Import…), the folders and the version.
 
 - **The tray.** With the setting `tray.enabled` and a desktop that shows tray icons (KDE Plasma, Xfce, and GNOME with the AppIndicator extension), `gsoft` keeps an icon in the tray. It gets a dot when updates are available; its menu has Show, Check for updates, Update all and Quit. The window's close button then hides the window, and Quit of the menu ends `gsoft`.
 - **Checks by itself.** With `updates.check`, `gsoft` looks for updates when it starts and at the interval you chose, also while it is hidden, and with `notify.updates` shows a notification when it found some. It never installs an update without you.
@@ -211,4 +266,4 @@ soft settings updates.check daily   # change one
 | Icons | `~/.local/share/icons/hicolor` | the same |
 | Soft's database, log and lock | `~/.local/state/soft` | `--state-dir`, `SOFT_STATE_DIR`, `XDG_STATE_HOME` |
 
-The Go command is `--go`, else `SOFT_GO`, else `go` in `PATH`.
+The Go command is `--go`, else `SOFT_GO`, else `go` in `PATH`. The Android SDK is `--android-sdk`, else `SOFT_ANDROID_SDK`, else `ANDROID_HOME`, else `ANDROID_SDK_ROOT`, else `~/Android/Sdk`. The list of apps on each phone is in Soft's database, beside the list of programs.

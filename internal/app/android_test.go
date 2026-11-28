@@ -456,3 +456,42 @@ func TestAnUpdateWhoseAppIsGone(t *testing.T) {
 		t.Errorf("results %+v", results)
 	}
 }
+
+// TestSomebodyElsesAppIsNeverTouched checks that an app on the phone that Soft's list does not
+// hold is neither removed, updated nor started, by its name or by its ID, and that Soft's own
+// list is the only thing an operation reads to find an app (docs/SPEC.md §17, §21.4).
+func TestSomebodyElsesAppIsNeverTouched(t *testing.T) {
+	ctx := context.Background()
+	p := newPhoneApp(t, nil, androidtest.Pixel("PIXEL1"))
+	p.notes(t, "v1.0.0")
+	var y phoneYes
+	if _, err := p.a.AndroidInstall(ctx, "", []string{"example.com/notes"}, AndroidInstallOptions{Confirm: y.confirm}, nil); err != nil {
+		t.Fatal(err)
+	}
+	p.phones.SetApps("PIXEL1", append(p.phones.Apps("PIXEL1"), "com.bank.app")...)
+	before := len(p.phones.Calls())
+	for _, name := range []string{"com.bank.app", "app", "bank"} {
+		_, err := p.a.AndroidRemove(ctx, "", []string{name}, nil)
+		errtest.Route(t, err, "App.AndroidRemove->findApps.AndroidAppNotInList")
+		_, err = p.a.AndroidUpdate(ctx, "", []string{name}, y.confirm, nil)
+		errtest.Route(t, err, "findApps.AndroidAppNotInList")
+		errtest.Route(t, p.a.AndroidOpen(ctx, "", name), "App.AndroidOpen->findApps.AndroidAppNotInList")
+		_, err = p.a.AndroidCheck(ctx, "", []string{name}, nil)
+		errtest.Route(t, err, "App.AndroidCheck->findApps.AndroidAppNotInList")
+	}
+	for _, c := range p.phones.Calls()[before:] {
+		if strings.Contains(c, "com.bank.app") || strings.Contains(c, "uninstall") || strings.Contains(c, "install ") || strings.Contains(c, "monkey") {
+			t.Errorf("somebody else's app was touched: %q", c)
+		}
+	}
+	if !slices.Contains(p.phones.Apps("PIXEL1"), "com.bank.app") {
+		t.Error("somebody else's app is gone from the phone")
+	}
+	// Removing every app of the list leaves the other app on the phone.
+	if _, err := p.a.AndroidRemove(ctx, "", []string{"notes"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := p.phones.Apps("PIXEL1"); !slices.Equal(got, []string{"com.bank.app"}) {
+		t.Errorf("the phone has %q", got)
+	}
+}

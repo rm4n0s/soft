@@ -286,3 +286,27 @@ func TestAFailureOnAPhoneHasItsRoute(t *testing.T) {
 		t.Errorf("the failure is not shown:\n%s", h.screen())
 	}
 }
+
+// TestAHostilePhoneIsMadeSafe draws a phone and an app whose every text holds escape, bidi and
+// bell characters: the screen gets none of them (docs/SPEC.md §17).
+func TestAHostilePhoneIsMadeSafe(t *testing.T) {
+	evil := "\x1b[2J\u202e\a"
+	phone := android.Phone{Serial: "EVIL1", State: android.StateDevice, Model: "Pixel" + evil, Release: "15" + evil, API: 35, ABIs: []string{android.ABIArm64}}
+	fake := phoneFake(phone)
+	apps := apptest.PhoneApps("EVIL1", "Pixel")
+	apps[0].Name, apps[0].Label, apps[0].Version, apps[0].AvailableVersion = "evil"+evil, "Evil"+evil, "v1"+evil, "v2"+evil
+	apps[0].Missing = false
+	fake.SetPhoneApps("EVIL1", apps)
+	h := newHarness(t, fake, 80, 24)
+	h.press("p")
+	screen := h.screen() // fails on an escape sequence that is not a style
+	for _, bad := range []string{"\u202e", "\a"} {
+		if strings.Contains(screen, bad) {
+			t.Errorf("the screen holds %q:\n%s", bad, screen)
+		}
+	}
+	if !strings.Contains(screen, "evil\uFFFD[2J\uFFFD\uFFFD") {
+		t.Errorf("the hostile app is not drawn made safe:\n%s", screen)
+	}
+	h.checkSize(80, 24)
+}

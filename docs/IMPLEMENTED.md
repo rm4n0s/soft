@@ -578,3 +578,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: [10.6-phones.png](implemented-proof-images/10.6-phones.png) (the golden of the page with three phones)
 - **Manual checks**: none
 - **Glutter issues**: none
+
+## Step 10.7: The security pass of Android, and the guide
+- **Date**: 2026-11-28
+- **Branch**: feat/step-10.7-security
+- **Summary**: `docs/SECURITY.md` has the rules of SPEC §17 about Android, each with the tests of its refusal: "Arguments to the Go command, the Android tools and adb never start with `-`" (now with the tools' `-flag=value` arguments, adb's checked serials and IDs, and an ID that cannot carry a command into `adb shell`), "An Android build runs a tool, never the module", "A phone's apps are the phone owner's" and "The Android signing key is in the keyring, and in files only for the length of a build"; opening on a phone joins "Soft starts an installed program only when the user asks", hostile phones join "Text is made safe", and "What Soft does not check" says what the tools, an app on the phone and a phone that trusts this computer are. Every place that runs a tool or `adb` or touches the key was read again: the tools get only Soft's flags and `./<cmd>`; `adb`, `zipalign` and `apksigner` get checked serials, IDs and Soft's own absolute paths; the key's files are removed by a deferred removal whatever happens, and the log names paths, IDs and serials only. New refusal tests: an ID with `;`, `$(…)`, a backquote, `|`, `&&` or a new line never reaches `adb shell`; an app on the phone that Soft's list does not hold is neither removed, updated, checked nor started, by its name or ID, and stays on the phone; a hostile phone and app in the TUI. The README and the guide say what a phone needs (the SDK, a JDK, USB debugging, a 64-bit phone), `soft.toml`'s `platforms`, `id` and `android-permissions` and how the tool is chosen, how to install, update, open and remove on a phone in the three programs, and how to back up the signing key. A manual check of a real phone and SDK is in docs/MANUAL-CHECKS.md.
+- **Decisions**: none beyond the spec.
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests as a release build, error tags).
+- **Tests**: `TestLaunch` (android: IDs that would be shell commands), `TestSomebodyElsesAppIsNeverTouched` (app), `TestAHostilePhoneIsMadeSafe` (tui); `TestSecurityNamesRealTests` over the new sections.
+- **Proof**: none (the step has no proof item)
+- **Manual checks**: pending, see docs/MANUAL-CHECKS.md (a real phone, a real SDK, a Glutter application installed, updated and removed)
+- **Glutter issues**: none

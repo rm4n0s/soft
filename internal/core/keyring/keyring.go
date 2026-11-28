@@ -1,6 +1,7 @@
-// Package keyring keeps Soft's Claude API key in the desktop's keyring: the Secret Service on the
-// session bus (GNOME Keyring, KWallet, KeePassXC), over D-Bus (docs/SPEC.md §7.6, D21). The key
-// is read when it is needed and kept nowhere else; no error of this package holds it.
+// Package keyring keeps Soft's secrets in the desktop's keyring: the Secret Service on the session
+// bus (GNOME Keyring, KWallet, KeePassXC), over D-Bus (docs/SPEC.md §7.6, D21). Each secret is an
+// item of its own: the Claude API key and the GitHub token. A secret is read when it is needed
+// and kept nowhere else; no error of this package holds it.
 package keyring
 
 import (
@@ -53,12 +54,23 @@ const (
 	errServiceUnknown                 = "org.freedesktop.DBus.Error.ServiceUnknown"
 )
 
-// label is the name of the key in the keyring's own windows.
-const label = "Soft: Claude API key"
+// Item is a secret of Soft's in the keyring: its name in the keyring's own windows and the
+// service it is found by.
+type Item struct {
+	label, service string
+}
 
-// attributes are what Soft's key is found by.
-func attributes() map[string]string {
-	return map[string]string{"application": "soft", "service": "claude-api"}
+// The items of Soft's secrets.
+var (
+	// ClaudeKey is the Claude API key.
+	ClaudeKey = Item{label: "Soft: Claude API key", service: "claude-api"}
+	// GitHubToken is the GitHub token of Discover.
+	GitHubToken = Item{label: "Soft: GitHub token", service: "github-token"}
+)
+
+// attributes are what the item is found by.
+func (i Item) attributes() map[string]string {
+	return map[string]string{"application": "soft", "service": i.service}
 }
 
 // secret is a secret as the Secret Service sends it: (oayays).
@@ -69,15 +81,22 @@ type secret struct {
 	ContentType string
 }
 
-// Keyring is the Secret Service of one session bus.
+// Keyring is one item of the Secret Service of one session bus.
 type Keyring struct {
 	address string
+	item    Item
 }
 
-// New returns the keyring of the session bus that the environment names
-// (DBUS_SESSION_BUS_ADDRESS); the process's own environment is not read.
+// New returns the Claude API key's item of the keyring of the session bus that the environment
+// names (DBUS_SESSION_BUS_ADDRESS); the process's own environment is not read.
 func New(env storage.Env) Keyring {
-	return Keyring{address: env["DBUS_SESSION_BUS_ADDRESS"]}
+	return Keyring{address: env["DBUS_SESSION_BUS_ADDRESS"], item: ClaudeKey}
+}
+
+// For returns the same keyring working on another item.
+func (k Keyring) For(item Item) Keyring {
+	k.item = item
+	return k
 }
 
 // ValidKey says whether a key is one Soft stores: 1 to MaxKeyRunes characters, none of them a
@@ -100,7 +119,7 @@ func (k Keyring) Status(ctx context.Context) (bool, error) {
 		return false, err
 	}
 	defer s.close()
-	unlocked, locked, err := s.search(ctx)
+	unlocked, locked, err := s.search(ctx, k.item)
 	if err != nil {
 		return false, err
 	}
@@ -114,7 +133,7 @@ func (k Keyring) Get(ctx context.Context) (string, error) {
 		return "", err
 	}
 	defer s.close()
-	unlocked, locked, err := s.search(ctx)
+	unlocked, locked, err := s.search(ctx, k.item)
 	if err != nil {
 		return "", err
 	}
@@ -128,7 +147,7 @@ func (k Keyring) Get(ctx context.Context) (string, error) {
 			return "", err
 		}
 	default:
-		return "", errors.New(TagKeyMissing, "no Claude API key is stored in the keyring")
+		return "", errors.New(TagKeyMissing, "the secret is not stored in the keyring", "item", k.item.label)
 	}
 	var sec secret
 	if err := s.conn.Object(serviceName, item).CallWithContext(ctx, ifaceItem+".GetSecret", 0, s.path).Store(&sec); err != nil {
@@ -162,8 +181,8 @@ func (k Keyring) Set(ctx context.Context, key string) error {
 		return err
 	}
 	props := map[string]dbus.Variant{
-		propLabel:      dbus.MakeVariant(label),
-		propAttributes: dbus.MakeVariant(attributes()),
+		propLabel:      dbus.MakeVariant(k.item.label),
+		propAttributes: dbus.MakeVariant(k.item.attributes()),
 	}
 	sec := secret{Session: s.path, Parameters: []byte{}, Value: []byte(key), ContentType: "text/plain"}
 	var item, prompt dbus.ObjectPath
@@ -183,7 +202,7 @@ func (k Keyring) Remove(ctx context.Context) (bool, error) {
 		return false, err
 	}
 	defer s.close()
-	unlocked, locked, err := s.search(ctx)
+	unlocked, locked, err := s.search(ctx, k.item)
 	if err != nil {
 		return false, err
 	}
@@ -248,9 +267,9 @@ func (s *session) service() dbus.BusObject {
 	return s.conn.Object(serviceName, servicePath)
 }
 
-// search finds the items of Soft's key, unlocked and locked.
-func (s *session) search(ctx context.Context) (unlocked, locked []dbus.ObjectPath, err error) {
-	if err := s.service().CallWithContext(ctx, ifaceService+".SearchItems", 0, attributes()).Store(&unlocked, &locked); err != nil {
+// search finds the items of a secret, unlocked and locked.
+func (s *session) search(ctx context.Context, item Item) (unlocked, locked []dbus.ObjectPath, err error) {
+	if err := s.service().CallWithContext(ctx, ifaceService+".SearchItems", 0, item.attributes()).Store(&unlocked, &locked); err != nil {
 		return nil, nil, errors.NewErr(TagSearchFailed, err)
 	}
 	return unlocked, locked, nil

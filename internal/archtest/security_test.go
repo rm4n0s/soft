@@ -13,6 +13,10 @@ import (
 // networkImports are packages that reach the network, or speak a protocol over it.
 var networkImports = []string{"net/http", "net/rpc", "net/smtp", "net/mail", "net/textproto", "crypto/tls"}
 
+// httpPackage is the one package of Soft that may speak HTTP: GitHub's search and raw files
+// (docs/SPEC.md §22.3). The Claude API is reached through its SDK, a dependency.
+const httpPackage = "internal/core/github/"
+
 // socketPackage is the one package of Soft that may import net: it talks to another gsoft over
 // a Unix socket (docs/SPEC.md §16.3).
 const socketPackage = "internal/core/instance/"
@@ -24,10 +28,10 @@ var startCalls = map[string][]string{
 	"golang.org/x/sys/unix": {"Exec"},
 }
 
-// TestNoNetworkOfItsOwn checks that Soft adds no network access of its own (docs/SPEC.md §17):
-// no source file outside the tests imports a package that reaches the network, only the
-// instance package imports net, and every network it names there is "unix". Everything that
-// downloads goes through the Go command.
+// TestNoNetworkOfItsOwn checks that Soft adds no network access of its own (docs/SPEC.md §17)
+// but GitHub's: no source file outside the tests imports a package that reaches the network but
+// net/http in the GitHub package, only the instance package imports net, and every network it
+// names there is "unix". Modules download through the Go command.
 func TestNoNetworkOfItsOwn(t *testing.T) {
 	files, err := loadSources(moduleRoot(t))
 	if err != nil {
@@ -37,24 +41,32 @@ func TestNoNetworkOfItsOwn(t *testing.T) {
 		if f.test {
 			continue
 		}
-		for _, path := range networkImports {
-			if f.importName(path) != "" {
-				t.Errorf("%s imports %s: Soft reaches the network only through the Go command", f.rel, path)
-			}
-		}
-		if f.importName("net") == "" {
-			continue
-		}
-		if !strings.HasPrefix(f.rel, socketPackage) {
-			t.Errorf("%s imports net: only %s talks over a socket", f.rel, socketPackage)
-			continue
-		}
-		for _, network := range networksNamed(f) {
-			if network != "unix" {
-				t.Errorf("%s names the network %q: only Unix sockets", f.rel, network)
-			}
+		for _, problem := range networkProblems(f) {
+			t.Error(problem)
 		}
 	}
+}
+
+// networkProblems says how a source file breaks the rule of TestNoNetworkOfItsOwn.
+func networkProblems(f *sourceFile) []string {
+	var problems []string
+	for _, path := range networkImports {
+		if f.importName(path) != "" && (path != "net/http" || !strings.HasPrefix(f.rel, httpPackage)) {
+			problems = append(problems, f.rel+" imports "+path+": Soft reaches the network only through the Go command and "+httpPackage)
+		}
+	}
+	if f.importName("net") == "" {
+		return problems
+	}
+	if !strings.HasPrefix(f.rel, socketPackage) {
+		return append(problems, f.rel+" imports net: only "+socketPackage+" talks over a socket")
+	}
+	for _, network := range networksNamed(f) {
+		if network != "unix" {
+			problems = append(problems, f.rel+" names the network "+strconv.Quote(network)+": only Unix sockets")
+		}
+	}
+	return problems
 }
 
 // networksNamed returns the networks that the file passes to a call named Listen... or Dial...
@@ -157,6 +169,23 @@ func f(network string) {
 }`)
 		if got, want := networksNamed(f), []string{"unix", "tcp", "udp", "?"}; !slices.Equal(got, want) {
 			t.Errorf("networksNamed = %q, want %q", got, want)
+		}
+	})
+	t.Run("network imports", func(t *testing.T) {
+		tests := []struct {
+			rel, imp string
+			problems int
+		}{
+			{httpPackage + "x.go", "net/http", 0},
+			{"internal/app/x.go", "net/http", 1},
+			{httpPackage + "x.go", "crypto/tls", 1},
+			{"internal/core/x/x.go", "net", 1},
+		}
+		for _, tt := range tests {
+			f := parseSource(t, tt.rel, "package x\nimport _ \""+tt.imp+"\"\n")
+			if got := networkProblems(f); len(got) != tt.problems {
+				t.Errorf("%s importing %s: %q", tt.rel, tt.imp, got)
+			}
 		}
 	})
 	t.Run("programs started", func(t *testing.T) {

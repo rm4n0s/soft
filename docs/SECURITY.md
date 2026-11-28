@@ -136,16 +136,18 @@ installed, at the module's version.
 - [`TestTheChoicesIcons`](../internal/app/pick_test.go): an icon is checked as an install checks it, and a broken one is not drawn.
 - [`TestPickWordsAreSafe`](../internal/app/pick_test.go), [`TestAHostilePickerIsMadeSafe`](../internal/tui/pick_test.go) and [`TestAHostilePickerIsMadeSafe`](../internal/gui/pick_test.go): escape, bidi and bell characters of a module reach neither the command line, the TUI nor the desktop app.
 
-## Soft adds no network access of its own but the Claude API, and that only when asked
+## Soft adds no network access of its own but GitHub's search and the Claude API, and those only when asked
 
-Everything that downloads goes through the Go command, with the user's proxy and checksum
-settings. The only socket of Soft is the Unix socket that keeps one gsoft at a time, in a folder
-of mode 0700. The one exception is the Claude API: reached through its official SDK, from
+Modules download through the Go command, with the user's proxy and checksum settings. The only
+socket of Soft is the Unix socket that keeps one gsoft at a time, in a folder of mode 0700.
+GitHub's search and raw files are reached over HTTP from `internal/core/github` only, with no
+redirect followed and the token sent to the API alone. The other exception is the Claude API: reached through its official SDK, from
 `internal/core/claude` only, for a review or about that the user asked for, after Soft said what
 goes where and the user said yes. No model chosen, no key, or a no sends nothing; an
 `ANTHROPIC_*` variable of the environment changes neither where the request goes nor its key.
 
-- [`TestNoNetworkOfItsOwn`](../internal/archtest/security_test.go): no source file imports `net/http` or the like, only `internal/core/instance` imports `net`, and it names no network but `unix`.
+- [`TestNoNetworkOfItsOwn`](../internal/archtest/security_test.go) and [`TestTheCheckersFindWhatTheyRefuse`](../internal/archtest/security_test.go): no source file imports `net/http` or the like but `internal/core/github`, only `internal/core/instance` imports `net`, and it names no network but `unix`.
+- [`TestSearch`](../internal/core/github/github_test.go), [`TestFeatured`](../internal/core/github/github_test.go) and [`TestRaw`](../internal/core/github/github_test.go): the token goes in the API's `Authorization` header and nowhere else, not to the raw files, and none goes without one.
 - [`TestTheFirstClaimsAndTheSecondAsksIt`](../internal/core/instance/instance_test.go): the folder and the socket are only the user's.
 - [`TestModuleKeepsTheBoundaries`](../internal/archtest/archtest_test.go): the Anthropic SDK is imported only under `internal/core/claude`.
 - [`TestReviewRefusals`](../internal/app/review_test.go): without a model, without a key, and after a no, no request reaches the fake API.

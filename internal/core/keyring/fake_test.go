@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/godbus/dbus/v5"
+	"github.com/rm4n0s/soft/internal/core/storage"
 )
 
 // privateBus starts a session bus of the test's own, whose configuration starts no service, and
@@ -126,7 +127,7 @@ func newFake(t *testing.T) (*fakeSecrets, Keyring) {
 	if err != nil || reply != dbus.RequestNameReplyPrimaryOwner {
 		t.Fatalf("RequestName: %v, %v", reply, err)
 	}
-	return f, Keyring{address: address}
+	return f, New(storage.Env{"DBUS_SESSION_BUS_ADDRESS": address})
 }
 
 // export exports an object on the fake's connection, one export at a time.
@@ -353,7 +354,7 @@ func (f *fakeSecrets) put(t *testing.T, value string) {
 	t.Helper()
 	f.mu.Lock()
 	path := f.newPath("collection/login")
-	f.items[path] = &fakeItem{attrs: attributes(), label: label, value: []byte(value)}
+	f.items[path] = &fakeItem{attrs: ClaudeKey.attributes(), label: ClaudeKey.label, value: []byte(value)}
 	f.mu.Unlock()
 	if err := f.export(fakeItemObject{f: f, path: path}, path, ifaceItem); err != nil {
 		t.Fatal(err)

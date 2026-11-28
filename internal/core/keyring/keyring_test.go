@@ -60,7 +60,7 @@ func TestSetGetReplaceRemove(t *testing.T) {
 		item = i
 	}
 	f.mu.Unlock()
-	if n != 1 || item.label != label || item.attrs["application"] != "soft" || item.attrs["service"] != "claude-api" {
+	if n != 1 || item.label != ClaudeKey.label || item.attrs["application"] != "soft" || item.attrs["service"] != "claude-api" {
 		t.Errorf("the keyring holds %d items, the last %+v", n, item)
 	}
 	if removed, err := k.Remove(ctx); !removed || err != nil {
@@ -84,6 +84,47 @@ func TestSetGetReplaceRemove(t *testing.T) {
 	}
 	if opened == 0 || opened != closed {
 		t.Errorf("%d sessions opened, %d closed", opened, closed)
+	}
+}
+
+func TestTheTokenBesideTheKey(t *testing.T) {
+	f, k := newFake(t)
+	ctx := ctxFor(t)
+	token := k.For(GitHubToken)
+	if err := k.Set(ctx, testKey); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := token.Status(ctx); ok || err != nil {
+		t.Fatalf("the token's Status() with only a key = %v, %v", ok, err)
+	}
+	_, err := token.Get(ctx)
+	meta := errtest.Route(t, err, "Keyring.Get.KeyMissing")
+	if meta["item"] != "Soft: GitHub token" {
+		t.Errorf("the missing item is %q", meta["item"])
+	}
+	if err := token.Set(ctx, "ghp_token"); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := token.Get(ctx); got != "ghp_token" || err != nil {
+		t.Fatalf("the token's Get() = %q, %v", got, err)
+	}
+	if got, err := k.Get(ctx); got != testKey || err != nil {
+		t.Fatalf("the key's Get() beside the token = %q, %v", got, err)
+	}
+	f.mu.Lock()
+	services := map[string]string{}
+	for _, i := range f.items {
+		services[i.attrs["service"]] = i.label
+	}
+	f.mu.Unlock()
+	if len(services) != 2 || services["github-token"] != "Soft: GitHub token" || services["claude-api"] != "Soft: Claude API key" {
+		t.Errorf("the keyring holds %q", services)
+	}
+	if removed, err := token.Remove(ctx); !removed || err != nil {
+		t.Fatalf("the token's Remove() = %v, %v", removed, err)
+	}
+	if got, err := k.Get(ctx); got != testKey || err != nil {
+		t.Fatalf("removing the token removed the key: %q, %v", got, err)
 	}
 }
 
@@ -203,7 +244,7 @@ func TestRefusals(t *testing.T) {
 		errtest.Route(t, err, "Keyring.Get->Keyring.open.KeyringConnectFailed")
 	})
 	t.Run("no Secret Service on the bus", func(t *testing.T) {
-		k := Keyring{address: privateBus(t)}
+		k := New(storage.Env{"DBUS_SESSION_BUS_ADDRESS": privateBus(t)})
 		_, err := k.Status(ctxFor(t))
 		errtest.Route(t, err, "Keyring.Status->Keyring.open.KeyringUnavailable")
 	})

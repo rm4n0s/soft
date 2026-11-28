@@ -85,3 +85,22 @@ func TestTheFakesPhones(t *testing.T) {
 		})
 	}
 }
+
+func TestTheFakesSigningKey(t *testing.T) {
+	ctx := context.Background()
+	f := NewFake(nil)
+	errtest.Route(t, f.ExportSigningKey(ctx, "/backup/key.pem"), "Fake.ExportSigningKey.FakeSigningKeyMissing")
+	if err := f.ImportSigningKey(ctx, "/backup/key.pem", false); err != nil {
+		t.Fatal(err)
+	}
+	if stored, err := f.SigningKeyStatus(ctx); !stored || err != nil {
+		t.Errorf("status %v, %v", stored, err)
+	}
+	errtest.Route(t, f.ImportSigningKey(ctx, "/backup/other.pem", false), "Fake.ImportSigningKey.FakeSigningKeyExists")
+	if err := f.ImportSigningKey(ctx, "/backup/other.pem", true); err != nil {
+		t.Error(err)
+	}
+	if err := f.ExportSigningKey(ctx, "/backup/key.pem"); err != nil {
+		t.Error(err)
+	}
+}

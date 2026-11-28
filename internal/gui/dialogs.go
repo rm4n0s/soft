@@ -14,12 +14,16 @@ type installRequest struct {
 }
 
 // installDialog asks what to install: <package>[@<version>], several with spaces, and whether
-// without a menu entry.
-type installDialog struct{ m.StatefulWidget }
+// without a menu entry. For a phone it has no switch.
+type installDialog struct {
+	m.StatefulWidget
+	// phone names the phone an install on a phone is for; empty for this computer.
+	phone string
+}
 
-// newInstallDialog returns the install dialog.
-func newInstallDialog() *installDialog {
-	return &installDialog{StatefulWidget: m.NewStatefulWidgetBase()}
+// newInstallDialog returns the install dialog, of the phone named, or of this computer for "".
+func newInstallDialog(phone string) *installDialog {
+	return &installDialog{StatefulWidget: m.NewStatefulWidgetBase(), phone: phone}
 }
 
 // CreateState makes the state of the dialog.
@@ -56,27 +60,35 @@ func (s *installDialogState) Build(bc m.BuildContext) m.Widget {
 	if len(strings.Fields(s.controller.Text())) > 0 {
 		install = func() { s.submit(bc) }
 	}
+	phone := s.Widget().phone
+	title, helper := "Install", "<package>[@<version>]; several with spaces"
+	if phone != "" {
+		title, helper = "Install on "+phone, "An application whose soft.toml lists android; several with spaces"
+	}
 	decoration := m.NewInputDecoration(m.InputDecorationOpts{
 		LabelText:  m.Some("Package"),
 		HintText:   m.Some("github.com/someone/app/cmd/app@latest"),
-		HelperText: m.Some("<package>[@<version>]; several with spaces"),
+		HelperText: m.Some(helper),
 	})
-	return m.NewAlertDialog(m.AlertDialogOpts{
-		Title: m.NewText("Install"),
-		Content: m.NewSizedBox(m.NewColumn([]m.Widget{
-			m.NewTextField(m.TextFieldOpts{
-				Controller:  s.controller,
-				Autofocus:   true,
-				Decoration:  &decoration,
-				OnSubmitted: func(string) { s.submit(bc) },
-			}),
-			m.NewSizedBox(nil, m.SizedBoxOpts{Height: m.Some(8.0)}),
+	fields := []m.Widget{
+		m.NewTextField(m.TextFieldOpts{
+			Controller:  s.controller,
+			Autofocus:   true,
+			Decoration:  &decoration,
+			OnSubmitted: func(string) { s.submit(bc) },
+		}),
+	}
+	if phone == "" {
+		fields = append(fields, m.NewSizedBox(nil, m.SizedBoxOpts{Height: m.Some(8.0)}),
 			m.NewSwitchListTile(s.noDesktop, func(v bool) { s.SetState(func() { s.noDesktop = v }) }, m.SwitchListTileOpts{
 				Title:          m.NewText("Without a menu entry"),
 				Subtitle:       m.NewText("Install the program only, as go install does"),
 				ContentPadding: m.NewEdgeInsetsAll(0),
-			}),
-		}, m.ColumnOpts{MainAxisSize: m.MainAxisSizeMin}), m.SizedBoxOpts{Width: m.Some(460.0)}),
+			}))
+	}
+	return m.NewAlertDialog(m.AlertDialogOpts{
+		Title:   m.NewText(title),
+		Content: m.NewSizedBox(m.NewColumn(fields, m.ColumnOpts{MainAxisSize: m.MainAxisSizeMin}), m.SizedBoxOpts{Width: m.Some(460.0)}),
 		Actions: []m.Widget{
 			m.NewTextButton(func() { m.NavigatorPop(bc) }, m.NewText("Cancel")),
 			m.NewFilledButton(install, m.NewText("Install")),
@@ -155,7 +167,7 @@ func (s *softState) showFailure(bc m.BuildContext, title string, err error, outp
 
 // askInstall opens the install dialog and installs what it asks for.
 func (s *softState) askInstall(bc m.BuildContext) {
-	result := m.ShowDialog[any](bc, func(bc m.BuildContext) m.Widget { return newInstallDialog() })
+	result := m.ShowDialog[any](bc, func(bc m.BuildContext) m.Widget { return newInstallDialog("") })
 	s.Go(func(ctx context.Context) {
 		select {
 		case v := <-result:

@@ -364,6 +364,7 @@ var messages = map[string]string{
 	"TUIAndroidQuestionCancelled":       "The question was cancelled, so nothing was built.",
 	"TUIPickCancelled":                  "The question which programs to install went away with its install.",
 	"GUIQuestionCancelled":              "The question was cancelled, so nothing was sent.",
+	"GUIAndroidQuestionCancelled":       "The question was cancelled, so nothing was built.",
 	"GUIPickCancelled":                  "The question which programs to install went away with its install.",
 	"AboutDeclined":                     "Nothing was sent.",
 	"ReviewNothingToSend":               "Nothing of the source of {program} can be sent: it has no text file Soft sends.",

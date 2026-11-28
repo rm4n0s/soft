@@ -11,6 +11,7 @@ import (
 	m "github.com/rm4n0s/glutter/material"
 	"github.com/rm4n0s/glutter/ui"
 	"github.com/rm4n0s/soft/internal/app"
+	"github.com/rm4n0s/soft/internal/core/android"
 	"github.com/rm4n0s/soft/internal/core/settings"
 	"github.com/rm4n0s/soft/internal/core/storage"
 )
@@ -44,6 +45,16 @@ type Application interface {
 	GitHubTokenStatus(ctx context.Context) (bool, error)
 	SetGitHubToken(ctx context.Context, token string) error
 	RemoveGitHubToken(ctx context.Context) (bool, error)
+	AndroidPhones(ctx context.Context) ([]android.Phone, error)
+	AndroidApps(ctx context.Context, device string) ([]app.AndroidApp, error)
+	AndroidInstall(ctx context.Context, device string, args []string, opts app.AndroidInstallOptions, progress app.Progress) ([]app.AndroidResult, error)
+	AndroidCheck(ctx context.Context, device string, names []string, progress app.Progress) ([]app.CheckResult, error)
+	AndroidUpdate(ctx context.Context, device string, names []string, confirm app.AndroidConfirm, progress app.Progress) ([]app.AndroidResult, error)
+	AndroidRemove(ctx context.Context, device string, names []string, progress app.Progress) ([]string, error)
+	AndroidOpen(ctx context.Context, device, name string) error
+	SigningKeyStatus(ctx context.Context) (bool, error)
+	ExportSigningKey(ctx context.Context, path string) error
+	ImportSigningKey(ctx context.Context, path string, replace bool) error
 }
 
 // Options are what the desktop UI is made with.
@@ -102,6 +113,8 @@ const (
 	pagePrograms page = iota
 	// pageDiscover is GitHub's search.
 	pageDiscover
+	// pagePhones is the phones and the apps Soft installed on them.
+	pagePhones
 	// pageSettings is the settings.
 	pageSettings
 )
@@ -188,6 +201,12 @@ type softState struct {
 	tokenFailure            string
 	// disc is the Discover page.
 	disc discoverState
+	// ph is the Phones page.
+	ph phonesState
+	// signingKnown says that the keyring was asked whether the Android signing key is stored;
+	// signingStored is its answer, signingFailure why it could not answer.
+	signingKnown, signingStored bool
+	signingFailure              string
 }
 
 // InitState reads the list and the settings; the settings are read again whenever the window
@@ -318,6 +337,8 @@ func (s *softState) buildHome(bc m.BuildContext) m.Widget {
 		body = s.buildSettings(bc)
 	case pageDiscover:
 		body = s.buildDiscover(bc)
+	case pagePhones:
+		body = s.buildPhones(bc)
 	default:
 		body = s.buildPrograms(bc)
 	}
@@ -328,6 +349,8 @@ func (s *softState) buildHome(bc m.BuildContext) m.Widget {
 					m.NavigationRailDestinationOpts{SelectedIcon: m.NewIcon(m.Icons.Apps())}),
 				m.NewNavigationRailDestination(m.NewIcon(m.Icons.ExploreOutlined()), m.NewText("Discover"),
 					m.NavigationRailDestinationOpts{SelectedIcon: m.NewIcon(m.Icons.Explore())}),
+				m.NewNavigationRailDestination(m.NewIcon(m.Icons.PhoneAndroidOutlined()), m.NewText("Phones"),
+					m.NavigationRailDestinationOpts{SelectedIcon: m.NewIcon(m.Icons.PhoneAndroid())}),
 				m.NewNavigationRailDestination(m.NewIcon(m.Icons.SettingsOutlined()), m.NewText("Settings"),
 					m.NavigationRailDestinationOpts{SelectedIcon: m.NewIcon(m.Icons.Settings())}),
 			}, m.Some(int(s.page)), m.NavigationRailOpts{
@@ -340,8 +363,11 @@ func (s *softState) buildHome(bc m.BuildContext) m.Widget {
 						s.loadProgramsDir()
 						s.loadKeyStatus()
 						s.loadTokenStatus()
+						s.loadSigningStatus()
 					case pageDiscover:
 						s.openDiscover()
+					case pagePhones:
+						s.loadPhones()
 					}
 				},
 			}),

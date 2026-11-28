@@ -110,6 +110,7 @@ type Fake struct {
 	mu          sync.Mutex
 	phones      []android.Phone
 	phoneApps   map[string][]app.AndroidApp
+	signingKey  bool
 	programs    []app.Program
 	programsErr func() error
 	calls       []string

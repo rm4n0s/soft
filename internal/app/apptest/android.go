@@ -325,3 +325,47 @@ func (f *Fake) AndroidOpen(ctx context.Context, device, name string) error {
 	}
 	return nil
 }
+
+// SetSigningKey says whether the fake has a signing key stored.
+func (f *Fake) SetSigningKey(stored bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.signingKey = stored
+}
+
+// SigningKeyStatus says whether a signing key is stored.
+func (f *Fake) SigningKeyStatus(context.Context) (bool, error) {
+	f.record("SigningKeyStatus", nil)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.signingKey, nil
+}
+
+// ExportSigningKey records the export of the key to path; it writes nothing. Without a stored key
+// it fails with FakeSigningKeyMissing.
+func (f *Fake) ExportSigningKey(_ context.Context, path string) error {
+	f.record("ExportSigningKey", []string{path})
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if !f.signingKey {
+		return errors.New("FakeSigningKeyMissing", "no Android signing key is stored")
+	}
+	return nil
+}
+
+// ImportSigningKey records the import of the key of path, which reads nothing, and stores a key;
+// a stored key is replaced only with replace (else FakeSigningKeyExists).
+func (f *Fake) ImportSigningKey(_ context.Context, path string, replace bool) error {
+	call := "ImportSigningKey"
+	if replace {
+		call += " --replace"
+	}
+	f.record(call, []string{path})
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.signingKey && !replace {
+		return errors.New("FakeSigningKeyExists", "an Android signing key is stored already", "path", path)
+	}
+	f.signingKey = true
+	return nil
+}

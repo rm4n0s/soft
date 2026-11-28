@@ -27,4 +27,4 @@ About  viewer
 
 
 
-↑↓ scroll  esc back  q quit
+↑↓ scroll  y copy  esc back  q quit

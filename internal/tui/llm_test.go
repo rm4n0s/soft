@@ -33,6 +33,14 @@ func TestAReviewAndItsReport(t *testing.T) {
 	h.checkSize(80, 24)
 	golden(t, "review-report", h.screen())
 	calls(t, fake, "Review viewer")
+	// y copies the whole report, made safe, and says so.
+	want := app.ReportCopyText(*h.m.report, h.m.when(h.m.report.CreatedAt))
+	if got := copied(t, h, "y"); !strings.Contains(got, want) {
+		t.Errorf("y copied %q, want %q", got, want)
+	}
+	if !strings.Contains(h.screen(), "The report was copied to the clipboard.") || h.m.mode != modeReport {
+		t.Errorf("y does not say that the report was copied:\n%s", h.screen())
+	}
 	h.press("esc", "enter")
 	h.send(teaSize(80, 50))
 	golden(t, "details-reviewed", h.screen())

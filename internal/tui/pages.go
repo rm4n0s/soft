@@ -196,6 +196,7 @@ func helpPage() page {
 		{"p", "phones: the apps Soft installed on a phone (Tab chooses the phone)"},
 		{"l", "the whole output of the last install, check, update or remove"},
 		{"y  Ctrl+Y", "copy the error shown (Ctrl+Y also while typing in a field)"},
+		{"y", "on a report: copy the whole report"},
 		{"s", "settings"},
 		{"?", "these keys"},
 		{"Esc", "back"},

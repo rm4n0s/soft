@@ -180,6 +180,13 @@ func (m *Model) reportPage() page {
 	return page{title: reportTitle(r.Kind), subtitle: sanitize.Display(r.Program, maxCell), lines: wrapLines(indent(m.reportLines(r), "  "), m.width)}
 }
 
+// copyReport puts the whole report on the clipboard as plain text (app.ReportCopyText), through
+// the terminal (OSC 52), and says so (docs/SPEC.md §15, D44).
+func (m *Model) copyReport() tea.Cmd {
+	m.notice = []noticeLine{{text: "The report was copied to the clipboard."}}
+	return tea.SetClipboard(app.ReportCopyText(*m.report, m.when(m.report.CreatedAt)))
+}
+
 // questionPage is the page of the question of a review or about.
 func (m *Model) questionPage() page {
 	q := m.question.q

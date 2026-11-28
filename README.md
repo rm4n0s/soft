@@ -19,7 +19,7 @@ soft remove viewer
 - Soft updates itself like any program it installed (`soft update --self`, or "Update Soft"), and any failure can be copied to the clipboard for a bug report.
 - It needs no root: everything it writes is in your own folders.
 - An application whose `soft.toml` lists `android` among its platforms also goes onto an Android phone connected by USB: Soft builds it with the application's own Android tool (Glutter's `glutter-android`, or `gomobile`), signs it with your key and installs, updates, opens and removes it there through `adb`.
-- When you ask, Claude reviews an installed program's code for vulnerabilities and risky behavior, or finds out about the program and its developer. You choose the model, your API key stays in the desktop's keyring, and Soft says what it will send and asks before anything leaves your computer.
+- When you ask, Claude reviews an installed program's code for vulnerabilities and risky behavior, or finds out about the program and its developer. You choose the model, your API key stays in the desktop's keyring, and Soft says what it will send and asks before anything leaves your computer. In `gsoft` a report opens in its own window, organized by its parts, with its text ready to copy.
 
 Soft runs on Linux and needs Go 1.21 or newer in `PATH`. Installing on a phone also needs the Android SDK (platform-tools, build-tools, the NDK) and a Java JDK: [docs/GUIDE.md](docs/GUIDE.md#phones-installing-on-android) says what a phone needs.
 

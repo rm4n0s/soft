@@ -89,7 +89,7 @@ func (m *Model) render() string {
 			return m.phonesPage()
 		}
 	case modeReport:
-		return m.drawPage(m.reportPage(), m.reportOffset, pageKeys)
+		return m.drawPage(m.reportPage(), m.reportOffset, [][2]string{{"↑↓", "scroll"}, {"y", "copy"}, {"esc", "back"}, {"q", "quit"}})
 	}
 	lower := m.lower()
 	lines := make([]string, 0, m.height)

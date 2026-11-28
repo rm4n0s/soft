@@ -328,6 +328,15 @@ files as data, between lines with a boundary that no file contains.
 - [`TestReportsThatCannotBeRead`](../internal/app/review_test.go) and [`TestKeptReportsAreBoundedAgain`](../internal/app/review_test.go): a kept report that is not JSON, not of its kind, not in its form or too large is refused, and one whose texts are too long is cut.
 - [`TestQuestionWordsAreSafe`](../internal/app/reportwords_test.go): what the question says of a module (its name, version, files left out) is made safe.
 - [`TestCommandsGolden`](../cmd/soft/main_test.go): `soft review` prints a review with an escape sequence and a control character as U+FFFD.
+
+A copied report is made safe as its window shows it: the text that "Copy", "Copy all" and `y`
+put on the clipboard is built from the same safe texts (`app.ReportCopyText`,
+`app.FindingCopyText`), so no escape sequence or format character of the model's answer reaches
+the clipboard or the terminal that pastes it.
+
+- [`TestReportTitle`](../internal/app/reportcopy_test.go), [`TestSentLines`](../internal/app/reportcopy_test.go), [`TestFindingCopyText`](../internal/app/reportcopy_test.go) and [`TestReportCopyText`](../internal/app/reportcopy_test.go): a hostile title, path, severity, summary or developer is copied with U+FFFD in place of its control and format characters.
+- [`TestAHostileReportIsMadeSafeInItsWindow`](../internal/gui/report_test.go): the report window shows no control or format character, and copies none.
+- [`TestAReviewAndItsReport`](../internal/tui/llm_test.go): `y` on the TUI's report page copies `app.ReportCopyText`.
 - [`TestAHostileReportIsMadeSafe`](../internal/tui/llm_test.go) and [`TestAHostileReviewIsMadeSafe`](../internal/gui/llm_test.go): the TUI and the desktop app draw a hostile review without its escape sequences, bidi overrides or bells, within the screen.
 - [`TestRender`](../internal/core/source/source_test.go): a file that holds a false end of its block cannot end it.
 

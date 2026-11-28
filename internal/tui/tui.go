@@ -436,6 +436,9 @@ func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
 		}
 		return m.pageKey(k, &m.detailsOffset, len(m.detailsPage().lines), false)
 	case modeReport:
+		if k == "y" {
+			return m.copyReport()
+		}
 		return m.pageKey(k, &m.reportOffset, len(m.reportPage().lines), false)
 	case modeHelp:
 		return m.pageKey(k, &m.helpOffset, len(helpPage().lines), false)

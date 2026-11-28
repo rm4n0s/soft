@@ -688,3 +688,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: none (the step has no proof item)
 - **Manual checks**: none
 - **Glutter issues**: none
+
+## Step 12.4: The TUI, and the guide
+- **Date**: 2026-11-28
+- **Branch**: feat/step-12.4-tui-guide
+- **Summary**: `tsoft`'s report page: `y` copies the whole report (`app.ReportCopyText`) through the terminal (OSC 52) and says "The report was copied to the clipboard."; the page's keys show `y copy`, and the help has a row for it (Ctrl+Y still copies the last error everywhere). The guide: "Reading and copying a report" (the window, its list and parts, the chips, the keys, Copy and Copy all, the sash and its double click, the details' sash, `y` in `tsoft`), the details' card and sash in the page of `gsoft`, `y` in the keys of `tsoft`; the README says that a report opens in its own window. `docs/SECURITY.md`: a copied report is made safe like the window's text, with its tests.
+- **Decisions**: none beyond the spec.
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests as a release build, error tags).
+- **Tests**: `TestAReviewAndItsReport` (tui: `y` copies `ReportCopyText` and says so); the goldens `review-report`, `about-report` and `help` were looked at; `TestSecurityNamesRealTests` over the new paragraph.
+- **Proof**: none (the step has no proof item)
+- **Manual checks**: none
+- **Glutter issues**: none

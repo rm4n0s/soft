@@ -70,6 +70,10 @@ When your module has no `soft.toml`, Soft looks, for each program `<name>` it bu
 - The id is the program's name.
 - The icons are every `packaging/icons/<name>-*.png` and `packaging/icons/<name>.png`, and the first that exists of `packaging/icons/<name>.svg`, `packaging/<name>.svg` and `packaging/logo.svg`.
 
+### Being found: the topic `soft-app`
+
+Discover, in all three programs, searches GitHub for repositories with the topic `soft-app`. To be found, add the topic `soft-app` to your repository on GitHub (the gear beside "About" on its page), and keep `soft.toml` and `go.mod` at the root of its default branch: Discover reads both from there to show your applications and their platforms before anybody installs, and to know the module path to install. A repository whose `soft.toml` breaks a rule is listed with the reason, so check it with `soft install` of your own repository first. Only the first 20 results of a search are read this way, ordered by stars. The topic gives no trust: users see what your `soft.toml` says and may have your code reviewed before they install it.
+
 ### What Soft never takes from a module
 
 Soft treats everything in a module as written by a stranger. A module never chooses what is run (the menu entry starts the installed program, with no arguments) or where a file goes (every file name comes from the checked `id`). Soft writes no file outside the user's menu and icon folders and never writes over a menu entry or an icon that it did not write itself.
@@ -96,10 +100,16 @@ soft info viewer          # everything Soft knows of it, its files among it
 soft remove viewer        # the program, its menu entry and its icons
 soft open viewer          # start it; a command-line program opens in a terminal
 
+soft search               # Soft's featured repositories
+soft search image viewer  # GitHub's repositories with the topic soft-app that match the words
+soft search --all viewer  # all Go repositories that match
+soft github key set       # store a GitHub token in the desktop's keyring (optional)
+
 soft key set              # store your Claude API key in the desktop's keyring
 soft review viewer        # Claude reviews the code of viewer (asks first)
 soft about viewer         # Claude finds out about viewer and its developer (asks first)
 soft review --last viewer # the kept review, without asking Claude again
+soft review github.com/someone/viewer   # review a module before you install it
 ```
 
 - **A repository** is a module path without a package: Soft downloads it, reads its `soft.toml`, and lists its programs, the desktop applications first (their names, ids and comments) and then the command-line programs. One program is installed without asking; for several, `soft` asks on the terminal (`Install which?`, numbers separated by commas, or `all`), and `tsoft` and `gsoft` show a checkbox for each. Without a terminal, name them with `--app` (repeatable, by name or id) or take them all with `--all`. Listing a repository runs none of its code: it only asks the Go command for its packages.
@@ -109,6 +119,17 @@ soft review --last viewer # the kept review, without asking Claude again
 - A program whose file was deleted is shown as `missing`; `soft update` installs it again.
 - Soft manages only the programs it installed. A program of the same name that `go install` put there is replaced, as `go install` would; one that Soft installed from another package is refused until you remove it.
 - If a menu entry or icon of the same name exists and Soft did not write it, the install stops before anything changes. Move the file away, or use `--no-desktop`.
+
+### Discover: finding applications on GitHub
+
+Discover lists **Soft's featured applications** (the repositories of Soft's author with the topic `soft-app`) and **searches GitHub** for more: among the repositories with the topic `soft-app`, or among all Go repositories (`--all`, `Tab` in `tsoft`, the chip "All Go repositories" in `gsoft`). Each result shows its stars, its last update, its license, whether it is archived, its address (shown, never opened) and, for the first 20, what Soft read from its default branch: the desktop applications of its `soft.toml` and their platforms, "no soft.toml" (it installs as command-line programs), or why its `soft.toml` is refused, and its module path when it is not the repository's. From a result:
+
+- **Install** installs its module, at its latest version, through the same choice of programs as `soft install` of a repository; `soft install <module>` does the same from the command line.
+- **Review…** and **About…** ask Claude about the module before you install it (`soft review <module>`, `soft about <module>`), as for an installed program; the reports are kept by module.
+
+Only the words you typed (256 characters at most) go to GitHub, with the topic or the language added, when you search; never as you type. The topic `soft-app` is set by each repository's author, so a result is a stranger's code like any module: read what its `soft.toml` says and ask for a review when in doubt.
+
+**A GitHub token** is optional. Without one, GitHub allows 10 searches a minute; when the limit is reached, Soft says until when. With a token, GitHub allows 30. Make a fine-grained token on GitHub (Settings, Developer settings, Personal access tokens) with the access "Public repositories" and no permission: Soft only searches public repositories. Store it with `soft github key set`, or paste it into the settings of `tsoft` or `gsoft`; it is kept in the desktop's keyring and sent to `api.github.com` only. `soft github key remove` removes it.
 
 ### Reviews and about: asking Claude
 
@@ -143,7 +164,8 @@ The last review and the last about of each program are kept: `soft info` shows t
 | `r`, `a` | Review the selected program, find out about it (asks before it sends) |
 | `o` | Open the selected program; one that needs a terminal opens in a new terminal window |
 | `l` | The whole output of the last install, check, update or remove |
-| `s` | The settings: `Enter` or `Space` changes the selected one, and opens a field for the terminal; `Enter` on the key's row asks for the key, drawn as `•` |
+| `/` | Discover: type words and `Enter` searches, `Tab` switches between `soft-app` and all Go repositories, `↓` goes into the results; there `Enter` installs the selected one, `r` and `a` review it or find out about it, and `/` goes back to the field |
+| `s` | The settings: `Enter` or `Space` changes the selected one, and opens a field for the terminal; `Enter` on the key's or the GitHub token's row asks for it, drawn as `•` |
 | `?` | Every key |
 | `Esc` | Back |
 | `q`, `Ctrl+C` | Quit; asks while something runs, and quitting cancels it |
@@ -152,7 +174,7 @@ One install, check, update or remove runs at a time; while it runs, the lower pa
 
 ### The desktop app: `gsoft`
 
-`gsoft` has two pages. **Programs** lists your programs with their icons, versions and states, with Update, Open and Remove on each row, and Install…, Check for updates and Update all above the list; a click on a row shows its details beside it, with Open, "Review the code…" and "About…" and the reports kept. Installing a repository of several programs asks which in a dialog with a checkbox, an icon, a name, an id and a comment for each. While an operation runs, a progress bar shows its stage, the Go command's output can be opened, and Cancel stops it. **Settings** has every setting below, the terminal (a field and Save), the Claude API key (a field that hides what you type, Save and Remove), the folders and the version.
+`gsoft` has three pages. **Programs** lists your programs with their icons, versions and states, with Update, Open and Remove on each row, and Install…, Check for updates and Update all above the list; a click on a row shows its details beside it, with Open, "Review the code…" and "About…" and the reports kept. Installing a repository of several programs asks which in a dialog with a checkbox, an icon, a name, an id and a comment for each. While an operation runs, a progress bar shows its stage, the Go command's output can be opened, and Cancel stops it. **Discover** has a search field, the chip "All Go repositories" and Refresh, and a card for each result with Install, Review… and About…; it shows the featured applications when it is first opened. **Settings** has every setting below, the terminal (a field and Save), the Claude API key and the GitHub token (each a field that hides what you type, Save and Remove), the folders and the version.
 
 - **The tray.** With the setting `tray.enabled` and a desktop that shows tray icons (KDE Plasma, Xfce, and GNOME with the AppIndicator extension), `gsoft` keeps an icon in the tray. It gets a dot when updates are available; its menu has Show, Check for updates, Update all and Quit. The window's close button then hides the window, and Quit of the menu ends `gsoft`.
 - **Checks by itself.** With `updates.check`, `gsoft` looks for updates when it starts and at the interval you chose, also while it is hidden, and with `notify.updates` shows a notification when it found some. It never installs an update without you.

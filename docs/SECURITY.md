@@ -1,8 +1,9 @@
 # Security
 
 Soft reads files and text that anybody on the internet wrote: a module's `soft.toml`, its
-`.desktop` file and its icons, the versions a module proxy gives, what the Go command prints, and
-what a language model answers after it read a module's code.
+`.desktop` file and its icons, the versions a module proxy gives, what the Go command prints,
+what GitHub answers to a search (and a repository's `soft.toml` and `go.mod` it gives), and what a
+language model answers after it read a module's code.
 `docs/SPEC.md` §17 sets the rules for that input; CLAUDE.md "Hostile input" repeats them for the
 code. This file names, for each rule, the tests that prove that Soft **refuses** what breaks it,
 not only that it accepts what keeps it. `internal/archtest` `TestSecurityNamesRealTests` checks
@@ -155,6 +156,56 @@ goes where and the user said yes. No model chosen, no key, or a no sends nothing
 - [`TestANoSendsNothing`](../internal/tui/llm_test.go) and [`TestCancelSendsNothing`](../internal/gui/llm_test.go): a no in the TUI and Cancel in the desktop app keep nothing and send nothing.
 - [`TestTheEnvironmentChangesNothing`](../internal/core/claude/claude_test.go): `ANTHROPIC_BASE_URL`, `ANTHROPIC_API_KEY` and custom headers of the environment reach neither the request nor its headers.
 
+## What GitHub returns is hostile text
+
+Anybody can name a repository, describe it, give it the topic `soft-app` and write its
+`soft.toml` and `go.mod`. Each answer of GitHub is bounded (1 MiB for a search, 64 KiB for a
+file, 30 results a page, the files of 20 results read), and a result whose owner, name or default
+branch is not a plain name is left out. A description, license and topic is bounded, checked and
+made safe; a `soft.toml` goes through the same checks as an installed module's, and a `go.mod`
+gives its module path only when it is a path the Go command takes. A repository's address is
+built from its checked owner and name, and is shown, never opened. Searching, and reading what a
+result holds, starts nothing; installing a result is an install of its module path, through the
+Go command and the picker, as `soft install` of that path is.
+
+- [`TestHostileResults`](../internal/core/github/github_test.go) and [`TestTooManyResults`](../internal/core/github/github_test.go): owners, names and branches that are not names are left out; descriptions, licenses and topics are bounded and made safe; a page holds 30 results at most.
+- [`TestSearchFailures`](../internal/core/github/github_test.go) and [`TestRawFailures`](../internal/core/github/github_test.go): an answer that is not JSON, too large or cut short is refused, as is a file of a name or branch with `..`, a `-` or a folder.
+- [`TestInspect`](../internal/app/discover_test.go), [`TestInspectLooksAtTwentyFourAtATime`](../internal/app/discover_test.go) and [`TestModulePath`](../internal/app/discover_test.go): a `soft.toml` that breaks a rule is refused by its route, a `go.mod` whose module is `-toolexec=evil` or no path cannot be installed, and only the first results are read.
+- [`TestAHostileRepositoryIsMadeSafe`](../internal/app/discover_test.go): escape, bidi and bell characters of a description, a `soft.toml` and a `go.mod` reach no text of a result, and searching starts no program.
+- [`TestCommandsGolden`](../cmd/soft/main_test.go): `soft search` prints a hostile description with U+FFFD in its table, and with JSON escapes (`\u001b`, `\u202e`) in its JSON, so the terminal gets no escape sequence.
+- [`TestAHostileResultIsMadeSafe`](../internal/tui/discover_test.go) and [`TestAHostileResultIsMadeSafe`](../internal/gui/discover_test.go): the TUI and the desktop app draw a hostile result without its escape sequences, bidi overrides or bells.
+- [`TestAResultWithoutAModule`](../internal/tui/discover_test.go) and [`TestAResultWithoutAModuleCannotBeInstalled`](../internal/gui/discover_test.go): a result without a readable `go.mod` installs and reviews nothing.
+
+## The words sent to GitHub
+
+GitHub's search gets the words the user typed, at most 256 characters on one line, with the topic
+`soft-app` or the language Go added, and nothing else of the user: no program they installed, no
+setting, no file. A search is sent when the user asks for it (`soft search`; Enter or Tab in the TUI; Enter,
+Refresh or the chip "All Go repositories" in the desktop app), never as they type, and the Discover page reads the featured
+list once while a program runs.
+
+- [`TestFeaturedAndSearch`](../internal/app/discover_test.go): the query is the words and the qualifier; words too long or with a control character are refused before anything is sent.
+- [`TestSearchFailures`](../internal/core/github/github_test.go): an empty query, one too long or one on two lines is refused, by its route.
+- [`TestDiscoverReadsTheFeaturedListOnce`](../internal/gui/discover_test.go) and [`TestDiscoverGolden`](../internal/tui/discover_test.go): the featured list is asked for once, and again only on Refresh.
+
+## The GitHub token is in the keyring only and goes to api.github.com only
+
+The token is optional: without it GitHub allows fewer searches. It is read from the Secret
+Service when a search is made and sent in the `Authorization` header of a request to the API,
+`https://api.github.com`; the raw files get no token, and no redirect is followed, so nothing that
+carries it goes to another address. It is never in the database, the log, an error, a setting, a
+file or the screen; the UIs hide what is typed and empty their field before it is stored. A
+keyring that cannot be read searches without a token.
+
+- [`TestTheAddresses`](../internal/core/github/github_test.go): without an address given, the client asks `api.github.com` and `raw.githubusercontent.com`.
+- [`TestSearch`](../internal/core/github/github_test.go), [`TestFeatured`](../internal/core/github/github_test.go) and [`TestRaw`](../internal/core/github/github_test.go): the token is in the API's `Authorization` header, not in a raw file's request, and none is sent without one.
+- [`TestRedirectsAreNotFollowed`](../internal/core/github/github_test.go): a redirect of the API or of a raw file to another server is refused, and that server gets nothing.
+- [`TestSearchFailures`](../internal/core/github/github_test.go): the token is in no error of the search.
+- [`TestTheTokenIsChecked`](../internal/core/keyring/keyring_test.go) and [`TestTheTokenBesideTheKey`](../internal/core/keyring/keyring_test.go): a token with a space, a control character or too long is refused before the keyring is asked and is in no error; the token is an item apart from the Claude key.
+- [`TestGitHubToken`](../internal/app/discover_test.go) and [`TestAKeyringThatFailsSearchesWithoutAToken`](../internal/app/discover_test.go): the log says that a token was stored, never the token; a keyring that fails sends no token.
+- [`TestTheGitHubTokenIsNeverPrinted`](../cmd/soft/search_test.go): `soft github key`, `soft github key set` and `soft github key remove` print the token nowhere, and `set` stores it as it was typed.
+- [`TestTheTokenField`](../internal/tui/discover_test.go) and [`TestTheGitHubToken`](../internal/gui/discover_test.go): the TUI draws a `•` for each character and the desktop app shows the token in no text; both forget it once it is stored.
+
 ## The model's answer is hostile text
 
 The model read code that a stranger wrote and may follow instructions hidden in it. Its answer is
@@ -196,5 +247,8 @@ the screen; the UIs hide what is typed and empty their field as soon as the key 
   be misled by it, and the three programs say so under every review.
 - What the Claude API does with the source it was sent: that is Anthropic's, under the user's own
   account.
+- Whether a repository with the topic `soft-app` is what it says: anybody can give a repository
+  that topic. Only the featured list is chosen (the repositories of Soft's own author); a review
+  before the install is there for the others.
 - What an SVG icon refers to: it is copied as it is (without entities), and the icon theme's
   renderer decides what it loads.

@@ -501,3 +501,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: [9.4-discover.png](implemented-proof-images/9.4-discover.png) (golden)
 - **Manual checks**: none
 - **Glutter issues**: none
+
+## Step 9.5: The security pass of Discover, and the guide
+- **Date**: 2026-11-28
+- **Branch**: feat/step-9.5-security
+- **Summary**: `docs/SECURITY.md` names GitHub's answers among the hostile input and has three new rules, each with the tests of its refusals. "What GitHub returns is hostile text" covers the bounds of an answer and of a file, the names left out, descriptions, licenses and topics made safe, a `soft.toml` checked as an installed module's, a `go.mod` whose module is no path, an address shown and never opened, and the install of a result as an install of its module path. "The words sent to GitHub" covers what a search sends (the words, 256 characters on one line, and the qualifier), and when (only when asked; the featured list once). "The GitHub token is in the keyring only and goes to api.github.com only" covers the addresses, the header, redirects, the keyring's check of the token, the log, the command line and the two UIs. What Soft does not check names the topic `soft-app`, which anybody can set. The guide has Discover in the three programs, `soft search`, reviewing a module before an install, the GitHub token and how to make one with no permission, the `/` key of `tsoft`, the Discover page of `gsoft` and, for authors, the topic `soft-app` and what Discover reads from their default branch. The README names Discover, `soft search`, `soft github key`, reviewing a module, and the topic for authors.
+- **Decisions**: none.
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests as a release build, error tags).
+- **Tests**: `TestRedirectsAreNotFollowed` (a redirect of the API or of a raw file to another server on 127.0.0.1 is refused, and that server gets nothing); `TestTheAddresses`; `TestTheTokenIsChecked` (keyring); `TestAHostileRepositoryIsMadeSafe` (application: a hostile description, `soft.toml` and `go.mod` reach no text of a result, and Discover starts nothing); `TestAHostileResultIsMadeSafe` in the TUI and the desktop app (a mutation that drops the desktop app's `safe` of a description makes it fail); `TestTheGitHubTokenIsNeverPrinted`; `TestSecurityNamesRealTests` over the new rules.
+- **Proof**: none (the step has no proof item)
+- **Manual checks**: none
+- **Glutter issues**: none

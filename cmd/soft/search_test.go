@@ -4,6 +4,9 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"slices"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -158,5 +161,20 @@ func TestGitHubKeyActions(t *testing.T) {
 		if _, _, status := runOver(t, &fakeApp{}, tt.args...); status != 2 {
 			t.Errorf("%q: status %d, want a usage error", tt.args, status)
 		}
+	}
+}
+
+func TestTheGitHubTokenIsNeverPrinted(t *testing.T) {
+	const token = "ghp_secret_token"
+	for _, args := range [][]string{{"github", "key", "set"}, {"github", "key"}, {"github", "key", "remove"}} {
+		f := &fakeApp{typed: token, keyStored: true}
+		stdout, stderr, status := runOver(t, f, args...)
+		if status != 0 || strings.Contains(stdout+stderr, token) || strings.Contains(strings.Join(f.calls, " "), token) {
+			t.Errorf("soft %v: status %d\n%s%s", args, status, stdout, stderr)
+		}
+	}
+	f := &fakeApp{typed: token}
+	if _, _, status := runOver(t, f, "github", "key", "set"); status != 0 || !slices.Contains(f.calls, "githubset "+strconv.Itoa(len(token))) {
+		t.Errorf("status %d, calls %q", status, f.calls)
 	}
 }

@@ -378,3 +378,42 @@ func TestValidNames(t *testing.T) {
 		}
 	}
 }
+
+func TestRedirectsAreNotFollowed(t *testing.T) {
+	var mu sync.Mutex
+	var reached []string
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		reached = append(reached, r.URL.Path+" "+r.Header.Get("Authorization"))
+	}))
+	t.Cleanup(other.Close)
+	f := newFake(t)
+	f.search = func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, other.URL+"/search", http.StatusTemporaryRedirect)
+	}
+	f.raw = func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, other.URL+"/raw", http.StatusMovedPermanently)
+	}
+	c := f.client("ghp_secret")
+	_, err := c.Search(context.Background(), "x", 1)
+	errtest.Route(t, err, "Client.Search.GitHubRefused")
+	_, _, err = c.Raw(context.Background(), "someone", "notes", "main", "soft.toml")
+	errtest.Route(t, err, "Client.Raw.GitHubRawRefused")
+	mu.Lock()
+	defer mu.Unlock()
+	if len(reached) != 0 {
+		t.Errorf("a redirect was followed: %q", reached)
+	}
+}
+
+func TestTheAddresses(t *testing.T) {
+	c := New(Options{Token: "ghp_secret"})
+	if c.api != "https://api.github.com" || c.raw != "https://raw.githubusercontent.com" {
+		t.Errorf("the addresses are %s and %s", c.api, c.raw)
+	}
+	c = New(Options{API: "http://127.0.0.1:1/api/", Raw: "http://127.0.0.1:1/raw/"})
+	if c.api != "http://127.0.0.1:1/api" || c.raw != "http://127.0.0.1:1/raw" {
+		t.Errorf("the addresses given are %s and %s", c.api, c.raw)
+	}
+}

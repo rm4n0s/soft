@@ -3,6 +3,7 @@
 Soft installs and updates applications written in Go. It does what `go install` does, and one thing more: an application with a window also goes into your desktop's menu, with its name and its logo.
 
 ```sh
+soft search viewer                          # GitHub's repositories with the topic soft-app
 soft install github.com/someone/viewer      # lists the repository's programs and asks which
 soft open viewer
 soft update
@@ -14,6 +15,7 @@ soft remove viewer
 - Soft remembers what it installed and the version you asked for (`latest`, `v1`, a branch), and `soft update` asks the Go command what that means now. An exact version such as `@v1.4.2` pins a program.
 - Give it a repository and pick among its programs: the desktop applications first, with their names and logos, then the command-line programs. A package path works as with `go install`.
 - It opens what it installed when you ask, a command-line program in a terminal window.
+- Discover lists Soft's featured applications and searches GitHub for more: the repositories with the topic `soft-app`, or all Go repositories. Each result says which desktop applications its `soft.toml` gives, and installs, or is reviewed, from there.
 - It needs no root: everything it writes is in your own folders.
 - When you ask, Claude reviews an installed program's code for vulnerabilities and risky behavior, or finds out about the program and its developer. You choose the model, your API key stays in the desktop's keyring, and Soft says what it will send and asks before anything leaves your computer.
 
@@ -24,7 +26,7 @@ Soft runs on Linux and needs Go 1.21 or newer in `PATH`.
 They do the same things over the same list of programs and the same settings; use the one you like, or several at once.
 
 - **`soft`**, the command line, for scripts and for a quick install.
-- **`tsoft`**, a terminal UI: the list of your programs, their updates and the settings, with keys (`?` shows them all).
+- **`tsoft`**, a terminal UI: the list of your programs, their updates, Discover and the settings, with keys (`?` shows them all).
 - **`gsoft`**, the desktop app: the same in a window, and, if you want, an icon in the system tray that says when updates are available, checks for updates by itself and a start at login.
 
 ![gsoft listing Soft's own programs](docs/implemented-proof-images/4.5-window.png)
@@ -48,9 +50,11 @@ The first line installs the command line; with it, Soft installs its own desktop
 | `soft info <name>` | Everything Soft knows of one program, its menu files among it |
 | `soft remove <name>...` | Take programs, their menu entries and their icons away |
 | `soft open <name>` | Start an installed program; one without a window opens in a terminal |
+| `soft search [--all] [--json] [<words>...]` | Soft's featured repositories, or GitHub's search of `soft-app` repositories (`--all`: all Go ones) |
+| `soft github key [set \| remove]` | Store or remove a GitHub token in the keyring (optional: more searches a minute) |
 | `soft settings [<key> [<value>]]` | Show or change the settings |
-| `soft review [--yes] [--last] <name>` | Claude reviews a program's code (asks before it sends) |
-| `soft about [--yes] [--last] <name>` | Claude finds out about a program and its developer |
+| `soft review [--yes] [--last] <name \| module[@version]>` | Claude reviews a program's or a module's code (asks before it sends) |
+| `soft about [--yes] [--last] <name \| module[@version]>` | Claude finds out about a program or a module and its developer |
 | `soft key [set \| remove]` | Store or remove your Claude API key in the keyring |
 | `soft version` | Print the version |
 
@@ -75,9 +79,11 @@ Set `terminal = true` on an `[[app]]` that runs in a terminal, so that Soft's Op
 
 Without one, Soft reads `packaging/<program>.desktop` and the icons beside it. [docs/GUIDE.md](docs/GUIDE.md) has every key and rule.
 
+Give your repository the topic `soft-app` on GitHub, so that Discover finds it.
+
 ## Security
 
-Soft treats every module as written by a stranger: a module never chooses what is run or where a file goes, everything it reads is bounded, and no text of a module reaches your terminal or a menu entry unchecked. [docs/SECURITY.md](docs/SECURITY.md) has each rule and the tests that prove it.
+Soft treats every module as written by a stranger: a module never chooses what is run or where a file goes, everything it reads is bounded, and no text of a module, or of GitHub's answers, reaches your terminal or a menu entry unchecked. Soft opens no web address. Your GitHub token stays in the keyring, as your Claude key does, and goes to `api.github.com` only. [docs/SECURITY.md](docs/SECURITY.md) has each rule and the tests that prove it.
 
 ## License
 

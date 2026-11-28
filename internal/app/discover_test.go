@@ -14,6 +14,7 @@ import (
 
 	"github.com/rm4n0s/errors"
 	"github.com/rm4n0s/soft/internal/core/errtest"
+	"github.com/rm4n0s/soft/internal/core/sanitize"
 	"github.com/rm4n0s/soft/internal/core/settings"
 	"github.com/rm4n0s/soft/internal/core/store"
 )
@@ -338,4 +339,49 @@ func TestAReviewOfAModuleRefusals(t *testing.T) {
 	}
 	_, err := a.AboutModule(ctx, "example.com/viewer/...", "", yes(new(Question)), nil)
 	errtest.Route(t, err, "App.AboutModule->moduleTarget.ReviewModulePattern")
+}
+
+func TestAHostileRepositoryIsMadeSafe(t *testing.T) {
+	ctx := context.Background()
+	g := newFakeGitHub(t)
+	evil := "\x1b[2J\u202e\u0007"
+	g.repo("someone", "evil", "Nice"+evil)
+	g.repo("someone", "names", "")
+	g.repo("someone", "mod", "")
+	// soft.toml writes the escape sequence, the bidi override and the bell as TOML escapes.
+	tomlEvil := `\u001b[2J\u202e\u0007`
+	g.files["someone/evil/soft.toml"] = "[[app]]\ncmd = \"./cmd/x" + tomlEvil + "\"\nname = \"X\"\n"
+	g.files["someone/evil/go.mod"] = "module github.com/someone/evil\n"
+	g.files["someone/names/soft.toml"] = "[[app]]\ncmd = \".\"\nname = \"Nice" + tomlEvil + "\"\n"
+	g.files["someone/names/go.mod"] = "module github.com/someone/names\n"
+	g.files["someone/mod/go.mod"] = "module example.org/mod" + evil + "\n"
+	f := newFixture(t)
+	a := f.open(t, g.options)
+	if _, err := a.Featured(ctx); err != nil {
+		t.Fatal(err)
+	}
+	found, err := a.Search(ctx, "x", true, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rs := a.Inspect(ctx, found.Results)
+	if len(rs) != 3 || rs[0].Refused == nil {
+		t.Fatalf("results %+v", rs)
+	}
+	for _, r := range rs {
+		texts := []string{r.Description, r.License, r.Module, ResultWords(r), Message(r.Refused), Message(r.Err)}
+		if module, err := r.InstallModule(); err == nil {
+			texts = append(texts, module)
+		} else {
+			texts = append(texts, Message(err))
+		}
+		for _, text := range texts {
+			if sanitize.HasUnsafe(text) {
+				t.Errorf("%s: an unsafe text %q", r.Name, text)
+			}
+		}
+	}
+	if got := f.launch.Calls(); len(got) != 0 {
+		t.Errorf("Discover started %q", got)
+	}
 }

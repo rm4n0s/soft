@@ -11,6 +11,7 @@ import (
 	"github.com/rm4n0s/soft/internal/app/apptest"
 	"github.com/rm4n0s/soft/internal/core/errtest"
 	"github.com/rm4n0s/soft/internal/core/github"
+	"github.com/rm4n0s/soft/internal/core/manifest"
 )
 
 // discoverFake is the fake application with the fixed programs and search results.
@@ -232,4 +233,36 @@ func TestTheTokenField(t *testing.T) {
 	if !strings.Contains(h.screen(), "No GitHub token was stored in the keyring.") {
 		t.Errorf("the screen:\n%s", h.screen())
 	}
+}
+
+func TestAHostileResultIsMadeSafe(t *testing.T) {
+	fake := apptest.NewFake(apptest.Programs())
+	fake.SetResults(hostileResults())
+	h := newHarness(t, fake, 80, 24)
+	h.press("/")
+	h.typeText("e")
+	h.press("enter", "down", "down")
+	// screen fails the test on any escape sequence that is not a style.
+	if screen := h.screen(); !strings.Contains(screen, "someone/notes") || !strings.Contains(screen, "someone/evil") {
+		t.Errorf("the hostile results are not drawn:\n%s", screen)
+	} // screen fails the test on any escape sequence that is not a style
+	for _, bad := range []string{"\u202e", "\a"} {
+		if strings.Contains(h.m.View().Content, bad) {
+			t.Errorf("the Discover page has %q", bad)
+		}
+	}
+	h.checkSize(80, 24)
+}
+
+// hostileResults are the fixed results with an escape sequence, a bidi override and a bell in
+// every text a stranger wrote: a description, a license, a module, an app's name and a refusal.
+func hostileResults() []app.Result {
+	evil := "\x1b[2J\u202e\u0007"
+	rs := apptest.Results()
+	rs[1].Description = "Writes notes" + evil + strings.Repeat(" long", 100)
+	rs[1].License = "MIT" + evil
+	rs[1].Module = "example.org/notes" + evil
+	rs[1].Apps[0].Name = "Notes" + evil
+	rs[3].Refused = &errors.Error{Tag: manifest.TagCmdInvalid, Metadata: map[string]any{"app": 1, "cmd": "./" + evil}}
+	return rs
 }

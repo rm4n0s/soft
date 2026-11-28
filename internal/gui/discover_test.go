@@ -14,6 +14,8 @@ import (
 	"github.com/rm4n0s/soft/internal/app/apptest"
 	"github.com/rm4n0s/soft/internal/core/errtest"
 	"github.com/rm4n0s/soft/internal/core/github"
+	"github.com/rm4n0s/soft/internal/core/manifest"
+	"github.com/rm4n0s/soft/internal/core/sanitize"
 	"github.com/rm4n0s/soft/internal/gui/testutil"
 )
 
@@ -198,5 +200,28 @@ func TestTheGitHubToken(t *testing.T) {
 	}
 	if !slices.Contains(fake.Calls(), "RemoveGitHubToken") {
 		t.Errorf("calls %q", fake.Calls())
+	}
+}
+
+func TestAHostileResultIsMadeSafe(t *testing.T) {
+	evil := "\x1b[2J\u202e\u0007"
+	results := apptest.Results()
+	results[1].Description = "Writes notes" + evil
+	results[1].License = "MIT" + evil
+	results[1].Module = "example.org/notes" + evil
+	results[1].Apps[0].Name = "Notes" + evil
+	results[3].Refused = &errors.Error{Tag: manifest.TagCmdInvalid, Metadata: map[string]any{"app": 1, "cmd": "./" + evil}}
+	fake := fakeWithIcons(t)
+	fake.SetResults(results)
+	tester := testutil.New(t, 900, 1400)
+	s := pump(t, tester, fake)
+	openDiscoverPage(t, tester, s)
+	searchFor(t, tester, s, "e")
+	finds(t, tester, "someone/notes")
+	finds(t, tester, "someone/evil")
+	for _, w := range tester.Widgets(gluttertest.ByType[*m.Text]()) {
+		if text := w.(*m.Text).Data().Value(); sanitize.HasUnsafe(text) {
+			t.Errorf("a text is not safe: %q", text)
+		}
 	}
 }

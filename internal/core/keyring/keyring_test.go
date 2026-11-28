@@ -286,3 +286,19 @@ func TestValidKey(t *testing.T) {
 		}
 	}
 }
+
+func TestTheTokenIsChecked(t *testing.T) {
+	for _, token := range []string{"", "ghp x", "ghp_x\n", "ghp_\x1bx", strings.Repeat("t", MaxKeyRunes+1)} {
+		t.Run(fmt.Sprintf("the token %q", token), func(t *testing.T) {
+			f, k := newFake(t)
+			err := k.For(GitHubToken).Set(ctxFor(t), token)
+			errtest.Route(t, err, "Keyring.Set.KeyInvalid")
+			if token != "" {
+				noKeyIn(t, err, token)
+			}
+			if calls := f.callList(); len(calls) != 0 {
+				t.Errorf("the keyring was asked %v before the token was checked", calls)
+			}
+		})
+	}
+}

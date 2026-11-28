@@ -444,3 +444,29 @@ The user, 2026-11-28: "remove the list of rm4n0s projects and let user add githu
 ### Step 11.6: The security pass of profiles, and the guide
 - **Tasks**: `docs/SECURITY.md`: profiles' tokens (keyring only, `api.github.com` only, never to git or `raw.githubusercontent.com`), a private repository read through the API, `GOPRIVATE`, a copied error holds no secret; with their tests. The README and the guide: profiles, private repositories and what git needs for them, copying an error, updating Soft. A manual check in docs/MANUAL-CHECKS.md: a private repository of a real profile listed, inspected and installed.
 - **Finish**: the last step of M11: set `devVersion` to `0.13.0-dev`, publish `v0.12.0`.
+
+## M12: Reports in their own window
+
+The user, 2026-11-28: "the UI for the review is painful, I can't move the side left to right"; "I want to show on a window that I can copy its text, also the information being organized, because when the text grows I dont want to scroll down". Decisions (D44): a review or about opens in a window of its own, organized as a list of its parts beside the part selected, with text that can be selected and copied; the details panel is resized with a sash and shows a short card of the report.
+
+### Step 12.1: The split view and the report window
+- **Read**: SPEC §12.5, §12.6, §16.1; Glutter's `examples/multiwindow` and `examples/dev/sash`.
+- **Tasks**: `app.ReportCopyText` (a report as plain text, made safe: the header, the verdict and summary, each finding, what was sent) and `app.FindingCopyText`. `gui`: `splitView` (a left pane of a width the sash changes, within bounds; a double click resets it); the report window (`WindowRegistry`, one window per report, brought back when it is open, closed with the app): a header with the verdict as a coloured chip, the model, the date and what was sent, and "Copy all"; filter chips by severity with their counts; the list of the report's parts (Summary, each finding with its severity badge, title and place, What was sent; for about: Summary, License and platforms, Needs, Developer, Sources, What was sent) beside the selected part, each scrolling on its own; ↑/↓ move in the list; "Copy" of the part; every text selectable.
+- **Tests**: PNG goldens of the window's page (a review with findings, light and dark; a review without findings; an about); the window registered with its title, one per report; the chips filter the list; the keys move; Copy all and Copy put `ReportCopyText`/`FindingCopyText` on the clipboard; hostile texts made safe.
+- **Proof** (G): `12.1-report-window.png` (golden).
+
+### Step 12.2: The details panel
+- **Read**: SPEC §16.1.
+- **Tasks**: the details panel beside the list is a `splitView` (its width kept while the app runs); the report in the details is a card (the verdict chip, the summary cut to three lines, the counts by severity, "Open review" or "Open about", "Review again"); a review or about that ends opens its window; Discover's report of a module opens the window too; the rows of the list keep the whole name (the state as a coloured badge).
+- **Tests**: PNG goldens of the details with the card (light and dark) and of a narrow and a wide panel; dragging the sash changes the width within its bounds and a double click resets it; Open review opens the window; the end of a review opens it.
+- **Proof** (G): `12.2-details.png` (golden).
+
+### Step 12.3: All the profiles' repositories
+- **Read**: SPEC §22.1, §22.3, §22.4.
+- **Tasks**: the user, 2026-11-28: "on discovery make it show all the repositories that have soft-app from the list of profiles that have been added". `app.FromProfiles` reads every page of each search of the profiles (100 results a page, up to GitHub's 1000 a search), not only the first; `Inspect` of the profiles' list reads the files of all its results (four at a time, 200 at most), a search's still its first 20. The UIs and `soft search` list them all, and say when GitHub's limit cut a list.
+- **Tests**: over the fake GitHub: profiles with more than one page (the pages asked for, merged in order, no doubles), a search cut at GitHub's limit, the inspection of more than 20 results of the profiles; the UIs list them all.
+
+### Step 12.4: The TUI, and the guide
+- **Tasks**: `tsoft`'s report page: `y` copies the whole report (`app.ReportCopyText`) through the terminal, and says so. The guide and the README: the report window, the sash, copying a report. `docs/SECURITY.md`: a copied report is made safe like the window's text.
+- **Tests**: `y` on the report page copies `ReportCopyText`; the help and report goldens.
+- **Finish**: the last step of M12: set `devVersion` to `0.14.0-dev`, publish `v0.13.0`.

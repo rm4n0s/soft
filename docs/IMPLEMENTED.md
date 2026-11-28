@@ -655,3 +655,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: none (the step has no proof item)
 - **Manual checks**: pending, see docs/MANUAL-CHECKS.md (a private repository of a real profile listed, read and installed; Update Soft)
 - **Glutter issues**: none
+
+## Step 12.1: The split view and the report window
+- **Date**: 2026-11-28
+- **Branch**: feat/step-12.1-report-window
+- **Summary**: `app.ReportTitle`, `app.SentLines`, `app.FindingPlace`, `app.FindingCopyText` and `app.ReportCopyText` (a report as plain text, made safe: the header, the verdict and summary or the about, each finding, what was sent, the advice). `gui`: `splitView` (a pane of a width the sash changes within bounds, the other taking the rest; a double click resets it; the whole sash takes the pointer and shows the resize cursor); the report window: `gsoft` runs under a `WindowManager` (`RunWidgetContext` with the root `RunApp` would make), "Open in a window" beside each report of the details opens one window per report (brought back when open, made anew for a newer report, closed with the app), titled "Review of viewer v1.0.0". Its page: a header with the verdict as a coloured chip, the model, the date and what was sent, and "Copy all"; filter chips by severity with their counts; the list of the report's parts (Summary, each finding with its severity badge, title and place, What was sent; for an about: Summary, License and platforms, Needs, Developer, Sources, What was sent) beside the selected part, each scrolling on its own; ↑/↓ move in the list; "Copy" of the part; every text selectable.
+- **Decisions**: none beyond the spec (D44).
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests as a release build, error tags).
+- **Tests**: `TestReportTitle`, `TestSentLines`, `TestFindingCopyText`, `TestReportCopyText` (app, with hostile texts); `TestReportWindowGolden` (goldens `report-review`, `report-review-dark`, `report-finding`, `report-finding-dark`, `report-review-none`, `report-about`, all looked at), `TestTheReportWindowsList` (chips filter, keys move, Copy and Copy all), `TestTheReportWindowsSash` (drag within bounds), `TestAHostileReportIsMadeSafeInItsWindow`, `TestOpenAReportInAWindow` (one window with its title, brought back, gone with the app). The goldens `review-details`, `review-details-dark` and `about-details` gained "Open in a window" (looked at).
+- **Proof**: `docs/implemented-proof-images/12.1-report-window.png` (golden)
+- **Manual checks**: none
+- **Glutter issues**: none

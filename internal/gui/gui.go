@@ -134,6 +134,13 @@ type listed struct {
 type softState struct {
 	m.StateOf[*Soft]
 	page page
+	// reportWindows are the open report windows, reportShown the report each shows, by
+	// reportKey.
+	reportWindows map[string]*reportWindow
+	reportShown   map[string]app.Report
+	// closingReports says that Dispose closes the report windows, so that their delegates leave
+	// the registry, which goes with the app, alone.
+	closingReports bool
 	// loaded says that the list was read at least once; failure is the sentence of the last
 	// failure to read it.
 	loaded   bool
@@ -279,6 +286,7 @@ func listenTo[T any](s *softState, ch <-chan T, f func()) {
 
 // Dispose stops listening to the window.
 func (s *softState) Dispose() {
+	s.closeReports()
 	s.lifecycle.Dispose()
 	s.keyController.Dispose()
 	s.terminalController.Dispose()

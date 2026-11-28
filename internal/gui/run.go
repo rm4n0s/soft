@@ -59,7 +59,9 @@ func Run(ctx context.Context, application Application, opts RunOptions) error {
 	soft := NewSoft(application, Options{
 		Now: opts.Now, Logger: logger, Background: opts.Background, Shows: opts.Shows, Ticks: ticker.C, watch: watch, askTray: true,
 	})
-	return m.RunAppContext(ctx, soft, m.RunAppOpts{
+	// RunWidget with the root that RunApp would make, under a WindowManager, so that the app can
+	// open the windows of its reports (docs/SPEC.md §16.1, D44).
+	return m.RunWidgetContext(ctx, &windowsRoot{child: soft}, m.RunAppOpts{
 		AppID:         AppID,
 		Window:        m.WindowConfig{Title: "Soft", Size: windowSize, MinSize: windowMinSize, Icon: windowIcon()},
 		Logger:        logger,
@@ -67,4 +69,17 @@ func Run(ctx context.Context, application Application, opts RunOptions) error {
 		// Soft has no use for gamepads: their service would read the input devices.
 		Gamepads: "off",
 	})
+}
+
+// windowsRoot is the root of the desktop app: the WindowManager that holds the report windows,
+// around the first window's view, its window scope and its title bar, as RunApp would make them.
+type windowsRoot struct {
+	m.StatelessWidget
+	child m.Widget
+}
+
+// Build builds the root.
+func (r *windowsRoot) Build(bc m.BuildContext) m.Widget {
+	b := m.WidgetsBindingOf(bc)
+	return m.NewWindowManager(b.WrapWithDefaultView(b.WrapWithWindowScope(m.NewWindowDecoration(r.child))))
 }

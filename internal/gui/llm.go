@@ -165,7 +165,10 @@ func (s *softState) buildReports(bc m.BuildContext, p listed) []m.Widget {
 			heading = "About"
 		}
 		rows = append(rows,
-			m.NewPadding(m.NewEdgeInsetsFromLTRB(0, 20, 0, 0), m.NewText(heading, m.TextOpts{Style: t.TextTheme.TitleMedium})),
+			m.NewPadding(m.NewEdgeInsetsFromLTRB(0, 20, 0, 0), m.NewRow([]m.Widget{
+				m.NewExpanded(m.NewText(heading, m.TextOpts{Style: t.TextTheme.TitleMedium})),
+				m.NewTextButtonIcon(func() { s.openReport(r) }, m.NewText("Open in a window"), m.TextButtonIconOpts{Icon: m.NewIcon(m.Icons.OpenInNew())}),
+			})),
 			m.NewText(app.ReportHeader(r, p.Version, app.WhenWords(r.CreatedAt, s.Widget().opts.Now())), m.TextOpts{Style: small}))
 		switch {
 		case r.Review != nil:

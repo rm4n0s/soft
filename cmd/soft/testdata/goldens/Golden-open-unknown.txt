@@ -1,0 +1,5 @@
+$ soft open nobody
+--- exit status 1
+--- standard output
+--- standard error
+soft: No program named nobody is installed by Soft.

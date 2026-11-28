@@ -1,0 +1,5 @@
+$ soft open tool
+--- exit status 0
+--- standard output
+opened tool in a terminal
+--- standard error

@@ -85,6 +85,17 @@ func (f *fakeApp) Install(ctx context.Context, args []string, opts app.InstallOp
 	}, f.failWith
 }
 
+func (f *fakeApp) Open(_ context.Context, name string) (app.Opened, error) {
+	f.record("open", []string{name})
+	switch name {
+	case "app":
+		return app.Opened{Name: name}, nil
+	case "tool":
+		return app.Opened{Name: name, InTerminal: true}, nil
+	}
+	return app.Opened{}, errors.New(app.TagOpenNotInstalled, "x", "program", name)
+}
+
 func (f *fakeApp) Check(_ context.Context, names []string, _ app.Progress) ([]app.CheckResult, error) {
 	f.record("check", names)
 	return []app.CheckResult{
@@ -313,6 +324,9 @@ func TestCommandsGolden(t *testing.T) {
 		{"info-missing", &fakeApp{}, []string{"info", "tool"}},
 		{"info-unknown", &fakeApp{}, []string{"info", "nobody"}},
 		{"remove", &fakeApp{}, []string{"remove", "app", "tool"}},
+		{"open", &fakeApp{}, []string{"open", "app"}},
+		{"open-terminal", &fakeApp{}, []string{"open", "tool"}},
+		{"open-unknown", &fakeApp{}, []string{"open", "nobody"}},
 		{"settings", &fakeApp{settings: map[string]any{settings.TrayEnabled: true, settings.UpdatesCheck: settings.CheckDaily}}, []string{"settings"}},
 		{"settings-get", &fakeApp{settings: map[string]any{settings.UpdatesCheck: settings.CheckDaily}}, []string{"settings", "updates.check"}},
 		{"settings-set", &fakeApp{}, []string{"settings", "tray.enabled", "true"}},

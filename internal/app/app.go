@@ -14,6 +14,7 @@ import (
 	"github.com/rm4n0s/soft/internal/core/desktop"
 	"github.com/rm4n0s/soft/internal/core/gotool"
 	"github.com/rm4n0s/soft/internal/core/keyring"
+	"github.com/rm4n0s/soft/internal/core/launch"
 	"github.com/rm4n0s/soft/internal/core/logging"
 	"github.com/rm4n0s/soft/internal/core/storage"
 	"github.com/rm4n0s/soft/internal/core/store"
@@ -84,6 +85,8 @@ type Options struct {
 	CheckTimeout time.Duration
 	// Executable is the running program's path; os.Executable when empty. For tests.
 	Executable string
+	// Launcher starts installed programs; launch.New over Env when nil. For tests.
+	Launcher Launcher
 }
 
 // App is the application behind the three programs. Its methods are safe for concurrent use;
@@ -104,6 +107,7 @@ type App struct {
 	timeout   time.Duration
 	// executable is the running program's path, when the options gave it.
 	executable string
+	launcher   Launcher
 
 	mu   sync.Mutex
 	dirs storage.Dirs
@@ -127,7 +131,10 @@ func Open(ctx context.Context, opts Options) (*App, error) {
 	a := &App{
 		program: opts.Program, env: opts.Env, goPath: opts.GoPath, now: opts.Now, log: opts.Logger,
 		desktop: opts.Desktop, keyring: opts.Keyring, claudeURL: opts.ClaudeURL, readInfo: opts.ReadInfo, dirs: dirs, tool: opts.Go, timeout: opts.CheckTimeout,
-		executable: opts.Executable,
+		executable: opts.Executable, launcher: opts.Launcher,
+	}
+	if a.launcher == nil {
+		a.launcher = launch.New(opts.Env)
 	}
 	if a.timeout == 0 {
 		a.timeout = defaultCheckTimeout

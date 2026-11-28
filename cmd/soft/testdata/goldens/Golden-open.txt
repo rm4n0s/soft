@@ -1,0 +1,5 @@
+$ soft open app
+--- exit status 0
+--- standard output
+opened app
+--- standard error

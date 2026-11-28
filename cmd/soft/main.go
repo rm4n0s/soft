@@ -52,6 +52,7 @@ type application interface {
 	Review(ctx context.Context, name string, confirm app.Confirm, progress app.Progress) (app.Report, error)
 	About(ctx context.Context, name string, confirm app.Confirm, progress app.Progress) (app.Report, error)
 	Reports(ctx context.Context, name string) ([]app.Report, error)
+	Open(ctx context.Context, name string) (app.Opened, error)
 	Close() error
 }
 
@@ -121,6 +122,8 @@ Commands:
   list [--json]                                     the installed programs
   info <name>                                       everything Soft knows of one program
   remove <name>...                                  take programs and their menu entries away
+  open <name>                                       start an installed program; one without a window
+                                                    opens in a terminal
   settings [<key> [<value>]]                        show or change the settings
   review [--yes] [--last] <name>                    send a program's source to Claude for a review of
                                                     its code; --last prints the kept review
@@ -255,6 +258,8 @@ func run(ctx context.Context, args []string, env storage.Env, in input, stdout, 
 		min, max = 1, 1
 	case "remove":
 		min, max = 1, -1
+	case "open":
+		min, max = 1, 1
 	case "settings":
 		max = 2
 	case "key":
@@ -319,6 +324,12 @@ func (c *cli) command(ctx context.Context, a application, command string, cf com
 		return c.info(ctx, a, args[0])
 	case "remove":
 		return c.remove(ctx, a, args)
+	case "open":
+		opened, err := a.Open(ctx, args[0])
+		if err != nil {
+			return err
+		}
+		c.printf("%s\n", app.OpenWords(opened))
 	case "settings":
 		return c.settings(ctx, a, args)
 	case "key":

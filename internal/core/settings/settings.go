@@ -8,16 +8,19 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/rm4n0s/errors"
+	"github.com/rm4n0s/soft/internal/core/sanitize"
 )
 
 // The Tags of this package's errors.
 const (
-	TagUnknown     = "SettingUnknown"
-	TagInvalid     = "SettingInvalid"
-	TagTextUnknown = "SettingTextUnknown"
-	TagTextInvalid = "SettingTextInvalid"
+	TagUnknown      = "SettingUnknown"
+	TagInvalid      = "SettingInvalid"
+	TagTextUnknown  = "SettingTextUnknown"
+	TagTextInvalid  = "SettingTextInvalid"
+	TagEncodeFailed = "SettingEncodeFailed"
 )
 
 // The keys of the settings.
@@ -27,7 +30,9 @@ const (
 	UpdatesCheck  = "updates.check"
 	NotifyUpdates = "notify.updates"
 	UITheme       = "ui.theme"
-	LLMModel      = "llm.model"
+	// TerminalCommand is the terminal that opens command-line programs (docs/SPEC.md §12.7).
+	TerminalCommand = "terminal.command"
+	LLMModel        = "llm.model"
 	// LastCheck is when a check that updates.check started last ran; it is kept with the
 	// settings and is not shown as one.
 	LastCheck = "updates.lastCheck"
@@ -66,7 +71,13 @@ const (
 	KindBool Kind = iota + 1
 	// KindChoice is one of a list of names.
 	KindChoice
+	// KindText is a line of text of at most MaxTextRunes characters, without control
+	// characters.
+	KindText
 )
+
+// MaxTextRunes is the longest value of a KindText setting.
+const MaxTextRunes = 200
 
 // Def defines a setting.
 type Def struct {
@@ -90,6 +101,7 @@ func Schema() []Def {
 		{Key: UpdatesCheck, Kind: KindChoice, Default: CheckNever, Choices: []string{CheckNever, CheckOnStart, CheckDaily, CheckWeekly}},
 		{Key: NotifyUpdates, Kind: KindBool, Default: true, DesktopOnly: true},
 		{Key: UITheme, Kind: KindChoice, Default: ThemeSystem, Choices: []string{ThemeSystem, ThemeLight, ThemeDark}, DesktopOnly: true},
+		{Key: TerminalCommand, Kind: KindText, Default: ""},
 		{Key: LLMModel, Kind: KindChoice, Default: ModelNone, Choices: []string{ModelNone, ModelOpus, ModelSonnet, ModelHaiku, ModelFable}},
 	}
 }
@@ -120,6 +132,9 @@ func (d Def) valid(value any) bool {
 				return true
 			}
 		}
+	case KindText:
+		s, ok := value.(string)
+		return ok && utf8.ValidString(s) && utf8.RuneCountInString(s) <= MaxTextRunes && !sanitize.HasUnsafe(s) && !strings.ContainsAny(s, "\t\n\r")
 	}
 	return false
 }
@@ -135,6 +150,13 @@ func Encode(key string, value any) (string, error) {
 	}
 	if def.Kind == KindBool {
 		return Format(value), nil
+	}
+	if def.Kind == KindText {
+		text, err := json.Marshal(value.(string))
+		if err != nil {
+			return "", errors.NewErr(TagEncodeFailed, err).SetMetadata("key", key)
+		}
+		return string(text), nil
 	}
 	// A choice is a plain name (letters only), so it needs no escapes in JSON.
 	return `"` + value.(string) + `"`, nil
@@ -158,8 +180,11 @@ func Parse(key, text string) (any, error) {
 	}
 	if !def.valid(value) {
 		want := "true or false"
-		if def.Kind == KindChoice {
+		switch def.Kind {
+		case KindChoice:
 			want = strings.Join(def.Choices, ", ")
+		case KindText:
+			want = "one line of at most 200 characters"
 		}
 		return nil, errors.New(TagTextInvalid, "the value does not fit the setting", "key", key, "value", text, "want", want)
 	}
@@ -252,7 +277,7 @@ func (s Snapshot) Bool(key string) bool {
 	return b
 }
 
-// String returns a choice setting; "" for any other key.
+// String returns a choice or text setting; "" for any other key.
 func (s Snapshot) String(key string) string {
 	v, _ := s.Value(key).(string)
 	return v

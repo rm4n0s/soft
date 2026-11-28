@@ -113,6 +113,8 @@ func SettingText(key string) (label, explanation string) {
 		return "Theme", "Light, dark, or as the system says."
 	case settings.LLMModel:
 		return "Language model", "The Claude model of reviews and about. With none, nothing is sent."
+	case settings.TerminalCommand:
+		return "Terminal", "Opens command-line programs, such as wezterm start --; empty finds one."
 	}
 	return key, ""
 }

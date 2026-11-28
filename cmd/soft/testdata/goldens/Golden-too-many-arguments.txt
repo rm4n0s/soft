@@ -15,6 +15,8 @@ Commands:
   list [--json]                                     the installed programs
   info <name>                                       everything Soft knows of one program
   remove <name>...                                  take programs and their menu entries away
+  open <name>                                       start an installed program; one without a window
+                                                    opens in a terminal
   settings [<key> [<value>]]                        show or change the settings
   review [--yes] [--last] <name>                    send a program's source to Claude for a review of
                                                     its code; --last prints the kept review

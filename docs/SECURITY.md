@@ -96,13 +96,18 @@ that none becomes a flag (`-toolexec=…`).
 - [`TestParseRefuses`](../internal/core/pkgarg/pkgarg_test.go): `-toolexec=evil`, a version `-x`, local paths, spaces, control characters.
 - [`TestInstallWithAFakeGo`](../internal/core/gotool/gotool_test.go), [`TestResolveWithAFakeGo`](../internal/core/gotool/gotool_test.go) and [`TestDownloadWithAFakeGo`](../internal/core/gotool/gotool_test.go): an argument Soft never gives is refused before the Go command starts, and a version that the Go command answers with is checked.
 
-## Soft never starts an installed program
+## Soft starts an installed program only when the user asks
 
 Building a module runs no code of it, but starting the program does: that is the user's decision,
-as with `go install`. Soft itself starts no program but the Go command.
+as with `go install`. Soft starts an installed program only on the user's Open, by its full path,
+with no arguments and nothing of the module, never during an install, a check or an update. In a
+terminal, the program's path and name are arguments of the shell, never part of its text.
 
 - [`TestNothingElseIsStarted`](../internal/archtest/security_test.go): no source file starts a program with `os.StartProcess`, `syscall.Exec` and the like.
-- [`TestCheckBoundariesReportsEachRule`](../internal/archtest/archtest_test.go) and [`TestModuleKeepsTheBoundaries`](../internal/archtest/archtest_test.go): only `internal/core/gotool` imports `os/exec`.
+- [`TestCheckBoundariesReportsEachRule`](../internal/archtest/archtest_test.go) and [`TestModuleKeepsTheBoundaries`](../internal/archtest/archtest_test.go): only `internal/core/gotool` and `internal/core/launch` import `os/exec`.
+- [`TestStart`](../internal/core/launch/launch_test.go) and [`TestStartInTerminal`](../internal/core/launch/launch_test.go): a program is started by its absolute path alone, in a session of its own, without Soft's `SOFT_` variables; a relative path and a terminal setting that starts with `-` are refused.
+- [`TestTheScriptKeepsItsArgumentsArguments`](../internal/core/launch/launch_test.go): a program's path and a name with quotes, `$(...)` and `;` are run as nothing.
+- [`TestOpenAProgramRefusals`](../internal/app/open_test.go): a name that is not installed and a program whose file is gone are not started.
 - [`TestTheCheckersFindWhatTheyRefuse`](../internal/archtest/security_test.go): the checks above find what they look for.
 
 ## Soft adds no network access of its own but the Claude API, and that only when asked

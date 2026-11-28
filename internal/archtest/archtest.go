@@ -261,7 +261,7 @@ func checkImports(f *sourceFile, module string) []Violation {
 	inTUI := strings.HasPrefix(f.rel, "internal/tui/")
 	inCmdGUI := strings.HasPrefix(f.rel, "cmd/gsoft/")
 	inCmdTUI := strings.HasPrefix(f.rel, "cmd/tsoft/")
-	inGoTool := strings.HasPrefix(f.rel, "internal/core/gotool/")
+	inGoTool := strings.HasPrefix(f.rel, "internal/core/gotool/") || strings.HasPrefix(f.rel, "internal/core/launch/")
 	inStore := strings.HasPrefix(f.rel, "internal/core/store/")
 
 	var out []Violation
@@ -297,7 +297,7 @@ func checkImports(f *sourceFile, module string) []Violation {
 		case confinedTo != "":
 			add(11, spec, path+" is imported; only "+strings.TrimSuffix(confinedTo, "/")+" may import it")
 		case path == "os/exec" && !f.test && !inGoTool:
-			add(6, spec, "os/exec is imported; only internal/core/gotool starts the Go command")
+			add(6, spec, "os/exec is imported; only internal/core/gotool starts the Go command and internal/core/launch an installed program")
 		case path == "errors":
 			add(4, spec, "the standard library errors package is imported; use "+errorsModule)
 		case inCore && (isApp || isGUI || isTUI || isGlutter || isCharm):

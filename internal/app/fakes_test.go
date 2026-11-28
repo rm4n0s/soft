@@ -18,6 +18,7 @@ import (
 	"github.com/rm4n0s/soft/internal/core/desktop/desktoptest"
 	"github.com/rm4n0s/soft/internal/core/gotool"
 	"github.com/rm4n0s/soft/internal/core/keyring"
+	"github.com/rm4n0s/soft/internal/core/launch/launchtest"
 	"github.com/rm4n0s/soft/internal/core/pkgarg"
 	"github.com/rm4n0s/soft/internal/core/storage/storagetest"
 )
@@ -284,13 +285,15 @@ type fixture struct {
 	go_  *fakeGo
 	desk *desktoptest.Fake
 	keys *fakeKeyring
-	now  time.Time
-	mu   sync.Mutex
+	// launch records the programs Open starts; nothing is started.
+	launch *launchtest.Fake
+	now    time.Time
+	mu     sync.Mutex
 }
 
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
-	return &fixture{iso: storagetest.Isolate(t), go_: newFakeGo(t), desk: desktoptest.New(), keys: &fakeKeyring{},
+	return &fixture{iso: storagetest.Isolate(t), go_: newFakeGo(t), desk: desktoptest.New(), keys: &fakeKeyring{}, launch: &launchtest.Fake{},
 		now: time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC)}
 }
 
@@ -311,7 +314,7 @@ func (f *fixture) advance(d time.Duration) {
 // open opens an application over the fixture; change may change the options first.
 func (f *fixture) open(t *testing.T, change func(*Options)) *App {
 	t.Helper()
-	opts := Options{Program: "soft", Env: f.iso.Env, Now: f.clock, Go: f.go_, Desktop: f.desk, Keyring: f.keys, ReadInfo: fakeReadInfo}
+	opts := Options{Program: "soft", Env: f.iso.Env, Now: f.clock, Go: f.go_, Desktop: f.desk, Keyring: f.keys, ReadInfo: fakeReadInfo, Launcher: f.launch}
 	if change != nil {
 		change(&opts)
 	}

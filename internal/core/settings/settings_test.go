@@ -2,6 +2,7 @@ package settings
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -35,7 +36,7 @@ func TestDefaults(t *testing.T) {
 			t.Errorf("Lookup(%s) failed", d.Key)
 		}
 	}
-	if !reflect.DeepEqual(keys, []string{TrayEnabled, LoginStart, UpdatesCheck, NotifyUpdates, UITheme, LLMModel}) {
+	if !reflect.DeepEqual(keys, []string{TrayEnabled, LoginStart, UpdatesCheck, NotifyUpdates, UITheme, TerminalCommand, LLMModel}) {
 		t.Errorf("Schema() = %v", keys)
 	}
 }
@@ -128,5 +129,33 @@ func TestParse(t *testing.T) {
 func TestFormat(t *testing.T) {
 	if Format(true) != "true" || Format(false) != "false" || Format("daily") != "daily" || Format(3) != "" {
 		t.Error("Format is wrong")
+	}
+}
+
+func TestTheTextSetting(t *testing.T) {
+	if Default().String(TerminalCommand) != "" {
+		t.Error("terminal.command has a default")
+	}
+	for _, value := range []string{"wezterm start --", `foot -a "x y"`, ""} {
+		text, err := Encode(TerminalCommand, value)
+		if err != nil {
+			t.Fatalf("Encode(%q): %v", value, err)
+		}
+		s, problems := FromSaved(map[string]string{TerminalCommand: text})
+		if len(problems) != 0 || s.String(TerminalCommand) != value {
+			t.Errorf("%q read back as %q, %v", value, s.String(TerminalCommand), problems)
+		}
+		if got, err := Parse(TerminalCommand, value); err != nil || got != value {
+			t.Errorf("Parse(%q) = %v, %v", value, got, err)
+		}
+	}
+	for _, value := range []any{"a\nb", "a\tb", "a\x1bb", "a\u202eb", strings.Repeat("x", MaxTextRunes+1), true} {
+		_, err := Encode(TerminalCommand, value)
+		errtest.Route(t, err, "Encode.SettingInvalid")
+	}
+	_, err := Parse(TerminalCommand, "a\nb")
+	meta := errtest.Route(t, err, "Parse.SettingTextInvalid")
+	if meta["want"] != "one line of at most 200 characters" {
+		t.Errorf("metadata = %v", meta)
 	}
 }

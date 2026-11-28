@@ -130,6 +130,9 @@ func (m *Model) settingsKey(k string) tea.Cmd {
 
 // nextValue is what Enter makes of a setting: a switch flips, a choice goes to the next.
 func nextValue(def settings.Def, current any) any {
+	if def.Kind == settings.KindText {
+		return current // TODO(step 8.3): a text opens a field
+	}
 	if def.Kind == settings.KindBool {
 		b, _ := current.(bool)
 		return !b
@@ -166,6 +169,9 @@ func valueWords(value any) string {
 		}
 		return "off"
 	case string:
+		if v == "" {
+			return "found by Soft"
+		}
 		return app.ChoiceWords(v)
 	}
 	return ""

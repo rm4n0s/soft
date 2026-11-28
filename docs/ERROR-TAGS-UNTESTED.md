@@ -23,3 +23,4 @@ Every error Tag has a test that asserts its route (CLAUDE.md "Definition of done
 - `SoftKeyEchoFailed`: turning the echo of a terminal off fails only on a terminal that refuses it after it gave its settings, which a test does not have
 - `StoreReportsReadFailed`: an error after the last row of a query that started needs the disk to fail in the middle of a read
 - `ReviewEncodeFailed`: `json.Marshal` of a report holds only strings, numbers and lists of them, which always encode
+- `SettingEncodeFailed`: `json.Marshal` of a string, which always encodes

@@ -205,6 +205,8 @@ var messages = map[string]string{
 	"ReviewEncodeFailed":        "The report of {program} cannot be written down: {cause}.",
 	"ReportUnreadable":          "A kept report of {program} cannot be read: {cause}. Ask again to replace it.",
 	"ReportKindUnknown":         "A kept report of {program} is not what it says it is. Ask again to replace it.",
+	"ReportTooLarge":            "The kept report of {program} is larger than any report Soft keeps; ask for a new one.",
+	"ReportInvalid":             "The kept report of {program} is not in the form Soft keeps; ask for a new one.",
 
 	// What is sent of a module.
 	"SourceDirInvalid":    "The module's source {dir} cannot be read: it is not a folder.",

@@ -375,4 +375,24 @@ func TestReportsThatCannotBeRead(t *testing.T) {
 	put(store.ReportReview, `{"about":{"summary":"x"},"sent":{}}`)
 	_, err = a.Reports(ctx, "viewer")
 	errtest.Route(t, err, "App.Reports.ReportKindUnknown")
+	put(store.ReportReview, `{"review":{"verdict":"run it now","summary":"x","findings":[]},"sent":{}}`)
+	_, err = a.Reports(ctx, "viewer")
+	errtest.Route(t, err, "App.Reports.ReportInvalid")
+	put(store.ReportReview, `{"review":{"verdict":"concerns","summary":"`+strings.Repeat("x", maxKeptReport)+`","findings":[]},"sent":{}}`)
+	_, err = a.Reports(ctx, "viewer")
+	errtest.Route(t, err, "App.Reports.ReportTooLarge")
+}
+
+func TestKeptReportsAreBoundedAgain(t *testing.T) {
+	ctx := context.Background()
+	_, a, _ := reviewFixture(t, reviewAnswer)
+	long := strings.Repeat("é", maxSummaryRunes+100)
+	if err := a.store.PutReport(ctx, store.Report{Program: "viewer", Kind: store.ReportReview, Version: "v1.0.0", Model: "m", CreatedAt: time.Now(),
+		JSON: `{"review":{"verdict":"concerns","summary":"` + long + `","findings":[]},"sent":{}}`}); err != nil {
+		t.Fatal(err)
+	}
+	reports, err := a.Reports(ctx, "viewer")
+	if err != nil || len(reports) != 1 || len([]rune(reports[0].Review.Summary)) != maxSummaryRunes {
+		t.Errorf("Reports() = %+v, %v", reports, err)
+	}
 }

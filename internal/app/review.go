@@ -30,6 +30,8 @@ const (
 	TagReviewEncodeFailed  = "ReviewEncodeFailed"
 	TagReportUnreadable    = "ReportUnreadable"
 	TagReportKindUnknown   = "ReportKindUnknown"
+	TagReportTooLarge      = "ReportTooLarge"
+	TagReportInvalid       = "ReportInvalid"
 )
 
 // The stages of a review and of about.
@@ -66,6 +68,9 @@ const (
 	maxFindings     = 200
 	maxSources      = 50
 	maxProjects     = 20
+	// maxKeptReport is the largest kept report Soft reads back: an answer within the bounds
+	// above is far smaller.
+	maxKeptReport = 4 << 20
 )
 
 // Finding is one thing a review found.
@@ -444,6 +449,11 @@ func (a *App) Reports(ctx context.Context, name string) ([]Report, error) {
 	}
 	out := make([]Report, 0, len(kept))
 	for _, k := range kept {
+		// The database is the user's own, but another program may have written it: a kept
+		// report is bounded and checked again, like the answer it was made from.
+		if len(k.JSON) > maxKeptReport {
+			return nil, errors.New(TagReportTooLarge, "a kept report is larger than any answer Soft keeps", "program", name, "kind", k.Kind, "bytes", len(k.JSON))
+		}
 		var body keptReport
 		if err := json.Unmarshal([]byte(k.JSON), &body); err != nil {
 			return nil, errors.NewErr(TagReportUnreadable, err).SetMetadata("program", name, "kind", k.Kind)
@@ -451,6 +461,16 @@ func (a *App) Reports(ctx context.Context, name string) ([]Report, error) {
 		r := Report{Program: k.Program, Kind: k.Kind, Version: k.Version, Model: k.Model, CreatedAt: k.CreatedAt, Review: body.Review, About: body.About, Sent: body.Sent}
 		if (k.Kind == store.ReportReview && r.Review == nil) || (k.Kind == store.ReportAbout && r.About == nil) {
 			return nil, errors.New(TagReportKindUnknown, "a kept report is not of its kind", "program", name, "kind", k.Kind)
+		}
+		var invalid error
+		if r.Review != nil {
+			invalid = checkReview(r.Review)
+		}
+		if r.About != nil && invalid == nil {
+			invalid = checkAbout(r.About)
+		}
+		if invalid != nil {
+			return nil, errors.New(TagReportInvalid, "a kept report is not in the form Soft keeps", "program", name, "kind", k.Kind, "reason", invalid.Error())
 		}
 		out = append(out, r)
 	}

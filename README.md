@@ -12,6 +12,7 @@ soft remove viewer
 - An application whose module says it is a desktop application gets a menu entry in `~/.local/share/applications` and its icons in the icon theme under `~/.local/share/icons`, so it shows up in GNOME, KDE Plasma, Xfce and the launchers of Sway and Hyprland.
 - Soft remembers what it installed and the version you asked for (`latest`, `v1`, a branch), and `soft update` asks the Go command what that means now. An exact version such as `@v1.4.2` pins a program.
 - It needs no root: everything it writes is in your own folders.
+- When you ask, Claude reviews an installed program's code for vulnerabilities and risky behavior, or finds out about the program and its developer. You choose the model, your API key stays in the desktop's keyring, and Soft says what it will send and asks before anything leaves your computer.
 
 Soft runs on Linux and needs Go 1.21 or newer in `PATH`.
 
@@ -44,11 +45,14 @@ The first line installs the command line; with it, Soft installs its own desktop
 | `soft info <name>` | Everything Soft knows of one program, its menu files among it |
 | `soft remove <name>...` | Take programs, their menu entries and their icons away |
 | `soft settings [<key> [<value>]]` | Show or change the settings |
+| `soft review [--yes] [--last] <name>` | Claude reviews a program's code (asks before it sends) |
+| `soft about [--yes] [--last] <name>` | Claude finds out about a program and its developer |
+| `soft key [set \| remove]` | Store or remove your Claude API key in the keyring |
 | `soft version` | Print the version |
 
 Flags that every command takes: `--state-dir`, `--data-dir`, `--bin-dir`, `--go`, `--log-level`, `--quiet`. Run `soft --help` for all of them; `tsoft` and `gsoft` take the same folders and `--go`.
 
-[docs/GUIDE.md](docs/GUIDE.md) says how to use each program, the settings and the folders.
+[docs/GUIDE.md](docs/GUIDE.md) says how to use each program, reviews and about, the settings and the folders.
 
 ## For authors of applications
 

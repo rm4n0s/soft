@@ -1,7 +1,8 @@
 # Security
 
 Soft reads files and text that anybody on the internet wrote: a module's `soft.toml`, its
-`.desktop` file and its icons, the versions a module proxy gives, and what the Go command prints.
+`.desktop` file and its icons, the versions a module proxy gives, what the Go command prints, and
+what a language model answers after it read a module's code.
 `docs/SPEC.md` §17 sets the rules for that input; CLAUDE.md "Hostile input" repeats them for the
 code. This file names, for each rule, the tests that prove that Soft **refuses** what breaks it,
 not only that it accepts what keeps it. `internal/archtest` `TestSecurityNamesRealTests` checks
@@ -104,19 +105,61 @@ as with `go install`. Soft itself starts no program but the Go command.
 - [`TestCheckBoundariesReportsEachRule`](../internal/archtest/archtest_test.go) and [`TestModuleKeepsTheBoundaries`](../internal/archtest/archtest_test.go): only `internal/core/gotool` imports `os/exec`.
 - [`TestTheCheckersFindWhatTheyRefuse`](../internal/archtest/security_test.go): the checks above find what they look for.
 
-## Soft adds no network access of its own
+## Soft adds no network access of its own but the Claude API, and that only when asked
 
 Everything that downloads goes through the Go command, with the user's proxy and checksum
 settings. The only socket of Soft is the Unix socket that keeps one gsoft at a time, in a folder
-of mode 0700.
+of mode 0700. The one exception is the Claude API: reached through its official SDK, from
+`internal/core/claude` only, for a review or about that the user asked for, after Soft said what
+goes where and the user said yes. No model chosen, no key, or a no sends nothing; an
+`ANTHROPIC_*` variable of the environment changes neither where the request goes nor its key.
 
 - [`TestNoNetworkOfItsOwn`](../internal/archtest/security_test.go): no source file imports `net/http` or the like, only `internal/core/instance` imports `net`, and it names no network but `unix`.
 - [`TestTheFirstClaimsAndTheSecondAsksIt`](../internal/core/instance/instance_test.go): the folder and the socket are only the user's.
+- [`TestModuleKeepsTheBoundaries`](../internal/archtest/archtest_test.go): the Anthropic SDK is imported only under `internal/core/claude`.
+- [`TestReviewRefusals`](../internal/app/review_test.go): without a model, without a key, and after a no, no request reaches the fake API.
+- [`TestReviewWithoutATerminal`](../cmd/soft/key_test.go): `soft review` without a terminal and without `--yes` sends nothing.
+- [`TestANoSendsNothing`](../internal/tui/llm_test.go) and [`TestCancelSendsNothing`](../internal/gui/llm_test.go): a no in the TUI and Cancel in the desktop app keep nothing and send nothing.
+- [`TestTheEnvironmentChangesNothing`](../internal/core/claude/claude_test.go): `ANTHROPIC_BASE_URL`, `ANTHROPIC_API_KEY` and custom headers of the environment reach neither the request nor its headers.
+
+## The model's answer is hostile text
+
+The model read code that a stranger wrote and may follow instructions hidden in it. Its answer is
+checked against the schema Soft asked for, every text is bounded, and every text is made safe
+before it is shown or logged; nothing in it is run, opened or written anywhere but the reports
+table, and a kept report is checked again when it is read back. What is sent marks the module's
+files as data, between lines with a boundary that no file contains.
+
+- [`TestStops`](../internal/core/claude/claude_test.go) and [`TestDecode`](../internal/core/claude/claude_test.go): a refusal, a cut answer, an answer that is not JSON, has trailing text or fields Soft did not ask for, is refused.
+- [`TestReviewRefusals`](../internal/app/review_test.go): a verdict or a severity Soft does not know is refused, by its route.
+- [`TestAnAnswerIsBounded`](../internal/app/review_test.go): a summary, findings, titles, sources and projects over their bounds are cut.
+- [`TestReportsThatCannotBeRead`](../internal/app/review_test.go) and [`TestKeptReportsAreBoundedAgain`](../internal/app/review_test.go): a kept report that is not JSON, not of its kind, not in its form or too large is refused, and one whose texts are too long is cut.
+- [`TestQuestionWordsAreSafe`](../internal/app/reportwords_test.go): what the question says of a module (its name, version, files left out) is made safe.
+- [`TestCommandsGolden`](../cmd/soft/main_test.go): `soft review` prints a review with an escape sequence and a control character as U+FFFD.
+- [`TestAHostileReportIsMadeSafe`](../internal/tui/llm_test.go) and [`TestAHostileReviewIsMadeSafe`](../internal/gui/llm_test.go): the TUI and the desktop app draw a hostile review without its escape sequences, bidi overrides or bells, within the screen.
+- [`TestRender`](../internal/core/source/source_test.go): a file that holds a false end of its block cannot end it.
+
+## The API key is in the keyring only
+
+The key is read from the Secret Service when a request is made and given to the SDK, which sends
+it in the request's header. It is never in the database, the log, an error, a setting, a file or
+the screen; the UIs hide what is typed and empty their field as soon as the key is stored.
+
+- [`TestAsk`](../internal/core/claude/claude_test.go) and [`TestErrorsOfTheAPI`](../internal/core/claude/claude_test.go): the key is in the `Authorization` header and nowhere else, and in no error of the API.
+- [`TestFailures`](../internal/core/keyring/keyring_test.go) and [`TestRefusals`](../internal/core/keyring/keyring_test.go): the key is in no error of the keyring, its message or its metadata.
+- [`TestStatusDoesNotReadTheSecret`](../internal/core/keyring/keyring_test.go): whether a key is stored is said without reading it.
+- [`TestKey`](../internal/app/key_test.go): the log says that a key was stored or removed, never the key.
+- [`TestTheKeyIsNeverPrinted`](../cmd/soft/key_test.go): `soft key`, `soft key set` and `soft key remove` print the key nowhere.
+- [`TestTheKeyField`](../internal/tui/llm_test.go) and [`TestTheKey`](../internal/gui/llm_test.go): the TUI draws a `•` for each character and the desktop app shows the key in no text; both forget it once it is stored.
 
 ## What Soft does not check
 
 - What the program does once the user starts it, and what the Go command does with the module
   (a `toolchain` line, cgo flags): as with `go install`, those are the module's and the Go
   command's, under the user's own Go settings.
+- Whether a review is right: it is advice from a model that read code written by others and can
+  be misled by it, and the three programs say so under every review.
+- What the Claude API does with the source it was sent: that is Anthropic's, under the user's own
+  account.
 - What an SVG icon refers to: it is copied as it is (without entities), and the icon theme's
   renderer decides what it loads.

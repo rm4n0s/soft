@@ -89,6 +89,11 @@ soft update               # install every update
 soft update viewer        # only this one
 soft info viewer          # everything Soft knows of it, its files among it
 soft remove viewer        # the program, its menu entry and its icons
+
+soft key set              # store your Claude API key in the desktop's keyring
+soft review viewer        # Claude reviews the code of viewer (asks first)
+soft about viewer         # Claude finds out about viewer and its developer (asks first)
+soft review --last viewer # the kept review, without asking Claude again
 ```
 
 - Soft remembers the version you asked for and asks the same question on every update: `latest` follows new releases, `v1` stays in v1, a branch follows the branch. An exact version pins the program; install it again with another version to change that.
@@ -96,6 +101,24 @@ soft remove viewer        # the program, its menu entry and its icons
 - A program whose file was deleted is shown as `missing`; `soft update` installs it again.
 - Soft manages only the programs it installed. A program of the same name that `go install` put there is replaced, as `go install` would; one that Soft installed from another package is refused until you remove it.
 - If a menu entry or icon of the same name exists and Soft did not write it, the install stops before anything changes. Move the file away, or use `--no-desktop`.
+
+### Reviews and about: asking Claude
+
+When you ask, Soft sends the source of an installed program to Claude, Anthropic's language model, and keeps its answer:
+
+- **A review** looks through the code for vulnerabilities and for what you should know before you run the program: what it sends over the network and where, which files and credentials it reads or writes, what it starts, telemetry, obfuscated or downloaded code. You get a verdict (no concerns, concerns, dangerous), a summary and findings by severity, each with its file and line and what to do.
+- **About** finds out what the program is (what it does, its license, where it runs, what it needs) and who develops it: a person or an organization, its public profile, its other projects, how active the project is, and the sources of these facts. Claude may search the web for the project and its developer; only public, professional facts are asked for.
+
+Before you can ask:
+
+1. **Choose a model**: `soft settings llm.model claude-opus-5-5`, or in the settings of `tsoft` and `gsoft`. Opus gives thorough reviews; Sonnet is cheaper and faster; Haiku is much cheaper, enough for about but weak for reviews; Fable is the most capable and the most expensive. With `none`, the default, nothing is ever sent.
+2. **Store your API key** from [console.anthropic.com](https://console.anthropic.com): `soft key set` reads it without showing it, or paste it into the settings of `tsoft` or `gsoft`. It is kept in the desktop's keyring (GNOME Keyring, KWallet, or KeePassXC with its Secret Service on), and nowhere else. The requests are billed to your Anthropic account.
+
+**What is sent**: the program's module as the module cache holds it, the text files only: the README, the license, `go.mod` and `soft.toml` first, then the other files, tests last. Links, binary files, files over 256 KiB and the folders `vendor`, `testdata`, `node_modules`, `target`, `.git` and every dot folder are left out. A review sends at most 1 MiB, about at most 256 KiB. Before anything leaves your computer, Soft says how many files, how large, about how many tokens, to which model, and what was left out, and asks; `soft` takes `--yes` for scripts, and without a terminal and without `--yes` it sends nothing.
+
+**What a review cannot promise**: it is advice from a model that read code written by others, and that code can try to mislead it. A review with no concerns is no guarantee; Soft says so under every review.
+
+The last review and the last about of each program are kept: `soft info` shows the date and verdict of the last review, `--last` prints the kept report, and the details in `tsoft` and `gsoft` show them.
 
 ### The terminal UI: `tsoft`
 
@@ -109,8 +132,9 @@ soft remove viewer        # the program, its menu entry and its icons
 | `c` | Look for updates |
 | `u`, `U` | Update the selected program, every program |
 | `d` | Remove the selected program (asks) |
+| `r`, `a` | Review the selected program, find out about it (asks before it sends) |
 | `l` | The whole output of the last install, check, update or remove |
-| `s` | The settings: `Enter` or `Space` changes the selected one |
+| `s` | The settings: `Enter` or `Space` changes the selected one; `Enter` on the key's row asks for the key, drawn as `•` |
 | `?` | Every key |
 | `Esc` | Back |
 | `q`, `Ctrl+C` | Quit; asks while something runs, and quitting cancels it |
@@ -119,7 +143,7 @@ One install, check, update or remove runs at a time; while it runs, the lower pa
 
 ### The desktop app: `gsoft`
 
-`gsoft` has two pages. **Programs** lists your programs with their icons, versions and states, with Update and Remove on each row, and Install…, Check for updates and Update all above the list; a click on a row shows its details beside it. While an operation runs, a progress bar shows its stage, the Go command's output can be opened, and Cancel stops it. **Settings** has every setting below, the folders and the version.
+`gsoft` has two pages. **Programs** lists your programs with their icons, versions and states, with Update and Remove on each row, and Install…, Check for updates and Update all above the list; a click on a row shows its details beside it, with "Review the code…" and "About…" and the reports kept. While an operation runs, a progress bar shows its stage, the Go command's output can be opened, and Cancel stops it. **Settings** has every setting below, the Claude API key (a field that hides what you type, Save and Remove), the folders and the version.
 
 - **The tray.** With the setting `tray.enabled` and a desktop that shows tray icons (KDE Plasma, Xfce, and GNOME with the AppIndicator extension), `gsoft` keeps an icon in the tray. It gets a dot when updates are available; its menu has Show, Check for updates, Update all and Quit. The window's close button then hides the window, and Quit of the menu ends `gsoft`.
 - **Checks by itself.** With `updates.check`, `gsoft` looks for updates when it starts and at the interval you chose, also while it is hidden, and with `notify.updates` shows a notification when it found some. It never installs an update without you.
@@ -144,6 +168,7 @@ soft settings updates.check daily   # change one
 | `updates.check` | `never`, `onStart`, `daily`, `weekly` | `never` | When the apps look for updates by themselves; they never install one without you |
 | `notify.updates` | `true`, `false` | `true` | The desktop app shows a notification when it found updates by itself |
 | `ui.theme` | `system`, `light`, `dark` | `system` | The desktop app's theme |
+| `llm.model` | `none`, `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`, `claude-fable-5-2` | `none` | The Claude model of reviews and about; with `none`, nothing is sent |
 
 ### Folders
 

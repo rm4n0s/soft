@@ -391,3 +391,14 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: [7.3-review.png](implemented-proof-images/7.3-review.png), [7.3-settings.png](implemented-proof-images/7.3-settings.png) (goldens)
 - **Manual checks**: none
 - **Glutter issues**: none
+
+## Step 7.4: The security pass of the language model, and the guide
+- **Date**: 2026-11-28
+- **Branch**: feat/step-7.4-llm-security
+- **Summary**: `docs/SECURITY.md` has the rules of the language model, each with the tests that prove its refusal: the network rule now names the Claude API as its one exception (the SDK only under `internal/core/claude`, nothing sent without a model, a key and a yes, the environment's `ANTHROPIC_*` variables changing nothing); the model's answer as hostile text (schema, bounds, safe text in the three programs, the boundary of what is sent); the key in the keyring only (not in an error, the log, the screen or the request but its header). What Soft does not check now says that a review can be wrong and that the API's use of the source is Anthropic's. The guide has a section on reviews and about (choosing a model, storing the key, what is sent and its limits, the question, what a review cannot promise, the kept reports), the new commands and keys, the Language model settings; the README names the feature and its commands.
+- **Decisions**: reading every place that takes the model's answer once more found that a report kept in the database was read back without its bounds; it is now checked and cut again when it is read (`ReportInvalid`, `ReportTooLarge`), since another program may have written the database.
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests as a release build, error tags).
+- **Tests**: a kept report with an unknown verdict, one larger than any answer, and one whose summary is too long (cut); `TestSecurityNamesRealTests` over the new rules.
+- **Proof**: none (the step has no proof item)
+- **Manual checks**: none
+- **Glutter issues**: none

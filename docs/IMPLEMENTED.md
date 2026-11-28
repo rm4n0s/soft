@@ -816,3 +816,29 @@ One entry per finished step of `docs/IMPLEMENTATION.md`, newest last. Format:
 - **Proof**: none (the step has no proof item).
 - **Manual checks**: none
 - **Glutter issues**: none
+
+
+## Step 17.4: The operations and the command line
+- **Date**: 2026-11-28
+- **Branch**: feat/step-17.4-operations-cli
+- **Summary**:
+  - `internal/app/ios.go` runs the iOS operations over `ios.Tool`:
+    - `IOSDevices`;
+    - `IOSInstall`, in the order of §23.4: the tool from `go.mod`, an app already on the device that Soft's list does not hold refused before the question, the question (`IOSQuestion`, answered by `Confirm` or `--yes`; no terminal gives `IOSNotConfirmed`), the lock, a shut-down Simulator booted after the question, the build and the install, the list, and the trust warning on the first app of a team on a device;
+    - `IOSCheck` (versions and the ends of the profiles: an app whose profile ends within 48 hours is about to expire, one past its end has expired), `IOSUpdate` (updates, missing apps and renewals; a renewal builds the version installed again), `IOSRemove` (an app already gone is only taken off the list), `IOSOpen` (an expired app refused), `IOSTeam` (the setting `ios.team`, else the only team of the certificates).
+  - The device is chosen by UDID or name; without `--device`, the one available device, else the booted Simulator, else the only physical device. Two of them, none, an unpaired device, Developer Mode off and a device not connected each have their Tag and sentence.
+  - `soft ios devices|install|list|update [--check]|remove|open|team`, with the picker of a module's `[[app]]` entries that list `ios`, a table of the devices, a table of a device's apps with the end of each profile, and `--json` with the names of §11.
+  - The states about to expire and expired join the check's states; `checkListed` is shared with Android.
+  - The spec's §23.2 and §23.4 name a device name given twice, a device not found, the single-device fallback and `IOSSimulatorAppExists`.
+- **Decisions**: none new.
+- **Checks**: `scripts/checks.sh` passed (gofmt, vet, golangci-lint 0 issues, race tests as a debug build, cgo-free build and tests as a release build, error tags).
+- **Tests**:
+  - `TestAnInstallOnAnIPhone`, `TestAnInstallOnTheSimulator` (a shut-down Simulator booted after the question);
+  - `TestAnInstallOnAnIOSDeviceRefusals`: no device, two, an unpaired one, Developer Mode off, an app of somebody else on the device and on the Simulator refused before the build, a no, no terminal, no team;
+  - `TestPickingForAnIOSDevice`, `TestFindIOSApps`, `TestFindIOSDevice`, `TestTheIOSTeam`;
+  - `TestCheckUpdateRemoveAndOpenOnAnIPhone`: Open refused while the developer is not trusted (`IOSLaunchUntrusted`, from devicectl's recorded answer), a check without the device, an app expiring and one expired, Open of an expired app refused, an update that renews, a missing app installed again, a remove;
+  - `TestRemovingAnIOSAppAlreadyGone`, `TestAnIOSUpdateWhoseAppIsGone`, `TestSomebodyElsesIOSAppIsNeverTouched`, `TestIOSWords`;
+  - `TestIOSGolden` (27 goldens of `soft ios`), `TestIOSCallsTheApplication`, `TestIOSUsageErrors`.
+- **Proof**: [17.4-ios.txt](implemented-proof-images/17.4-ios.txt) (the goldens of `soft ios`)
+- **Manual checks**: none
+- **Glutter issues**: none

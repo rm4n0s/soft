@@ -33,6 +33,10 @@ const (
 	Pinned      State = "pinned"
 	Missing     State = "missing"
 	CheckFailed State = "failed"
+	// Expiring and Expired are the states of an app on an iOS device whose provisioning profile
+	// ends within two days, or has ended (docs/SPEC.md §23.3).
+	Expiring State = "expiring"
+	Expired  State = "expired"
 )
 
 // CheckResult is what a check found for one program.
@@ -196,4 +200,65 @@ func (a *App) ask(ctx context.Context, tool GoTool, questions []*question, progr
 		}()
 	}
 	wg.Wait()
+}
+
+// listedApp is an app of a device's list as a check asks about it.
+type listedApp struct {
+	// name, module, query and version are the app's.
+	name, module, query, version string
+	// missing says that the device was asked and the app is no longer on it.
+	missing bool
+}
+
+// checkListed asks the Go command about apps of a device's list as Check does (docs/SPEC.md
+// §12.2): one question for each module and query, none for a pinned app. Each result is Missing,
+// Pinned, UpToDate, Outdated or CheckFailed with its error; the error returned is the Go
+// command's when it cannot be found.
+func (a *App) checkListed(ctx context.Context, apps []listedApp, progress Progress) ([]CheckResult, error) {
+	results := make([]CheckResult, len(apps))
+	asks := map[string]*question{}
+	var order []*question
+	for i, app := range apps {
+		results[i] = CheckResult{Name: app.name, Installed: app.version}
+		if pkgarg.IsPinned(app.query) {
+			continue
+		}
+		key := app.module + "@" + app.query
+		if asks[key] == nil {
+			asks[key] = &question{module: app.module, query: app.query, subject: app.name}
+			order = append(order, asks[key])
+		}
+	}
+	if len(order) > 0 {
+		tool, err := a.goTool(ctx)
+		if err != nil {
+			return nil, err
+		}
+		a.ask(ctx, tool, order, progress)
+	}
+	for i, app := range apps {
+		r := &results[i]
+		if pkgarg.IsPinned(app.query) {
+			r.Available, r.State = app.version, Pinned
+			if app.missing {
+				r.State = Missing
+			}
+			continue
+		}
+		q := asks[app.module+"@"+app.query]
+		if q.err != nil {
+			r.State, r.Err = CheckFailed, q.err
+			continue
+		}
+		r.Available = q.answer.Version
+		switch {
+		case app.missing:
+			r.State = Missing
+		case r.Available == app.version:
+			r.State = UpToDate
+		default:
+			r.State = Outdated
+		}
+	}
+	return results, nil
 }

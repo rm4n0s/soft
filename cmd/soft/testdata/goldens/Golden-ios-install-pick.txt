@@ -1,0 +1,6 @@
+$ soft ios install --yes --app sync example.com/pair
+--- exit status 0
+--- standard output
+installed sync v1.0.0 on Alex’s iPhone
+--- standard error
+warning: Before the app opens, trust its developer once: on the device, open Settings, General, VPN & Device Management, tap the Apple Development entry and choose Trust.

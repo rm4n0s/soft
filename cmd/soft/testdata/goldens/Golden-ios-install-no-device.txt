@@ -1,0 +1,5 @@
+$ soft ios install --yes example.com/notes
+--- exit status 1
+--- standard output
+--- standard error
+soft: No iPhone or iPad is connected and no Simulator runs. Connect a device with its cable, or name a Simulator with --device (soft ios devices lists them).

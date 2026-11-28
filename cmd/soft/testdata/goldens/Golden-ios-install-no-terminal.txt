@@ -1,0 +1,5 @@
+$ soft ios install example.com/notes/cmd/notes
+--- exit status 1
+--- standard output
+--- standard error
+soft: Soft asks before it builds notes for iOS, and nothing can ask here. Answer with --yes.

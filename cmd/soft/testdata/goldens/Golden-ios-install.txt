@@ -1,0 +1,8 @@
+$ soft ios install example.com/notes/cmd/notes
+--- exit status 0
+--- standard output
+installed notes v1.0.0 on Alex’s iPhone
+--- standard error
+Soft will build notes v1.0.0 for iOS with glutter-ios v1.17.16 (run with go run, from github.com/rm4n0s/glutter at that version), sign it with your Apple development team ABCDE12345 through Xcode, and install it on Alex’s iPhone (iPhone 12, 00008101-000A1B2C3D4E001E). An app of a free team stops opening after 7 days; `soft ios update` renews it.
+Build and install it? [y/N] 
+warning: Before the app opens, trust its developer once: on the device, open Settings, General, VPN & Device Management, tap the Apple Development entry and choose Trust.

@@ -1,0 +1,9 @@
+$ soft ios update
+--- exit status 0
+--- standard output
+updated notes v1.0.0 -> v1.1.0 on Alex’s iPhone
+renewed sync v1.2.0 on Alex’s iPhone
+viewer v2.0.0 is up to date
+--- standard error
+Soft will build Sync v1.2.0 for iOS with glutter-ios v1.17.16 (run with go run, from github.com/rm4n0s/glutter at that version), sign it with your Apple development team ABCDE12345 through Xcode, and install it on Alex’s iPhone (iPhone 12, 00008101-000A1B2C3D4E001E). An app of a free team stops opening after 7 days; `soft ios update` renews it. This builds the version installed again, for a new profile.
+Build and install it? [y/N] 

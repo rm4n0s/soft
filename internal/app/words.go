@@ -23,6 +23,10 @@ func StateWords(s State) string {
 		return "missing"
 	case CheckFailed:
 		return "check failed"
+	case Expiring:
+		return "about to expire"
+	case Expired:
+		return "expired"
 	}
 	return ""
 }

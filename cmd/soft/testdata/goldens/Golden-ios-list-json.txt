@@ -1,0 +1,69 @@
+$ soft ios list --json --device 00008101-000A1B2C3D4E001E
+--- exit status 0
+--- standard output
+[
+  {
+    "device": "00008101-000A1B2C3D4E001E",
+    "simulator": false,
+    "app_id": "io.example.notes",
+    "name": "notes",
+    "label": "Notes",
+    "model": "Alex’s iPhone (iPhone 12)",
+    "package": "example.com/notes/cmd/notes",
+    "module": "example.com/notes",
+    "version": "v1.0.0",
+    "query": "latest",
+    "toolchain": "go1.27.4",
+    "tool": "glutter-ios v1.17.16",
+    "team": "ABCDE12345",
+    "expires_at": "2026-12-04T10:00:00Z",
+    "installed_at": "2026-11-27T10:00:00Z",
+    "updated_at": "2026-11-27T10:00:00Z",
+    "available_version": "v1.1.0",
+    "checked_at": "2026-11-27T10:00:00Z",
+    "missing": false
+  },
+  {
+    "device": "00008101-000A1B2C3D4E001E",
+    "simulator": false,
+    "app_id": "io.example.sync",
+    "name": "sync",
+    "label": "Sync",
+    "model": "Alex’s iPhone (iPhone 12)",
+    "package": "example.com/sync/cmd/sync",
+    "module": "example.com/sync",
+    "version": "v1.2.0",
+    "query": "latest",
+    "toolchain": "go1.27.4",
+    "tool": "glutter-ios v1.17.16",
+    "team": "ABCDE12345",
+    "expires_at": "2026-11-26T10:00:00Z",
+    "installed_at": "2026-11-27T10:00:00Z",
+    "updated_at": "2026-11-27T10:00:00Z",
+    "available_version": null,
+    "checked_at": "2026-11-27T10:00:00Z",
+    "missing": false
+  },
+  {
+    "device": "00008101-000A1B2C3D4E001E",
+    "simulator": false,
+    "app_id": "io.example.viewer",
+    "name": "viewer",
+    "label": "Viewer",
+    "model": "Alex’s iPhone (iPhone 12)",
+    "package": "example.com/viewer/cmd/viewer",
+    "module": "example.com/viewer",
+    "version": "v2.0.0",
+    "query": "latest",
+    "toolchain": "go1.27.4",
+    "tool": "glutter-ios v1.17.16",
+    "team": "ABCDE12345",
+    "expires_at": "2026-12-04T10:00:00Z",
+    "installed_at": "2026-11-27T10:00:00Z",
+    "updated_at": "2026-11-27T10:00:00Z",
+    "available_version": null,
+    "checked_at": "2026-11-27T10:00:00Z",
+    "missing": true
+  }
+]
+--- standard error

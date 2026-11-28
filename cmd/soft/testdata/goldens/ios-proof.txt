@@ -1,0 +1,510 @@
+$ soft ios devices
+--- exit status 0
+--- standard output
+UDID                                  NAME              MODEL             IOS     KIND       STATE
+00008101-000A1B2C3D4E001E             Alex’s iPhone     iPhone 12         18.7.3  device     ready
+00008103-000F0E0D0C0B001E             Alex’s �[2JiPad   iPad Air          18.7    device     Developer Mode is off: Settings, Privacy & Security, Developer Mode
+79F7118A-DDFC-4488-92A0-85E67937C472  iPhone 17         iPhone 17         27.2    simulator  booted
+0B4C5E3A-1F2D-4C6B-9A8E-7D6C5B4A3F2E  iPad Pro 13-inch  iPad Pro 13-inch  27.2    simulator  shut down
+--- standard error
+
+$ soft ios devices
+--- exit status 0
+--- standard output
+No iPhone or iPad is connected and Xcode has no Simulator. Connect a device with its cable, or add a Simulator in Xcode, Settings, Components.
+--- standard error
+
+$ soft ios devices
+--- exit status 1
+--- standard output
+--- standard error
+soft: Xcode is not installed, or no developer folder is selected. Install Xcode from the App Store and open it once.
+
+$ soft ios devices
+--- exit status 1
+--- standard output
+--- standard error
+soft: iOS apps are built and installed on macOS only.
+
+$ soft ios install example.com/notes/cmd/notes
+--- exit status 0
+--- standard output
+installed notes v1.0.0 on Alex’s iPhone
+--- standard error
+Soft will build notes v1.0.0 for iOS with glutter-ios v1.17.16 (run with go run, from github.com/rm4n0s/glutter at that version), sign it with your Apple development team ABCDE12345 through Xcode, and install it on Alex’s iPhone (iPhone 12, 00008101-000A1B2C3D4E001E). An app of a free team stops opening after 7 days; `soft ios update` renews it.
+Build and install it? [y/N] 
+warning: Before the app opens, trust its developer once: on the device, open Settings, General, VPN & Device Management, tap the Apple Development entry and choose Trust.
+
+$ soft ios install --yes --device 79F7118A-DDFC-4488-92A0-85E67937C472 example.com/notes/cmd/notes
+--- exit status 0
+--- standard output
+installed notes v1.0.0 on the Simulator iPhone 17
+--- standard error
+
+$ soft ios install example.com/notes/cmd/notes
+--- exit status 1
+--- standard output
+notes was not installed on Alex’s iPhone
+--- standard error
+Soft will build notes v1.0.0 for iOS with glutter-ios v1.17.16 (run with go run, from github.com/rm4n0s/glutter at that version), sign it with your Apple development team ABCDE12345 through Xcode, and install it on Alex’s iPhone (iPhone 12, 00008101-000A1B2C3D4E001E). An app of a free team stops opening after 7 days; `soft ios update` renews it.
+Build and install it? [y/N] 
+soft: Nothing was built: you said no.
+
+$ soft ios install example.com/notes/cmd/notes
+--- exit status 1
+--- standard output
+--- standard error
+soft: Soft asks before it builds notes for iOS, and nothing can ask here. Answer with --yes.
+
+$ soft ios install --yes --app sync example.com/pair
+--- exit status 0
+--- standard output
+installed sync v1.0.0 on Alex’s iPhone
+--- standard error
+warning: Before the app opens, trust its developer once: on the device, open Settings, General, VPN & Device Management, tap the Apple Development entry and choose Trust.
+
+$ soft ios install --yes example.com/pair
+--- exit status 1
+--- standard output
+--- standard error
+soft: example.com/pair has several applications for ios (notes, sync). Name the one to install by its package.
+
+$ soft ios install --yes example.com/notes
+--- exit status 1
+--- standard output
+--- standard error
+soft: No iPhone or iPad is connected and no Simulator runs. Connect a device with its cable, or name a Simulator with --device (soft ios devices lists them).
+
+$ soft ios install --yes example.com/notes
+--- exit status 1
+--- standard output
+--- standard error
+soft: Developer Mode is off on Alex’s iPad. Turn it on in Settings, Privacy & Security, Developer Mode, and let the device restart; then try again.
+
+$ soft ios install --yes example.com/notes
+--- exit status 1
+--- standard output
+--- standard error
+soft: The keychain has no Apple Development certificate. Open Xcode, Settings, Accounts, add your Apple ID and choose Manage Certificates, then add an Apple Development certificate.
+
+$ soft ios list
+--- exit status 0
+--- standard output
+Alex’s iPhone (iPhone 12), UDID 00008101-000A1B2C3D4E001E
+NAME    VERSION  QUERY   LABEL   ID                 PROFILE            STATE
+notes   v1.0.0   latest  Notes   io.example.notes   expires in 5 days  update available (v1.1.0)
+sync    v1.2.0   latest  Sync    io.example.sync    expired            expired
+viewer  v2.0.0   latest  Viewer  io.example.viewer  expires in 5 days  missing
+--- standard error
+
+$ soft ios list --json --device 00008101-000A1B2C3D4E001E
+--- exit status 0
+--- standard output
+[
+  {
+    "device": "00008101-000A1B2C3D4E001E",
+    "simulator": false,
+    "app_id": "io.example.notes",
+    "name": "notes",
+    "label": "Notes",
+    "model": "Alex’s iPhone (iPhone 12)",
+    "package": "example.com/notes/cmd/notes",
+    "module": "example.com/notes",
+    "version": "v1.0.0",
+    "query": "latest",
+    "toolchain": "go1.27.4",
+    "tool": "glutter-ios v1.17.16",
+    "team": "ABCDE12345",
+    "expires_at": "2026-12-04T10:00:00Z",
+    "installed_at": "2026-11-27T10:00:00Z",
+    "updated_at": "2026-11-27T10:00:00Z",
+    "available_version": "v1.1.0",
+    "checked_at": "2026-11-27T10:00:00Z",
+    "missing": false
+  },
+  {
+    "device": "00008101-000A1B2C3D4E001E",
+    "simulator": false,
+    "app_id": "io.example.sync",
+    "name": "sync",
+    "label": "Sync",
+    "model": "Alex’s iPhone (iPhone 12)",
+    "package": "example.com/sync/cmd/sync",
+    "module": "example.com/sync",
+    "version": "v1.2.0",
+    "query": "latest",
+    "toolchain": "go1.27.4",
+    "tool": "glutter-ios v1.17.16",
+    "team": "ABCDE12345",
+    "expires_at": "2026-11-26T10:00:00Z",
+    "installed_at": "2026-11-27T10:00:00Z",
+    "updated_at": "2026-11-27T10:00:00Z",
+    "available_version": null,
+    "checked_at": "2026-11-27T10:00:00Z",
+    "missing": false
+  },
+  {
+    "device": "00008101-000A1B2C3D4E001E",
+    "simulator": false,
+    "app_id": "io.example.viewer",
+    "name": "viewer",
+    "label": "Viewer",
+    "model": "Alex’s iPhone (iPhone 12)",
+    "package": "example.com/viewer/cmd/viewer",
+    "module": "example.com/viewer",
+    "version": "v2.0.0",
+    "query": "latest",
+    "toolchain": "go1.27.4",
+    "tool": "glutter-ios v1.17.16",
+    "team": "ABCDE12345",
+    "expires_at": "2026-12-04T10:00:00Z",
+    "installed_at": "2026-11-27T10:00:00Z",
+    "updated_at": "2026-11-27T10:00:00Z",
+    "available_version": null,
+    "checked_at": "2026-11-27T10:00:00Z",
+    "missing": true
+  }
+]
+--- standard error
+
+$ soft ios list
+--- exit status 0
+--- standard output
+Soft installed no app on this device.
+--- standard error
+
+$ soft ios update --check --device 00008101-000A1B2C3D4E001E
+--- exit status 0
+--- standard output
+NAME    INSTALLED  FOUND   STATE
+notes   v1.0.0     v1.1.0  update available
+sync    v1.2.0     v1.2.0  expired
+viewer  v2.0.0     v2.0.0  about to expire
+--- standard error
+
+$ soft ios update
+--- exit status 0
+--- standard output
+updated notes v1.0.0 -> v1.1.0 on Alex’s iPhone
+renewed sync v1.2.0 on Alex’s iPhone
+viewer v2.0.0 is up to date
+--- standard error
+Soft will build Sync v1.2.0 for iOS with glutter-ios v1.17.16 (run with go run, from github.com/rm4n0s/glutter at that version), sign it with your Apple development team ABCDE12345 through Xcode, and install it on Alex’s iPhone (iPhone 12, 00008101-000A1B2C3D4E001E). An app of a free team stops opening after 7 days; `soft ios update` renews it. This builds the version installed again, for a new profile.
+Build and install it? [y/N] 
+
+$ soft ios remove notes viewer
+--- exit status 0
+--- standard output
+removed notes
+removed viewer
+--- standard error
+
+$ soft ios open notes
+--- exit status 0
+--- standard output
+started notes on the device
+--- standard error
+
+$ soft ios open notes
+--- exit status 1
+--- standard output
+--- standard error
+soft: The iPhone has not trusted the developer of io.example.notes yet. On it, open Settings, General, VPN & Device Management, tap the Apple Development entry and Trust; then open the app again.
+
+$ soft ios open sync
+--- exit status 1
+--- standard output
+--- standard error
+soft: The profile of sync ended on 2026-11-26, so the device does not open it. Renew it with: soft ios update sync.
+
+$ soft ios team
+--- exit status 0
+--- standard output
+Soft signs the apps for iPhones and iPads with the team ABCDE12345 (the Apple Development certificate in the keychain).
+--- standard error
+
+$ soft ios team
+--- exit status 1
+--- standard output
+--- standard error
+soft: The keychain has certificates of several teams (ABCDE12345, Q7W3E9R2T5). Choose one with: soft settings ios.team <team>.
+
+$ soft ios
+--- exit status 2
+--- standard output
+--- standard error
+soft: soft ios takes an action, such as soft ios devices
+
+Usage: soft [flags] <command> [command flags] [arguments]
+
+Commands:
+  install [--no-desktop] [--app <name>]... [--all] <path>[@<version>]...
+                                                    build and install a repository's programs (it
+                                                    asks which; --app names them, --all takes all)
+                                                    or packages, with menu entries
+  update [--check] [--self] [<name>...]             install what is outdated; --check only looks;
+                                                    --self updates Soft's own programs
+  list [--json]                                     the installed programs
+  info <name>                                       everything Soft knows of one program
+  remove <name>...                                  take programs and their menu entries away
+  open <name>                                       start an installed program; one without a window
+                                                    opens in a terminal
+  search [--all] [--json] [<words>...]              the soft-app repositories of your profiles, or
+                                                    GitHub's search of soft-app repositories (--all:
+                                                    all Go ones)
+  profile [add [--token] <login> | edit [--login <new>] [--token | --no-token] <login> | remove <login>]
+                                                    the GitHub users and organizations whose soft-app
+                                                    repositories search lists; --token reads a token
+                                                    that also lists their private repositories
+  github key [set | remove]                         whether a GitHub token is in the keyring; set
+                                                    reads one from standard input and stores it
+  settings [<key> [<value>]]                        show or change the settings
+  review [--yes] [--last] <name | module[@version]> send a program's or a module's source to Claude
+                                                    for a review of its code; --last prints the kept
+                                                    review
+  about [--yes] [--last] <name | module[@version]>  ask Claude what the program or module is and who
+                                                    develops it
+  key [set | remove]                                whether a Claude API key is in the keyring;
+                                                    set reads one from standard input and stores it
+  android devices                                   the phones adb sees
+  android install [--device <serial>] [--app <name>]... [--all] [--yes] <path>[@<version>]...
+                                                    build an application for a phone with its own
+                                                    Android tool, sign it with your key and install
+                                                    it there (it asks first; --yes answers)
+  android list [--device <serial>] [--json]         the apps Soft installed on a phone
+  android update [--device <serial>] [--check] [--yes] [<name>...]
+                                                    install the updates of a phone's apps; --check
+                                                    only looks, and needs no phone
+  android remove [--device <serial>] <name>...      remove apps from a phone
+  android open [--device <serial>] <name>           start an app on a phone
+  android key [export <file> | import [--replace] <file>]
+                                                    whether the Android signing key is in the
+                                                    keyring; export backs it up, import stores one
+  ios devices                                       the iPhones, iPads and Simulators Xcode sees
+  ios install [--device <udid|name>] [--app <name>]... [--all] [--yes] <path>[@<version>]...
+                                                    build a Glutter application for an iPhone, an iPad
+                                                    or a Simulator, sign it with your Apple
+                                                    development team through Xcode and install it
+                                                    there (it asks first; --yes answers)
+  ios list [--device <udid|name>] [--json]          the apps Soft installed on a device, with the end
+                                                    of their profiles
+  ios update [--device <udid|name>] [--check] [--yes] [<name>...]
+                                                    install the updates of a device's apps and renew
+                                                    the apps whose profile ends; --check only looks,
+                                                    and needs no device
+  ios remove [--device <udid|name>] <name>...       remove apps from a device
+  ios open [--device <udid|name>] <name>            start an app on a device
+  ios team                                          the team Soft signs with, and from where
+  version                                           print the version
+
+Flags, before or after the command:
+  -android-sdk folder
+    	the folder of the Android SDK, for phones
+  -bin-dir folder
+    	the folder programs are installed into
+  -data-dir folder
+    	the data folder that menu entries and icons go below
+  -go command
+    	the Go command to build with
+  -log-level string
+    	what the log has: debug, info, warn or error (default "info")
+  -state-dir folder
+    	the folder of Soft's database, log and lock
+  -version
+    	print the version and exit
+  -quiet
+    	print no output of the Go command
+
+The folders, when neither a flag nor SOFT_STATE_DIR, SOFT_DATA_DIR and SOFT_BIN_DIR name them:
+  state     $XDG_STATE_HOME/soft, else ~/.local/state/soft
+  data      $XDG_DATA_HOME, else ~/.local/share
+  programs  what go install uses: GOBIN, else the first folder of GOPATH with /bin
+The Android SDK, when neither --android-sdk nor SOFT_ANDROID_SDK names it: $ANDROID_HOME, else
+$ANDROID_SDK_ROOT, else ~/Android/Sdk (on macOS ~/Library/Android/sdk)
+
+$ soft ios flash
+--- exit status 2
+--- standard output
+--- standard error
+soft: soft ios takes devices, install, list, update, remove, open or team
+
+Usage: soft [flags] <command> [command flags] [arguments]
+
+Commands:
+  install [--no-desktop] [--app <name>]... [--all] <path>[@<version>]...
+                                                    build and install a repository's programs (it
+                                                    asks which; --app names them, --all takes all)
+                                                    or packages, with menu entries
+  update [--check] [--self] [<name>...]             install what is outdated; --check only looks;
+                                                    --self updates Soft's own programs
+  list [--json]                                     the installed programs
+  info <name>                                       everything Soft knows of one program
+  remove <name>...                                  take programs and their menu entries away
+  open <name>                                       start an installed program; one without a window
+                                                    opens in a terminal
+  search [--all] [--json] [<words>...]              the soft-app repositories of your profiles, or
+                                                    GitHub's search of soft-app repositories (--all:
+                                                    all Go ones)
+  profile [add [--token] <login> | edit [--login <new>] [--token | --no-token] <login> | remove <login>]
+                                                    the GitHub users and organizations whose soft-app
+                                                    repositories search lists; --token reads a token
+                                                    that also lists their private repositories
+  github key [set | remove]                         whether a GitHub token is in the keyring; set
+                                                    reads one from standard input and stores it
+  settings [<key> [<value>]]                        show or change the settings
+  review [--yes] [--last] <name | module[@version]> send a program's or a module's source to Claude
+                                                    for a review of its code; --last prints the kept
+                                                    review
+  about [--yes] [--last] <name | module[@version]>  ask Claude what the program or module is and who
+                                                    develops it
+  key [set | remove]                                whether a Claude API key is in the keyring;
+                                                    set reads one from standard input and stores it
+  android devices                                   the phones adb sees
+  android install [--device <serial>] [--app <name>]... [--all] [--yes] <path>[@<version>]...
+                                                    build an application for a phone with its own
+                                                    Android tool, sign it with your key and install
+                                                    it there (it asks first; --yes answers)
+  android list [--device <serial>] [--json]         the apps Soft installed on a phone
+  android update [--device <serial>] [--check] [--yes] [<name>...]
+                                                    install the updates of a phone's apps; --check
+                                                    only looks, and needs no phone
+  android remove [--device <serial>] <name>...      remove apps from a phone
+  android open [--device <serial>] <name>           start an app on a phone
+  android key [export <file> | import [--replace] <file>]
+                                                    whether the Android signing key is in the
+                                                    keyring; export backs it up, import stores one
+  ios devices                                       the iPhones, iPads and Simulators Xcode sees
+  ios install [--device <udid|name>] [--app <name>]... [--all] [--yes] <path>[@<version>]...
+                                                    build a Glutter application for an iPhone, an iPad
+                                                    or a Simulator, sign it with your Apple
+                                                    development team through Xcode and install it
+                                                    there (it asks first; --yes answers)
+  ios list [--device <udid|name>] [--json]          the apps Soft installed on a device, with the end
+                                                    of their profiles
+  ios update [--device <udid|name>] [--check] [--yes] [<name>...]
+                                                    install the updates of a device's apps and renew
+                                                    the apps whose profile ends; --check only looks,
+                                                    and needs no device
+  ios remove [--device <udid|name>] <name>...       remove apps from a device
+  ios open [--device <udid|name>] <name>            start an app on a device
+  ios team                                          the team Soft signs with, and from where
+  version                                           print the version
+
+Flags, before or after the command:
+  -android-sdk folder
+    	the folder of the Android SDK, for phones
+  -bin-dir folder
+    	the folder programs are installed into
+  -data-dir folder
+    	the data folder that menu entries and icons go below
+  -go command
+    	the Go command to build with
+  -log-level string
+    	what the log has: debug, info, warn or error (default "info")
+  -state-dir folder
+    	the folder of Soft's database, log and lock
+  -version
+    	print the version and exit
+  -quiet
+    	print no output of the Go command
+
+The folders, when neither a flag nor SOFT_STATE_DIR, SOFT_DATA_DIR and SOFT_BIN_DIR name them:
+  state     $XDG_STATE_HOME/soft, else ~/.local/state/soft
+  data      $XDG_DATA_HOME, else ~/.local/share
+  programs  what go install uses: GOBIN, else the first folder of GOPATH with /bin
+The Android SDK, when neither --android-sdk nor SOFT_ANDROID_SDK names it: $ANDROID_HOME, else
+$ANDROID_SDK_ROOT, else ~/Android/Sdk (on macOS ~/Library/Android/sdk)
+
+$ soft ios team --yes
+--- exit status 2
+--- standard output
+--- standard error
+soft: The command line is not right: flag provided but not defined: -yes. Run with --help to see the flags.
+
+Usage: soft [flags] <command> [command flags] [arguments]
+
+Commands:
+  install [--no-desktop] [--app <name>]... [--all] <path>[@<version>]...
+                                                    build and install a repository's programs (it
+                                                    asks which; --app names them, --all takes all)
+                                                    or packages, with menu entries
+  update [--check] [--self] [<name>...]             install what is outdated; --check only looks;
+                                                    --self updates Soft's own programs
+  list [--json]                                     the installed programs
+  info <name>                                       everything Soft knows of one program
+  remove <name>...                                  take programs and their menu entries away
+  open <name>                                       start an installed program; one without a window
+                                                    opens in a terminal
+  search [--all] [--json] [<words>...]              the soft-app repositories of your profiles, or
+                                                    GitHub's search of soft-app repositories (--all:
+                                                    all Go ones)
+  profile [add [--token] <login> | edit [--login <new>] [--token | --no-token] <login> | remove <login>]
+                                                    the GitHub users and organizations whose soft-app
+                                                    repositories search lists; --token reads a token
+                                                    that also lists their private repositories
+  github key [set | remove]                         whether a GitHub token is in the keyring; set
+                                                    reads one from standard input and stores it
+  settings [<key> [<value>]]                        show or change the settings
+  review [--yes] [--last] <name | module[@version]> send a program's or a module's source to Claude
+                                                    for a review of its code; --last prints the kept
+                                                    review
+  about [--yes] [--last] <name | module[@version]>  ask Claude what the program or module is and who
+                                                    develops it
+  key [set | remove]                                whether a Claude API key is in the keyring;
+                                                    set reads one from standard input and stores it
+  android devices                                   the phones adb sees
+  android install [--device <serial>] [--app <name>]... [--all] [--yes] <path>[@<version>]...
+                                                    build an application for a phone with its own
+                                                    Android tool, sign it with your key and install
+                                                    it there (it asks first; --yes answers)
+  android list [--device <serial>] [--json]         the apps Soft installed on a phone
+  android update [--device <serial>] [--check] [--yes] [<name>...]
+                                                    install the updates of a phone's apps; --check
+                                                    only looks, and needs no phone
+  android remove [--device <serial>] <name>...      remove apps from a phone
+  android open [--device <serial>] <name>           start an app on a phone
+  android key [export <file> | import [--replace] <file>]
+                                                    whether the Android signing key is in the
+                                                    keyring; export backs it up, import stores one
+  ios devices                                       the iPhones, iPads and Simulators Xcode sees
+  ios install [--device <udid|name>] [--app <name>]... [--all] [--yes] <path>[@<version>]...
+                                                    build a Glutter application for an iPhone, an iPad
+                                                    or a Simulator, sign it with your Apple
+                                                    development team through Xcode and install it
+                                                    there (it asks first; --yes answers)
+  ios list [--device <udid|name>] [--json]          the apps Soft installed on a device, with the end
+                                                    of their profiles
+  ios update [--device <udid|name>] [--check] [--yes] [<name>...]
+                                                    install the updates of a device's apps and renew
+                                                    the apps whose profile ends; --check only looks,
+                                                    and needs no device
+  ios remove [--device <udid|name>] <name>...       remove apps from a device
+  ios open [--device <udid|name>] <name>            start an app on a device
+  ios team                                          the team Soft signs with, and from where
+  version                                           print the version
+
+Flags, before or after the command:
+  -android-sdk folder
+    	the folder of the Android SDK, for phones
+  -bin-dir folder
+    	the folder programs are installed into
+  -data-dir folder
+    	the data folder that menu entries and icons go below
+  -go command
+    	the Go command to build with
+  -log-level string
+    	what the log has: debug, info, warn or error (default "info")
+  -state-dir folder
+    	the folder of Soft's database, log and lock
+  -version
+    	print the version and exit
+  -quiet
+    	print no output of the Go command
+
+The folders, when neither a flag nor SOFT_STATE_DIR, SOFT_DATA_DIR and SOFT_BIN_DIR name them:
+  state     $XDG_STATE_HOME/soft, else ~/.local/state/soft
+  data      $XDG_DATA_HOME, else ~/.local/share
+  programs  what go install uses: GOBIN, else the first folder of GOPATH with /bin
+The Android SDK, when neither --android-sdk nor SOFT_ANDROID_SDK names it: $ANDROID_HOME, else
+$ANDROID_SDK_ROOT, else ~/Android/Sdk (on macOS ~/Library/Android/sdk)
+

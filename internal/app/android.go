@@ -585,53 +585,24 @@ func (a *App) AndroidCheck(ctx context.Context, device string, names []string, p
 // androidCheck is AndroidCheck over apps already chosen; ids are the apps on the phone, nil when
 // it is not connected.
 func (a *App) androidCheck(ctx context.Context, serial string, apps []store.AndroidApp, ids map[string]bool, progress Progress) ([]CheckResult, error) {
-	results := make([]CheckResult, len(apps))
-	asks := map[string]*question{}
-	var order []*question
+	listed := make([]listedApp, len(apps))
 	for i, app := range apps {
-		results[i] = CheckResult{Name: app.Name, Installed: app.Version}
-		if pkgarg.IsPinned(app.Query) {
-			continue
-		}
-		key := app.Module + "@" + app.Query
-		if asks[key] == nil {
-			asks[key] = &question{module: app.Module, query: app.Query, subject: app.Name}
-			order = append(order, asks[key])
-		}
+		listed[i] = listedApp{name: app.Name, module: app.Module, query: app.Query, version: app.Version, missing: ids != nil && !ids[app.AppID]}
 	}
-	if len(order) > 0 {
-		tool, err := a.goTool(ctx)
-		if err != nil {
-			return nil, err
-		}
-		a.ask(ctx, tool, order, progress)
+	results, err := a.checkListed(ctx, listed, progress)
+	if err != nil {
+		return nil, err
 	}
 	now := a.now().UTC()
 	var errs []error
 	for i, app := range apps {
 		r := &results[i]
-		missing := ids != nil && !ids[app.AppID]
+		if r.State == CheckFailed {
+			errs = append(errs, r.Err)
+			continue
+		}
 		if pkgarg.IsPinned(app.Query) {
-			r.Available, r.State = app.Version, Pinned
-			if missing {
-				r.State = Missing
-			}
 			continue
-		}
-		q := asks[app.Module+"@"+app.Query]
-		if q.err != nil {
-			r.State, r.Err = CheckFailed, q.err
-			errs = append(errs, q.err)
-			continue
-		}
-		r.Available = q.answer.Version
-		switch {
-		case missing:
-			r.State = Missing
-		case r.Available == app.Version:
-			r.State = UpToDate
-		default:
-			r.State = Outdated
 		}
 		found := ""
 		if r.Available != app.Version {

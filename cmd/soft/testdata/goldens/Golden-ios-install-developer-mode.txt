@@ -1,0 +1,5 @@
+$ soft ios install --yes example.com/notes
+--- exit status 1
+--- standard output
+--- standard error
+soft: Developer Mode is off on Alex’s iPad. Turn it on in Settings, Privacy & Security, Developer Mode, and let the device restart; then try again.

@@ -112,6 +112,13 @@ func (f *Fake) SetApps(udid string, ids ...string) {
 	}
 }
 
+// Forget takes an app off a device or Simulator, as its owner removed it there.
+func (f *Fake) Forget(udid, id string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	delete(f.app(udid), id)
+}
+
 // Apps returns the bundle identifiers on a device or Simulator, sorted.
 func (f *Fake) Apps(udid string) []string {
 	f.mu.Lock()
@@ -150,6 +157,13 @@ func (f *Fake) Untrust(id string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.untrusted[id] = true
+}
+
+// Trust makes the devices open the app of id again, as after the user trusted its developer.
+func (f *Fake) Trust(id string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	delete(f.untrusted, id)
 }
 
 // Fail makes the command whose arguments start with prefix ("devicectl list", "simctl boot",

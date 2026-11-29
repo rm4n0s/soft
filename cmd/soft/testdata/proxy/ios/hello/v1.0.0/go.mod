@@ -2,7 +2,7 @@ module example.com/hello
 
 go 1.27
 
-require github.com/rm4n0s/glutter v1.17.16
+require github.com/rm4n0s/glutter v1.17.18
 
 require (
 	github.com/ebitengine/purego v0.11.2 // indirect

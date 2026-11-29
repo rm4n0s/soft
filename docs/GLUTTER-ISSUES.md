@@ -30,17 +30,3 @@ Each workaround is marked in the code with a `// Glutter:` comment.
 - **Workaround**: none in Soft.
 - **Fix in Glutter**: a line break between texts that are on different lines (and a space between
   those on one line), as a browser copies a selection.
-
-## An app on a real iPhone or iPad
-
-- **Broken**: every Glutter app aborts at launch on a real iPhone (found on iOS 18.7.3, Glutter
-  v1.17.16; v1.17.17 has the same code): `NewSwapchain` in `internal/gpu/metal/swapchain_darwin.go`
-  calls `setAutoresizingMask:` on its `CAMetalLayer`, an AppKit method that iOS does not have
-  (`NSInvalidArgumentException: unrecognized selector`). The iOS Simulator tolerates it, so Soft's
-  Simulator proof passed.
-- **Workaround**: none in Soft: the call is in the app that `glutter-ios` builds, and Soft installs
-  it as it is.
-- **Fix in Glutter**: call `setAutoresizingMask:` only on macOS (or when the layer responds to it),
-  and on iOS keep the layer's frame at its view's bounds when the swap chain is configured. Both
-  were tried in a scratch copy of Glutter v1.17.16, and the iPhone then showed the app.
-

@@ -249,8 +249,8 @@ the team asks for it again.
 
 **An app that closes at once on an iPhone or iPad**: Glutter v1.17.17 and older call a macOS-only
 method of the Metal layer, so a Glutter app built with them aborts as it opens on a real device
-(the Simulator lets it through). Soft installs the app as it is; it opens once the app is built with
-a Glutter version that fixes it (docs/GLUTTER-ISSUES.md).
+(the Simulator lets it through). Soft installs the app as it is; it opens once its module requires
+Glutter v1.17.18 or newer.
 
 **Renewing every 7 days**: the profile of a free Apple ID lasts 7 days, and an app whose profile
 ended no longer opens. `soft ios list` shows when each ends; a check marks an app `expiring` 2 days

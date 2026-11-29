@@ -996,3 +996,4 @@ What the user wants Soft to do later with language models (the user, 2026-11-27:
 | M16 | macOS | Soft on macOS (D48): the folders, app bundles with their `.icns`, the LaunchAgent, the Keychain, Terminal, the `macos` platform; the three programs |
 | M17 | Glutter 1.17.17 | The goldens of one window while others are open, without closing the report windows |
 | M18 | iOS | Xcode's programs, devices and Simulators, the team and the provisioning profile, the manifest's `ios`, the tools run inside the module (D55), the database version 6; installs, checks, updates (and renewals), removes and opens on an iOS device or Simulator in the three programs |
+| M19 | Glutter 1.17.18 | A Glutter app opens on a real iPhone or iPad; the iOS fixture on 1.17.18 |

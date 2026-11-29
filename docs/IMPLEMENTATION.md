@@ -563,3 +563,13 @@ The user, 2026-11-28: "Can you also make it install soft-app to iOS?", then "Ok 
 - **Tasks**: `docs/SECURITY.md`: the rules of SPEC §17 about Xcode's programs, the stub project, a device's apps and signing, with the tests that prove their refusal; read every place that runs one once more. The README and the guide: what iOS needs (Xcode, an Apple ID in Xcode, Developer Mode), `soft.toml`'s `ios`, installing on a device and on the Simulator, renewing every 7 days. A proof on this Mac's real Simulator: `soft ios install` of a Glutter fixture on a Simulator, through `scripts/isolated.sh` with the network only for the Go proxy, the Simulator's picture taken, the app removed and the Simulator shut down. A manual check in docs/MANUAL-CHECKS.md: the user's iPhone, a Glutter application installed, opened, updated and removed.
 - **Proof** (S): `18.7-simulator.png` (`simctl io screenshot` of the installed app).
 - **Finish**: the last step of M18: set `devVersion` to `0.20.0-dev`, publish `v0.19.0`.
+
+## M19: Glutter 1.17.18
+
+The user, 2026-11-29: "Yes, update Soft" (after "Yes, fix Glutter"). Glutter 1.17.18 fixes "An app on a real iPhone or iPad" of docs/GLUTTER-ISSUES.md: its Metal layer no longer gets the macOS-only autoresizing mask on iOS, so a Glutter app built with it opens on a real device.
+
+### Step 19.1: Update Glutter to 1.17.18
+- **Read**: docs/GLUTTER-ISSUES.md; docs/GUIDE.md ("An app that closes at once on an iPhone or iPad"); Glutter's `internal/gpu/metal/swapchain_ios.go`.
+- **Tasks**: `go get github.com/rm4n0s/glutter@v1.17.18`, and the iOS fixture `example.com/hello` (`cmd/soft/testdata/proxy/ios`) built with 1.17.18, so that the manual check on a real device opens it. The issue's entry goes from docs/GLUTTER-ISSUES.md; the guide says which Glutter versions an app needs to open on a device; CLAUDE.md names 1.17.18 as the oldest Glutter.
+- **Tests**: the standard checks; the Simulator proof with the fixture on 1.17.18 (`scripts/ios-sim-proof.sh`).
+- **Finish**: the last step of M19: set `devVersion` to `0.21.0-dev`, publish `v0.20.0`.

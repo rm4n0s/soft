@@ -10,7 +10,7 @@ require (
 	github.com/anthropics/anthropic-sdk-go/v2 v2.15.0
 	github.com/godbus/dbus/v5 v5.2.4
 	github.com/rm4n0s/errors v0.3.1
-	github.com/rm4n0s/glutter v1.17.17
+	github.com/rm4n0s/glutter v1.17.18
 	golang.org/x/sys v0.49.0
 	modernc.org/sqlite v1.63.0
 )

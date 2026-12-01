@@ -395,6 +395,14 @@ func TestQueryFailures(t *testing.T) {
 		p.Module = ""
 		errtest.Route(t, s.Put(ctx, p), "Store.Put.StoreProgramInvalid")
 	})
+	t.Run("a required package that would be read as two", func(t *testing.T) {
+		s := setup(t)
+		for _, requires := range [][]string{{"example.com/a\nexample.com/b"}, {"example.com/a", ""}} {
+			p := program("b", false)
+			p.Requires = requires
+			errtest.Route(t, s.Put(ctx, p), "Store.Put.StoreProgramInvalid")
+		}
+	})
 }
 
 func TestURIPath(t *testing.T) {

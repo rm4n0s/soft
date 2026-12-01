@@ -1,0 +1,10 @@
+# Duo is two programs: gduo has the window, and it starts duo for the work. gduo says so, and
+# Soft installs duo with it.
+[[app]]
+cmd        = "./cmd/gduo"
+name       = "Duo"
+comment    = "Does the work in a window"
+categories = ["Utility"]
+id         = "com.example.gduo"
+icon       = "packaging/duo.svg"
+requires   = ["./cmd/duo"]

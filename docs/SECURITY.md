@@ -266,6 +266,25 @@ a stored key only when the user said so after the question that says what that c
 - [`TestImportingTheSigningKey`](../internal/gui/phones_test.go): the desktop app replaces a stored key only after the question.
 - [`TestTheSigningKeyIsNeverInTheWindow`](../internal/gui/phones_test.go): the desktop app has no way to get the key and shows none.
 
+## A module never chooses what else is built
+
+An application may say that it requires other programs (`requires` in its `[[app]]`), and Soft
+installs them with it. Each is written like `cmd`: `.` or `./` and a path of plain names, without
+`...`. So it names one package of the same module, at the version that is being installed: never
+another module, a path above the module, a pattern that would name every program, or a word that
+the Go command would read as a flag. An install therefore builds only code of the module that the
+user named. At most 8 programs are required by one application, and at most 32 installs wait for
+one another, so two programs that require each other, or a long chain, end. A required program is
+installed like any other: nothing of it is started. Soft does not remove a program that an
+installed one requires, unless that one goes too.
+
+- [`TestReadRefuses`](../internal/core/manifest/manifest_test.go): a required program of another module, above the module, with a flag's name, absolute, empty, a pattern, the application itself and too many, each by its route.
+- [`TestRequires`](../internal/core/manifest/manifest_test.go): what is read is import paths of the module itself, each once.
+- [`TestInstallRequiredProgramsRefuses`](../internal/app/requires_test.go): a required package that is no program of the module, a name that another package holds, and more programs that require one another than an install follows install nothing of the application.
+- [`TestInstallRequiredPrograms`](../internal/app/requires_test.go): two programs that require each other are each built once.
+- [`TestRemoveRefusesAProgramThatAnotherRequires`](../internal/app/requires_test.go): the removal is refused before anything is removed.
+- [`TestRequiresWords`](../internal/app/requires_test.go): the names of required programs are made safe before they are shown.
+
 ## Picking from a module runs nothing of it
 
 A repository given to `install` is downloaded by the Go command and listed: the `[[app]]` entries

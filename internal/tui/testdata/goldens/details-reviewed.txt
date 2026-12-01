@@ -11,6 +11,7 @@ Details  viewer
   installed     2026-11-07 12:00 UTC (20 d ago)
   updated       2026-11-07 12:00 UTC (20 d ago)
   checked       2026-11-27 10:00 UTC (2 h ago)
+  requires      viewer-thumbs
   menu entry    Viewer (viewer)
   comment       Looks at pictures
 
@@ -33,7 +34,6 @@ Details  viewer
 
   A review is advice from a model that read code written by others, and can be
   misled by it; it is no guarantee.
-
 
 
 

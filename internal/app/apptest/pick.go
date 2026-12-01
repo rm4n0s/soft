@@ -9,11 +9,12 @@ import (
 	"github.com/rm4n0s/soft/internal/app"
 )
 
-// Notes is a fixed question of picking: a module of an application, a command-line program that
-// says it runs in a terminal and one without an [[app]].
+// Notes is a fixed question of picking: a module of an application that requires one of its
+// other programs, a command-line program that says it runs in a terminal and one without an
+// [[app]].
 func Notes() app.PickQuestion {
 	return app.PickQuestion{Module: "example.com/notes", Version: "v1.3.0", Choices: []app.Choice{
-		{Package: "example.com/notes/cmd/notes", Program: "notes", App: "Notes", ID: "io.example.Notes", Comment: "Writes notes"},
+		{Package: "example.com/notes/cmd/notes", Program: "notes", App: "Notes", ID: "io.example.Notes", Comment: "Writes notes", Requires: []string{"notes-sync"}},
 		{Package: "example.com/notes/cmd/notes-sync", Program: "notes-sync", Terminal: true},
 		{Package: "example.com/notes/tools/gen", Program: "gen", Terminal: true},
 	}}

@@ -3,14 +3,17 @@ package app
 import (
 	"context"
 	"os"
+	"slices"
 
 	"github.com/rm4n0s/errors"
+	"github.com/rm4n0s/soft/internal/core/store"
 )
 
 // The Tags of the errors of remove.
 const (
-	TagRemoveProgramFailed = "RemoveProgramFailed"
-	TagRemoveNoNames       = "RemoveNoNames"
+	TagRemoveProgramFailed   = "RemoveProgramFailed"
+	TagRemoveNoNames         = "RemoveNoNames"
+	TagRemoveProgramRequired = "RemoveProgramRequired"
 )
 
 // UpdateResult is what an update did for one program.
@@ -26,6 +29,10 @@ type UpdateResult struct {
 	Updated bool
 	// Menu is the name of its menu entry; empty when it has none.
 	Menu string
+	// RequiredBy is the name of the updated program that requires this one, when the update
+	// installed it for that reason (D56): its new version requires a program that was not
+	// installed. Empty for a program of the list.
+	RequiredBy string
 	// Warnings say what was left out; they are safe to show.
 	Warnings []string
 	// Err is why the program was not updated.
@@ -76,8 +83,14 @@ func (a *App) Update(ctx context.Context, names []string, progress Progress) ([]
 		}
 		installed, err := a.installOne(ctx, tool, bin, p.Package+"@"+c.Available, build{query: p.Query, noDesktop: p.NoDesktop}, progress)
 		for _, res := range installed {
-			if res.Name == p.Name {
+			switch {
+			case res.Name == p.Name:
 				r.After, r.Menu, r.Warnings, r.Updated = res.After, res.Menu, res.Warnings, true
+			case res.RequiredBy != "":
+				// A program that the new version requires and that was not installed: it comes
+				// before the program that requires it, as it was installed before it.
+				results = append(results, UpdateResult{Name: res.Name, Before: res.Before, After: res.After, State: Missing,
+					Updated: true, Menu: res.Menu, RequiredBy: res.RequiredBy, Warnings: res.Warnings})
 			}
 		}
 		if err != nil {
@@ -122,6 +135,9 @@ func (a *App) Remove(ctx context.Context, names []string, progress Progress) ([]
 	if err != nil {
 		return nil, err
 	}
+	if err := a.checkNotRequired(ctx, programs); err != nil {
+		return nil, err
+	}
 	var removed []string
 	var errs []error
 	for _, p := range programs {
@@ -137,6 +153,25 @@ func (a *App) Remove(ctx context.Context, names []string, progress Progress) ([]
 		removed = append(removed, p.Name)
 	}
 	return removed, joinErrors(errs)
+}
+
+// checkNotRequired refuses to remove a program that an installed program requires, unless that
+// one is removed with it (docs/SPEC.md §12.4, D56): the program that stays would not work.
+func (a *App) checkNotRequired(ctx context.Context, removing []store.Program) error {
+	all, err := a.store.Programs(ctx)
+	if err != nil {
+		return err
+	}
+	for _, p := range removing {
+		for _, other := range all {
+			stays := !slices.ContainsFunc(removing, func(r store.Program) bool { return r.Name == other.Name })
+			if stays && slices.Contains(other.Requires, p.Package) {
+				return errors.New(TagRemoveProgramRequired, "an installed program requires this one; remove that one too, or first",
+					"program", p.Name, "requiredBy", other.Name)
+			}
+		}
+	}
+	return nil
 }
 
 // removeOne removes one program's menu files, its file and its place in the list.

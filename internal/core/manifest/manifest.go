@@ -61,6 +61,9 @@ const (
 	TagIOSIDInvalid         = "ManifestIOSIDInvalid"
 	TagTooManyPermissions   = "ManifestTooManyPermissions"
 	TagPermissionInvalid    = "ManifestPermissionInvalid"
+	TagTooManyRequires      = "ManifestTooManyRequires"
+	TagRequiresInvalid      = "ManifestRequiresInvalid"
+	TagRequiresItself       = "ManifestRequiresItself"
 )
 
 // FileName is the manifest's name at the root of a module.
@@ -82,6 +85,8 @@ const (
 	MaxPlatforms       = 8
 	MaxPermissions     = 32
 	MaxPermissionRunes = 100
+	// MaxRequires is the most programs an application may require.
+	MaxRequires = 8
 )
 
 // The platforms an application may run on (docs/SPEC.md §8.1).
@@ -139,6 +144,9 @@ type App struct {
 	Platforms []string
 	// AndroidPermissions are the permissions its APK asks for; only with PlatformAndroid.
 	AndroidPermissions []string
+	// Requires are the import paths of the other programs of the module that the application
+	// needs on a computer, in the manifest's order, each once (D56).
+	Requires []string
 }
 
 // RunsOn says whether the application runs on platform.
@@ -165,6 +173,7 @@ func warnf(format string, values ...string) Warning {
 var appKeys = map[string]bool{
 	"cmd": true, "name": true, "comment": true, "categories": true, "keywords": true, "terminal": true,
 	"id": true, "wm-class": true, "icon": true, "icons": true, "platforms": true, "android-permissions": true,
+	"requires": true,
 }
 
 // Read reads soft.toml at the root of the module in moduleDir, whose path is modulePath.
@@ -310,6 +319,9 @@ func readApp(moduleDir, modulePath string, i int, t toml.Table) (App, []Warning,
 		return App{}, nil, err
 	}
 	warnings = append(warnings, w...)
+	if app.Requires, err = readRequires(modulePath, pkg, t, n); err != nil {
+		return App{}, nil, err
+	}
 
 	if moduleDir == "" {
 		return app, warnings, nil // Parse: no folder to look for icons in
@@ -384,6 +396,35 @@ func readPlatforms(app *App, t toml.Table, n int, hasID bool) ([]Warning, error)
 	}
 	app.AndroidPermissions = permissions
 	return warnings, nil
+}
+
+// readRequires reads requires of the n-th [[app]], whose program is pkg: the other programs of
+// the same module that the application needs (docs/SPEC.md §8.1, D56). Each is written like cmd,
+// so that a module can only name a program of its own, and names one package, never a pattern;
+// one given twice counts once.
+func readRequires(modulePath, pkg string, t toml.Table, n int) ([]string, error) {
+	items, err := listField(t, n, "requires")
+	if err != nil {
+		return nil, err
+	}
+	if len(items) > MaxRequires {
+		return nil, errors.New(TagTooManyRequires, "an application may require 8 programs at most", "app", n, "count", len(items))
+	}
+	var out []string
+	for _, item := range items {
+		required, ok := packageOf(modulePath, item)
+		// "..." anywhere makes a pattern of the Go command, which would name every program below it.
+		if !ok || strings.Contains(item, "...") {
+			return nil, errors.New(TagRequiresInvalid, `a program that an [[app]] requires must be "." or a path that starts with "./", as cmd is`, "app", n, "requires", item)
+		}
+		if required == pkg {
+			return nil, errors.New(TagRequiresItself, "an [[app]] requires its own program", "app", n, "requires", item)
+		}
+		if !slices.Contains(out, required) {
+			out = append(out, required)
+		}
+	}
+	return out, nil
 }
 
 // checkApp checks the texts of an application by docs/SPEC.md §8.3, wherever they came from.

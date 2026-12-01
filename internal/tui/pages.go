@@ -142,6 +142,9 @@ func (m *Model) detailsPage() page {
 		field("updated", m.when(p.UpdatedAt)),
 		field("checked", m.when(p.CheckedAt)),
 	}
+	if names := app.RequiredPrograms(p.Requires); len(names) > 0 {
+		lines = append(lines, field("requires", safe(strings.Join(names, ", "))))
+	}
 	switch {
 	case p.Desktop != nil:
 		lines = append(lines, field("menu entry", safe(p.Desktop.Name)+" ("+safe(p.Desktop.ID)+")"))

@@ -1,6 +1,8 @@
 package gui
 
 import (
+	"strings"
+
 	m "github.com/rm4n0s/glutter/material"
 	"github.com/rm4n0s/soft/internal/app"
 )
@@ -58,6 +60,9 @@ func (s *softState) buildDetails(bc m.BuildContext) m.Widget {
 		label("Installed"), value(app.WhenWords(p.InstalledAt, now)),
 		label("Updated"), value(app.WhenWords(p.UpdatedAt, now)),
 		label("Checked"), value(app.WhenWords(p.CheckedAt, now)),
+	}
+	if names := app.RequiredPrograms(p.Requires); len(names) > 0 {
+		rows = append(rows, label("Requires"), value(safe(strings.Join(names, ", "))))
 	}
 	switch {
 	case p.Desktop != nil:

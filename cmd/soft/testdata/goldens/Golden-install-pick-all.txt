@@ -1,7 +1,7 @@
 $ soft install --all github.com/someone/suite
 --- exit status 0
 --- standard output
+installed notes-sync v1.3.0, which notes requires
 installed notes v1.3.0 (menu entry: Notes)
-installed notes-sync v1.3.0
 installed gen v1.3.0
 --- standard error

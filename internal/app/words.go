@@ -191,22 +191,34 @@ func menuNote(menu string) string {
 	return " (menu entry: " + safeValue(menu) + ")"
 }
 
+// requiredNote says why a program that nobody asked for was installed: ", which gapp requires".
+func requiredNote(requiredBy string) string {
+	if requiredBy == "" {
+		return ""
+	}
+	return ", which " + safeValue(requiredBy) + " requires"
+}
+
 // InstallWords says what an install did to one program: "installed app v1.4.2 (menu entry:
-// App)", "app v1.4.2 is already installed", "updated app v1.4.1 -> v1.4.2".
+// App)", "app v1.4.2 is already installed", "updated app v1.4.1 -> v1.4.2"; for a program that
+// was installed because another requires it, "installed app v1.4.2, which gapp requires".
 func InstallWords(r InstallResult) string {
+	note := menuNote(r.Menu) + requiredNote(r.RequiredBy)
 	switch r.Before {
 	case "":
-		return "installed " + safeValue(r.Name) + " " + safeValue(r.After) + menuNote(r.Menu)
+		return "installed " + safeValue(r.Name) + " " + safeValue(r.After) + note
 	case r.After:
-		return safeValue(r.Name) + " " + safeValue(r.After) + " is already installed" + menuNote(r.Menu)
+		return safeValue(r.Name) + " " + safeValue(r.After) + " is already installed" + note
 	}
-	return "updated " + safeValue(r.Name) + " " + safeValue(r.Before) + " -> " + safeValue(r.After) + menuNote(r.Menu)
+	return "updated " + safeValue(r.Name) + " " + safeValue(r.Before) + " -> " + safeValue(r.After) + note
 }
 
 // UpdateWords says what an update did to one program: "updated app v1.4.1 -> v1.4.2", "installed
 // app v1.4.2 again", "app was not updated", "app v1.4.2 is up to date".
 func UpdateWords(r UpdateResult) string {
 	switch {
+	case r.RequiredBy != "":
+		return "installed " + safeValue(r.Name) + " " + safeValue(r.After) + menuNote(r.Menu) + requiredNote(r.RequiredBy)
 	case r.Updated && r.State == Missing:
 		return "installed " + safeValue(r.Name) + " " + safeValue(r.After) + " again" + menuNote(r.Menu)
 	case r.Updated:

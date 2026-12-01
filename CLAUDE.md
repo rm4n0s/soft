@@ -114,6 +114,7 @@ Use `github.com/rm4n0s/errors` for all errors. Never use `fmt.Errorf`, and never
 ## Hostile input
 Soft reads files and text that anybody on the internet wrote (a module's `soft.toml`, its `.desktop` file, its icons, what the Go command prints). These rules come before convenience (SPEC §17):
 - A module never chooses what is run: the menu entry's `Exec` is the full path of the program Soft installed, and nothing of a module reaches `Exec`, `TryExec`, `Path` or an action
+- A module never chooses what else is built: what an application requires (`requires` in `soft.toml`) is a package of the same module, written like `cmd`, never another module, a pattern or a word that starts with `-`
 - A module never chooses where a file goes: names of written files come from a checked `id`, and files read from a module are inside the module's folder (no `..`, no absolute path, no link)
 - Everything read is bounded in size and count, and every text is checked before it is written into a menu entry (no control character) and passed through `sanitize.Display` before it is shown or logged
 - An argument given to the Go command, an Android tool or `adb` never starts with `-`

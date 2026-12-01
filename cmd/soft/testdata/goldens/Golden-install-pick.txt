@@ -1,11 +1,12 @@
 $ soft install github.com/someone/suite
 --- exit status 0
 --- standard output
+installed notes-sync v1.3.0, which notes requires
 installed notes v1.3.0 (menu entry: Notes)
 installed gen v1.3.0
 --- standard error
 github.com/someone/suite v1.3.0 has 3 programs:
-  1  Notes (io.github.someone.notes): Writes notes
+  1  Notes (io.github.someone.notes): Writes notes [requires notes-sync]
   2  notes-sync: a command-line program
   3  gen: a command-line program
 Install which? (numbers separated by commas, or "all"): 

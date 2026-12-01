@@ -199,6 +199,17 @@ func TestReadRefuses(t *testing.T) {
 		{"a permission with a space", app + "id = \"io.app\"\nplatforms = [\"android\"]\nandroid-permissions = [\"a b\"]", nil, "readApp->readPlatforms.ManifestPermissionInvalid"},
 		{"a permission with a /", app + "id = \"io.app\"\nplatforms = [\"android\"]\nandroid-permissions = [\"../x\"]", nil, "readApp->readPlatforms.ManifestPermissionInvalid"},
 		{"a long permission", app + "id = \"io.app\"\nplatforms = [\"android\"]\nandroid-permissions = [\"" + strings.Repeat("p", MaxPermissionRunes+1) + "\"]", nil, "readApp->readPlatforms.ManifestPermissionInvalid"},
+		{"requires not a list", app + "requires = \"./cmd/b\"", nil, "readApp->readRequires->listField.ManifestListTypeInvalid"},
+		{"requires of numbers", app + "requires = [1]", nil, "readApp->readRequires->listField.ManifestListItemTypeInvalid"},
+		{"too many required programs", app + "requires = [" + strings.Repeat("\"./b\",", MaxRequires+1) + "]", nil, "readApp->readRequires.ManifestTooManyRequires"},
+		{"a required program of another module", app + "requires = [\"github.com/other/tool\"]", nil, "readApp->readRequires.ManifestRequiresInvalid"},
+		{"a required program above the module", app + "requires = [\"./../tool\"]", nil, "readApp->readRequires.ManifestRequiresInvalid"},
+		{"a required program with a flag's name", app + "requires = [\"-toolexec=x\"]", nil, "readApp->readRequires.ManifestRequiresInvalid"},
+		{"a required pattern", app + "requires = [\"./...\"]", nil, "readApp->readRequires.ManifestRequiresInvalid"},
+		{"a required pattern below a folder", app + "requires = [\"./cmd/...\"]", nil, "readApp->readRequires.ManifestRequiresInvalid"},
+		{"an empty required program", app + "requires = [\"\"]", nil, "readApp->readRequires.ManifestRequiresInvalid"},
+		{"an absolute required program", app + "requires = [\"/usr/bin/tool\"]", nil, "readApp->readRequires.ManifestRequiresInvalid"},
+		{"an application that requires itself", app + "requires = [\"./\"]", nil, "readApp->readRequires.ManifestRequiresItself"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -390,6 +401,33 @@ func TestPlatforms(t *testing.T) {
 				if apps[0].RunsOn(p) != slices.Contains(tt.platforms, p) {
 					t.Errorf("RunsOn(%s) = %v", p, apps[0].RunsOn(p))
 				}
+			}
+		})
+	}
+}
+
+func TestRequires(t *testing.T) {
+	const app = "[[app]]\ncmd = \"./cmd/gapp\"\nname = \"App\"\n"
+	tests := []struct {
+		name     string
+		manifest string
+		want     []string
+	}{
+		{"none said", app, nil},
+		{"an empty list", app + "requires = []", nil},
+		{"one program", app + "requires = [\"./cmd/app\"]", []string{mod + "/cmd/app"}},
+		{"the module's own program", app + "requires = [\".\"]", []string{mod}},
+		{"in the manifest's order, each once", app + "requires = [\"./cmd/b\", \"./cmd/a\", \"./cmd/b\"]", []string{mod + "/cmd/b", mod + "/cmd/a"}},
+		{"with an application for a phone", app + "id = \"io.example.app\"\nplatforms = [\"android\"]\nrequires = [\"./cmd/app\"]", []string{mod + "/cmd/app"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			apps, warnings, err := Parse([]byte(tt.manifest), mod)
+			if err != nil || len(warnings) != 0 {
+				t.Fatalf("Parse() = %v, %v", warnings, err)
+			}
+			if len(apps) != 1 || !reflect.DeepEqual(apps[0].Requires, tt.want) {
+				t.Errorf("requires %q, want %q", apps[0].Requires, tt.want)
 			}
 		})
 	}

@@ -37,6 +37,9 @@ type Choice struct {
 	// Icon is the icon of its [[app]] for a UI to draw: the SVG, else the largest PNG, checked as
 	// an install checks it. Its Data is nil when it has none or none could be read.
 	Icon Icon
+	// Requires are the names of the other programs of the module that its [[app]] requires:
+	// an install of this one installs those that are not installed, too (D56).
+	Requires []string
 }
 
 // PickQuestion asks which programs of a module to install.
@@ -142,7 +145,7 @@ func (a *App) choices(ctx context.Context, tool GoTool, module, version string, 
 			continue // a program for a phone (or another computer) only is listed with the other packages
 		}
 		choices = append(choices, Choice{Package: app.Package, Program: pkgarg.ProgramName(app.Package), App: app.Name,
-			ID: app.ID, Comment: app.Comment, Terminal: app.Terminal, Icon: a.choiceIcon(ctx, app)})
+			ID: app.ID, Comment: app.Comment, Terminal: app.Terminal, Icon: a.choiceIcon(ctx, app), Requires: RequiredPrograms(app.Requires)})
 	}
 	packages, err := tool.Packages(ctx, dir, out)
 	if err != nil {
@@ -193,8 +196,8 @@ func PickHeader(q PickQuestion) string {
 	return safeValue(q.Module) + " " + safeValue(q.Version) + " has " + plural(len(q.Choices), "program", "programs") + ":"
 }
 
-// PickWords says a choice in one line: an application's name, id and comment, or that the
-// program is a command-line program.
+// PickWords says a choice in one line: an application's name, id and comment, and the programs
+// it requires, or that the program is a command-line program.
 func PickWords(c Choice) string {
 	if c.App == "" {
 		return safeValue(c.Program) + ": a command-line program"
@@ -203,5 +206,35 @@ func PickWords(c Choice) string {
 	if c.Comment != "" {
 		line += ": " + sanitize.Display(c.Comment, 200)
 	}
+	if words := RequiresWords(c.Requires); words != "" {
+		line += " [" + words + "]"
+	}
 	return line
+}
+
+// RequiredPrograms are the names of the programs of the given packages: what a program of the
+// list requires (store.Program.Requires), as a UI shows it.
+func RequiredPrograms(packages []string) []string {
+	var names []string
+	for _, pkg := range packages {
+		names = append(names, pkgarg.ProgramName(pkg))
+	}
+	return names
+}
+
+// RequiresWords says which programs a program requires, by their names: "requires tube",
+// "requires tube and helper"; empty when it requires none. An install of the program installs
+// those that are not installed, too.
+func RequiresWords(names []string) string {
+	if len(names) == 0 {
+		return ""
+	}
+	safe := make([]string, 0, len(names))
+	for _, n := range names {
+		safe = append(safe, safeValue(n))
+	}
+	if len(safe) == 1 {
+		return "requires " + safe[0]
+	}
+	return "requires " + strings.Join(safe[:len(safe)-1], ", ") + " and " + safe[len(safe)-1]
 }

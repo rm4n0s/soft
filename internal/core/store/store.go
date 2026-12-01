@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -59,7 +60,7 @@ const (
 )
 
 // SchemaVersion is the version of the schema this Soft writes (user_version).
-const SchemaVersion = 6
+const SchemaVersion = 7
 
 // KindGo is the kind of every program: the column kind is kept for kinds to come.
 const KindGo = "go"
@@ -90,7 +91,8 @@ CREATE TABLE programs (
   desktop_icon      TEXT,
   available_version TEXT,
   checked_at        TEXT,
-  kind              TEXT NOT NULL DEFAULT 'go'
+  kind              TEXT NOT NULL DEFAULT 'go',
+  requires          TEXT NOT NULL DEFAULT ''
 ) STRICT;
 CREATE TABLE files (
   program TEXT NOT NULL REFERENCES programs(name) ON DELETE CASCADE,
@@ -102,7 +104,7 @@ CREATE TABLE settings (
   value TEXT NOT NULL
 ) STRICT, WITHOUT ROWID;
 ` + reportsTable + androidAppsTable + profilesTable + iosAppsTable + `
-PRAGMA user_version = 6;
+PRAGMA user_version = 7;
 `
 
 // reportsTable is the table of the reports by module, which version 3 made of version 2's
@@ -156,6 +158,9 @@ PRAGMA user_version = 5;`,
 	// Version 6 keeps what Soft installed on each iOS device and Simulator (docs/SPEC.md §23).
 	iosAppsTable + `
 PRAGMA user_version = 6;`,
+	// Version 7 keeps the programs that a program requires (docs/SPEC.md §8.1, D56).
+	`ALTER TABLE programs ADD COLUMN requires TEXT NOT NULL DEFAULT '';
+PRAGMA user_version = 7;`,
 }
 
 // busyTimeout is how long a busy database is waited for.
@@ -191,6 +196,9 @@ type Program struct {
 	AvailableVersion string
 	// CheckedAt is when the program was last checked; zero when never.
 	CheckedAt time.Time
+	// Requires are the packages of the programs it needs, as its module's soft.toml said when it
+	// was installed (D56); nil when it needs none.
+	Requires []string
 }
 
 // KindOrGo is the program's kind, KindGo when it is empty.
@@ -388,9 +396,13 @@ func nullText(s string) any {
 	return s
 }
 
+// requiresSeparator is between the packages of the column requires: a line end, which no import
+// path has.
+const requiresSeparator = "\n"
+
 // programColumns are the columns of programs, in the order scanProgram reads them.
 const programColumns = `name, package, module, version, query, toolchain, path, installed_at, updated_at, no_desktop,
-  desktop_id, desktop_name, desktop_comment, desktop_terminal, desktop_icon, available_version, checked_at, kind`
+  desktop_id, desktop_name, desktop_comment, desktop_terminal, desktop_icon, available_version, checked_at, kind, requires`
 
 // scanner is a row or rows.
 type scanner interface{ Scan(dest ...any) error }
@@ -402,9 +414,13 @@ func scanProgram(row scanner) (Program, error) {
 	var noDesktop int
 	var id, name, comment, icon, available, checked sql.NullString
 	var terminal sql.NullInt64
+	var requires string
 	if err := row.Scan(&p.Name, &p.Package, &p.Module, &p.Version, &p.Query, &p.Toolchain, &p.Path, &installed, &updated,
-		&noDesktop, &id, &name, &comment, &terminal, &icon, &available, &checked, &p.Kind); err != nil {
+		&noDesktop, &id, &name, &comment, &terminal, &icon, &available, &checked, &p.Kind, &requires); err != nil {
 		return Program{}, err
+	}
+	if requires != "" {
+		p.Requires = strings.Split(requires, requiresSeparator)
 	}
 	var err error
 	if p.InstalledAt, err = time.Parse(time.RFC3339Nano, installed); err != nil {
@@ -507,8 +523,9 @@ func (s *Store) Get(ctx context.Context, name string) (Program, bool, error) {
 // Put puts a program into the list, with its files, replacing what was there under its name.
 func (s *Store) Put(ctx context.Context, p Program) error {
 	if p.Name == "" || p.Package == "" || p.Module == "" || p.Version == "" || p.Query == "" || p.Path == "" ||
-		p.InstalledAt.IsZero() || p.UpdatedAt.IsZero() || (p.Kind != "" && p.Kind != KindGo) {
-		return errors.New(TagProgramInvalid, "a program needs a name, package, module, version, query, path, times and a known kind", "program", p.Name)
+		p.InstalledAt.IsZero() || p.UpdatedAt.IsZero() || (p.Kind != "" && p.Kind != KindGo) ||
+		slices.ContainsFunc(p.Requires, func(r string) bool { return r == "" || strings.Contains(r, requiresSeparator) }) {
+		return errors.New(TagProgramInvalid, "a program needs a name, package, module, version, query, path, times, a known kind and required packages on one line each", "program", p.Name)
 	}
 	tx, err := s.begin(ctx)
 	if err != nil {
@@ -528,14 +545,16 @@ func (s *Store) Put(ctx context.Context, p Program) error {
 	}
 	// An upsert, not INSERT OR REPLACE: replacing would delete the row, and with it (ON DELETE
 	// CASCADE) the program's reports.
-	if _, err := tx.ExecContext(ctx, "INSERT INTO programs ("+programColumns+") VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "+
+	if _, err := tx.ExecContext(ctx, "INSERT INTO programs ("+programColumns+") VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "+
 		"ON CONFLICT (name) DO UPDATE SET package = excluded.package, module = excluded.module, version = excluded.version, "+
 		"query = excluded.query, toolchain = excluded.toolchain, path = excluded.path, installed_at = excluded.installed_at, "+
 		"updated_at = excluded.updated_at, no_desktop = excluded.no_desktop, desktop_id = excluded.desktop_id, "+
 		"desktop_name = excluded.desktop_name, desktop_comment = excluded.desktop_comment, desktop_terminal = excluded.desktop_terminal, "+
-		"desktop_icon = excluded.desktop_icon, available_version = excluded.available_version, checked_at = excluded.checked_at, kind = excluded.kind",
+		"desktop_icon = excluded.desktop_icon, available_version = excluded.available_version, checked_at = excluded.checked_at, kind = excluded.kind, "+
+		"requires = excluded.requires",
 		p.Name, p.Package, p.Module, p.Version, p.Query, p.Toolchain, p.Path, timeText(p.InstalledAt), timeText(p.UpdatedAt),
-		noDesktop, id, name, comment, terminal, icon, nullText(p.AvailableVersion), timeText(p.CheckedAt), p.KindOrGo()); err != nil {
+		noDesktop, id, name, comment, terminal, icon, nullText(p.AvailableVersion), timeText(p.CheckedAt), p.KindOrGo(),
+		strings.Join(p.Requires, requiresSeparator)); err != nil {
 		_ = tx.Rollback()
 		return errors.NewErr(TagPutFailed, err).SetMetadata("path", s.path, "program", p.Name)
 	}

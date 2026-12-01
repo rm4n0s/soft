@@ -3,7 +3,7 @@ $ soft install github.com/someone/suite
 --- standard output
 --- standard error
 github.com/someone/suite v1.3.0 has 3 programs:
-  1  Notes (io.github.someone.notes): Writes notes
+  1  Notes (io.github.someone.notes): Writes notes [requires notes-sync]
   2  notes-sync: a command-line program
   3  gen: a command-line program
 Install which? (numbers separated by commas, or "all"): 

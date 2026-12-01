@@ -153,8 +153,8 @@ func choiceTitle(c app.Choice) string {
 	return safe(c.Program)
 }
 
-// choiceSubtitle says what a choice is: an application's id and comment, or that it is a
-// command-line program, which opens in a terminal.
+// choiceSubtitle says what a choice is: an application's id and comment and the programs it
+// requires, or that it is a command-line program, which opens in a terminal.
 func choiceSubtitle(c app.Choice) string {
 	if c.App == "" {
 		return "A command-line program; Open runs it in a terminal."
@@ -165,6 +165,9 @@ func choiceSubtitle(c app.Choice) string {
 	}
 	if c.Terminal {
 		text += " · runs in a terminal"
+	}
+	if words := app.RequiresWords(c.Requires); words != "" {
+		text += " · " + words
 	}
 	return text
 }

@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -56,7 +57,7 @@ func (f *fakeApp) record(call string, args ...any) {
 
 // suite is the question of picking from the module github.com/someone/suite.
 var suite = app.PickQuestion{Module: "github.com/someone/suite", Version: "v1.3.0", Choices: []app.Choice{
-	{Package: "github.com/someone/suite/cmd/notes", Program: "notes", App: "Notes", ID: "io.github.someone.notes", Comment: "Writes notes"},
+	{Package: "github.com/someone/suite/cmd/notes", Program: "notes", App: "Notes", ID: "io.github.someone.notes", Comment: "Writes notes", Requires: []string{"notes-sync"}},
 	{Package: "github.com/someone/suite/cmd/notes-sync", Program: "notes-sync", Terminal: true},
 	{Package: "github.com/someone/suite/tools/gen", Program: "gen", Terminal: true},
 }}
@@ -74,12 +75,22 @@ func (f *fakeApp) Install(ctx context.Context, args []string, opts app.InstallOp
 		if len(packages) == 0 {
 			return nil, errors.New(app.TagInstallNothingPicked, "x", "module", suite.Module)
 		}
+		// As the application does: what a picked program requires is installed before it, once.
 		var results []app.InstallResult
+		installed := func(name string) bool {
+			return slices.ContainsFunc(results, func(r app.InstallResult) bool { return r.Name == name })
+		}
 		for _, p := range packages {
 			for _, c := range suite.Choices {
-				if c.Package == p {
-					results = append(results, app.InstallResult{Name: c.Program, After: suite.Version, Menu: c.App})
+				if c.Package != p || installed(c.Program) {
+					continue
 				}
+				for _, required := range c.Requires {
+					if !installed(required) {
+						results = append(results, app.InstallResult{Name: required, After: suite.Version, RequiredBy: c.Program})
+					}
+				}
+				results = append(results, app.InstallResult{Name: c.Program, After: suite.Version, Menu: c.App})
 			}
 		}
 		return results, nil
@@ -119,6 +130,7 @@ func (f *fakeApp) Update(_ context.Context, names []string, _ app.Progress) ([]a
 	return []app.UpdateResult{
 		{Name: "app", Before: "v1.4.2", After: "v1.5.0", State: app.Outdated, Updated: true, Menu: "App"},
 		{Name: "broken", Before: "v1.0.0", After: "v1.0.0", State: app.CheckFailed, Err: f.failWith},
+		{Name: "app-sync", After: "v1.5.0", State: app.Missing, Updated: true, RequiredBy: "app"},
 		{Name: "gone", Before: "v2.0.0", After: "v2.0.0", State: app.Missing, Updated: true},
 		{Name: "pinned", Before: "v1.0.0", After: "v1.0.0", State: app.Pinned},
 		{Name: "tool", Before: "v0.3.0", After: "v0.3.0", State: app.UpToDate},
@@ -142,6 +154,7 @@ func (f *fakeApp) Programs(context.Context) ([]app.Program, error) {
 			Desktop:          &store.Desktop{ID: "io.github.someone.app", Name: "App", Comment: "What it does", Icon: "/d/icons/hicolor/256x256/apps/io.github.someone.app.png"},
 			Files:            []string{"/d/applications/io.github.someone.app.desktop", "/d/icons/hicolor/256x256/apps/io.github.someone.app.png"},
 			AvailableVersion: "v1.5.0", CheckedAt: when.Add(2 * time.Hour),
+			Requires: []string{"github.com/someone/app/cmd/app-sync", "github.com/someone/app/cmd/app-daemon"},
 		}},
 		{Program: store.Program{
 			Name: "tool", Package: "example.com/tool", Module: "example.com/tool", Version: "v0.3.0", Query: "v0.3.0",

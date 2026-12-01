@@ -122,9 +122,9 @@ func TestChoiceWords(t *testing.T) {
 		c               app.Choice
 		title, subtitle string
 	}{
-		{notes[0], "Notes", "io.example.Notes · Writes notes"},
+		{notes[0], "Notes", "io.example.Notes · Writes notes · requires notes-sync"},
 		{notes[1], "notes-sync", "A command-line program; Open runs it in a terminal."},
-		{terminalApp, "Notes", "io.example.Notes · Writes notes · runs in a terminal"},
+		{terminalApp, "Notes", "io.example.Notes · Writes notes · runs in a terminal · requires notes-sync"},
 	}
 	for _, tt := range tests {
 		if got := choiceTitle(tt.c); got != tt.title {

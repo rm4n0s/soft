@@ -25,7 +25,11 @@ $ soft list --json
       "/d/applications/io.github.someone.app.desktop",
       "/d/icons/hicolor/256x256/apps/io.github.someone.app.png"
     ],
-    "missing": false
+    "missing": false,
+    "requires": [
+      "github.com/someone/app/cmd/app-sync",
+      "github.com/someone/app/cmd/app-daemon"
+    ]
   },
   {
     "name": "tool",
@@ -47,7 +51,8 @@ $ soft list --json
     "available_version": null,
     "checked_at": null,
     "files": [],
-    "missing": true
+    "missing": true,
+    "requires": []
   },
   {
     "name": "evil\u001b[31m",
@@ -69,7 +74,8 @@ $ soft list --json
     "available_version": null,
     "checked_at": "2026-11-27T10:00:00Z",
     "files": [],
-    "missing": false
+    "missing": false,
+    "requires": []
   }
 ]
 --- standard error

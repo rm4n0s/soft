@@ -4,7 +4,9 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
+	"strings"
 
 	"github.com/rm4n0s/errors"
 	"github.com/rm4n0s/soft/internal/core/binfo"
@@ -24,7 +26,15 @@ const (
 	TagInstallNothingBuilt  = "InstallNothingBuilt"
 	TagProgramNameTaken     = "ProgramNameTaken"
 	TagInstallMoveFailed    = "InstallMoveFailed"
+	TagInstallRequiresDeep  = "InstallRequiresTooDeep"
 )
+
+// maxRequired is the most programs whose installs may wait for one another, each for a program
+// that it requires (docs/SPEC.md §12.1).
+const maxRequired = 32
+
+// requiresUnknown warns that a program was installed without knowing what it requires.
+const requiresUnknown = "what the module says could not be read, so the programs that this one requires are not known"
 
 // stagingPattern names the staging folders in the programs folder (docs/SPEC.md §5.2).
 const stagingPattern = ".soft-staging-*"
@@ -50,6 +60,9 @@ type InstallResult struct {
 	After string
 	// Menu is the name of its menu entry; empty when it has none.
 	Menu string
+	// RequiredBy is the name of the program that requires this one, when that is why it was
+	// installed (D56); empty for a program that was asked for.
+	RequiredBy string
 	// Warnings say what was left out; they are safe to show.
 	Warnings []string
 }
@@ -100,6 +113,9 @@ func (a *App) Install(ctx context.Context, args []string, opts InstallOptions, p
 	var results []InstallResult
 	var errs []error
 	for _, t := range targets {
+		if requiredAlready(results, t.arg) {
+			continue // an earlier argument requires it, so it is installed: not a second time
+		}
 		res, err := a.installOne(ctx, tool, bin, t.arg, build{query: t.query, noDesktop: opts.NoDesktop}, progress)
 		results = append(results, res...)
 		if err != nil {
@@ -109,12 +125,24 @@ func (a *App) Install(ctx context.Context, args []string, opts InstallOptions, p
 	return results, joinErrors(errs)
 }
 
+// requiredAlready says whether arg, an argument of an install, names the package of a program
+// that the install already installed because an earlier argument requires it (D56).
+func requiredAlready(results []InstallResult, arg string) bool {
+	pkg, _, _ := strings.Cut(arg, "@")
+	return slices.ContainsFunc(results, func(r InstallResult) bool { return r.RequiredBy != "" && r.Package == pkg })
+}
+
 // build says how installOne records what it builds.
 type build struct {
 	// query is the version query to remember.
 	query string
 	// noDesktop installs without menu entries.
 	noDesktop bool
+	// requiredBy is the program that requires what is built; empty for what was asked for.
+	requiredBy string
+	// waiting are the packages whose install waits for this one, because they require it: one
+	// of them that is required back is not installed a second time.
+	waiting []string
 }
 
 // built is a program that go install made in the staging folder.
@@ -125,6 +153,8 @@ type built struct {
 	old  store.Program
 	had  bool
 	menu *menuPlan
+	// requires are the packages of the programs it requires (D56).
+	requires []string
 }
 
 // menuPlan is the menu entry of a program, checked and ready to write.
@@ -171,15 +201,18 @@ func (a *App) installSteps(ctx context.Context, tool GoTool, bin, arg string, b 
 	if err != nil {
 		return nil, err
 	}
-	var moduleWarnings []string
-	if !b.noDesktop {
-		if moduleWarnings, err = a.planMenus(ctx, tool, bin, arg, programs, progress); err != nil {
-			return nil, err
-		}
+	moduleWarnings, err := a.readModule(ctx, tool, bin, arg, programs, b, progress)
+	if err != nil {
+		return nil, err
+	}
+	// What the programs require is installed before anything of theirs is changed: a program is
+	// never installed without them.
+	results, err := a.installRequired(ctx, tool, bin, arg, programs, b, progress)
+	if err != nil {
+		return results, err
 	}
 
 	progress.emit(Stage{Subject: arg, Stage: Installing})
-	var results []InstallResult
 	for i, p := range programs {
 		res, err := a.place(ctx, bin, arg, b, p)
 		if err != nil {
@@ -228,15 +261,91 @@ func (a *App) readBuilt(ctx context.Context, staging, arg string) ([]*built, err
 	return programs, nil
 }
 
-// planMenus reads what the module says about its applications, loads and plans their icons,
-// and checks that no file of somebody else is in the way, for every program before anything
-// is changed (docs/SPEC.md §12.1 step 6). It returns the warnings of the module.
-func (a *App) planMenus(ctx context.Context, tool GoTool, bin, arg string, programs []*built, progress Progress) ([]string, error) {
+// readModule reads what the module says about the built programs, before anything is changed
+// (docs/SPEC.md §12.1 step 6): their menu entries, unless --no-desktop, and the programs they
+// require. It returns the warnings of the module. With --no-desktop a program is installed
+// whatever its module says, as go install does: a module that cannot be read is then a warning,
+// and the programs keep what they required before.
+func (a *App) readModule(ctx context.Context, tool GoTool, bin, arg string, programs []*built, b build, progress Progress) ([]string, error) {
 	module, version := programs[0].info.Module, programs[0].info.Version
 	dir, err := tool.Download(ctx, module, version, progress.output(arg))
-	if err != nil {
+	var warnings []string
+	if err == nil && !b.noDesktop {
+		warnings, err = a.planMenus(ctx, bin, dir, programs)
+	}
+	if err == nil {
+		err = readRequires(ctx, dir, module, programs)
+	}
+	if err != nil && !b.noDesktop {
 		return nil, err
 	}
+	if err != nil {
+		a.log.Warn("the module could not be read, so what its programs require is not known", "arg", arg, "err", err)
+		for _, p := range programs {
+			p.requires = p.old.Requires
+		}
+		warnings = append(warnings, requiresUnknown)
+	}
+	return warnings, nil
+}
+
+// readRequires sets what each built program requires, as the soft.toml of its module says
+// (docs/SPEC.md §8.1, D56). A module without one requires nothing.
+func readRequires(ctx context.Context, dir, module string, programs []*built) error {
+	apps, _, _, err := manifest.Read(ctx, dir, module)
+	if err != nil {
+		return err
+	}
+	for _, p := range programs {
+		if i := slices.IndexFunc(apps, func(app manifest.App) bool { return app.Package == p.info.Package }); i >= 0 {
+			p.requires = apps[i].Requires
+		}
+	}
+	return nil
+}
+
+// installRequired installs the programs that the built ones require and that the list does not
+// hold, each at the version and with the query of the program that requires it, and returns
+// what it did (docs/SPEC.md §12.1 step 7, D56). A required program that the list holds is left
+// as it is, whatever its version: an update keeps it up to date like any program. When one
+// cannot be installed, the error is its own, and nothing of the built programs was changed.
+func (a *App) installRequired(ctx context.Context, tool GoTool, bin, arg string, programs []*built, b build, progress Progress) ([]InstallResult, error) {
+	waiting := slices.Clone(b.waiting)
+	for _, p := range programs {
+		waiting = append(waiting, p.info.Package)
+	}
+	var results []InstallResult
+	for _, p := range programs {
+		for _, pkg := range p.requires {
+			if slices.Contains(waiting, pkg) {
+				continue // it is being installed: by this argument, or by one that waits for it
+			}
+			old, had, err := a.store.Get(ctx, pkgarg.ProgramName(pkg))
+			if err != nil {
+				return results, err
+			}
+			if had && old.Package == pkg {
+				continue
+			}
+			if len(waiting) >= maxRequired {
+				return results, errors.New(TagInstallRequiresDeep, "too many programs require one another", "arg", arg, "program", p.name, "requires", pkg, "most", maxRequired)
+			}
+			required := build{query: b.query, noDesktop: b.noDesktop, requiredBy: p.name, waiting: waiting}
+			res, err := a.installOne(ctx, tool, bin, pkg+"@"+p.info.Version, required, progress)
+			results = append(results, res...)
+			if err != nil {
+				return results, err
+			}
+		}
+	}
+	return results, nil
+}
+
+// planMenus reads what the module, in dir, says about its applications, loads and plans their
+// icons, and checks that no file of somebody else is in the way, for every program before
+// anything is changed (docs/SPEC.md §12.1 step 6). It returns the warnings of the module.
+func (a *App) planMenus(ctx context.Context, bin, dir string, programs []*built) ([]string, error) {
+	module := programs[0].info.Module
 	list := make([]manifest.Program, 0, len(programs))
 	for _, p := range programs {
 		list = append(list, manifest.Program{Name: p.name, Package: p.info.Package})
@@ -288,12 +397,12 @@ func (a *App) place(ctx context.Context, bin, arg string, b build, p *built) (In
 	rec := store.Program{
 		Name: p.name, Package: p.info.Package, Module: p.info.Module, Version: p.info.Version, Query: b.query,
 		Toolchain: p.info.GoVersion, Path: target, InstalledAt: now, UpdatedAt: now, NoDesktop: b.noDesktop, CheckedAt: now,
-		Desktop: p.old.Desktop, Files: p.old.Files,
+		Desktop: p.old.Desktop, Files: p.old.Files, Requires: p.requires,
 	}
 	if p.had {
 		rec.InstalledAt = p.old.InstalledAt
 	}
-	res := InstallResult{Arg: arg, Name: p.name, Package: p.info.Package, After: p.info.Version}
+	res := InstallResult{Arg: arg, Name: p.name, Package: p.info.Package, After: p.info.Version, RequiredBy: b.requiredBy}
 	if p.had {
 		res.Before = p.old.Version
 	}

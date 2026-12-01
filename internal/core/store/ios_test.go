@@ -30,7 +30,7 @@ const version5 = version4 + profilesTable + `
 PRAGMA user_version = 5;
 `
 
-func TestVersion5IsBroughtTo6(t *testing.T) {
+func TestVersion5IsBroughtToTheLatest(t *testing.T) {
 	ctx := context.Background()
 	d := dirs(t)
 	if err := os.WriteFile(d.DatabaseFile(), nil, 0o600); err != nil {
@@ -51,7 +51,51 @@ func TestVersion5IsBroughtTo6(t *testing.T) {
 		t.Fatalf("the new table: %v", err)
 	}
 	var version int
-	if err := raw(t, d).QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 6 {
+	if err := raw(t, d).QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != SchemaVersion {
+		t.Errorf("user_version = %d, %v", version, err)
+	}
+}
+
+// version6 is version 5 with the table of the iOS apps, as Soft 0.19 and 0.20 wrote it.
+const version6 = version5 + iosAppsTable + `
+PRAGMA user_version = 6;
+`
+
+func TestVersion6IsBroughtTo7(t *testing.T) {
+	ctx := context.Background()
+	d := dirs(t)
+	if err := os.WriteFile(d.DatabaseFile(), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	exec(t, raw(t, d), version6)
+	s := openStore(t, d)
+	// The program that was there requires nothing, and keeps everything else.
+	before, ok, err := s.Get(ctx, "viewer")
+	if err != nil || !ok || before.Requires != nil || before.Module != "github.com/someone/viewer" || before.Desktop == nil {
+		t.Fatalf("the program after the migration: %+v, %v, %v", before, ok, err)
+	}
+	if apps, err := s.AndroidApps(ctx, "SERIAL1"); err != nil || len(apps) != 1 {
+		t.Errorf("the phone's apps after the migration: %+v, %v", apps, err)
+	}
+	// The new column takes what a program requires, and gives it back in its order.
+	p := program("gapp", true)
+	p.Requires = []string{"github.com/someone/gapp/cmd/app", "github.com/someone/gapp"}
+	if err := s.Put(ctx, p); err != nil {
+		t.Fatalf("the new column: %v", err)
+	}
+	if got, ok, err := s.Get(ctx, "gapp"); err != nil || !ok || !reflect.DeepEqual(got, p) {
+		t.Errorf("Get() = %+v, %v, %v", got, ok, err)
+	}
+	// A program that is put again without them requires nothing.
+	p.Requires = nil
+	if err := s.Put(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	if got, _, err := s.Get(ctx, "gapp"); err != nil || got.Requires != nil {
+		t.Errorf("Requires after a put without them = %q, %v", got.Requires, err)
+	}
+	var version int
+	if err := raw(t, d).QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 7 {
 		t.Errorf("user_version = %d, %v", version, err)
 	}
 }

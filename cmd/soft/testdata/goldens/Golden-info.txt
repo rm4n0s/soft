@@ -10,6 +10,7 @@ built with: go1.27.4
 path:       /home/someone/go/bin/app
 installed:  2026-11-27T10:00:00Z
 updated:    2026-11-27T11:00:00Z
+requires:   github.com/someone/app/cmd/app-sync, github.com/someone/app/cmd/app-daemon
 checked:    2026-11-27T12:00:00Z
 available:  v1.5.0
 menu entry: App (io.github.someone.app)

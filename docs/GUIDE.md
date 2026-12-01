@@ -25,12 +25,14 @@ icon       = "packaging/viewer.svg"             # optional: one icon file
 icons      = ["packaging/icons/viewer-*.png"]   # optional: more icon files, one string or a list
 platforms  = ["linux", "macos", "android", "ios"]  # optional: where it runs; the computer Soft runs on when left out
 android-permissions = ["android.permission.INTERNET"]  # optional: what its Android app asks for
+requires   = ["./cmd/viewer-cli"]               # optional: other programs of this module that it needs to work
 ```
 
 - One `[[app]]` for each desktop application of the module. A program without an `[[app]]` is installed without a menu entry, like plain `go install`.
 - Users may give Soft just your repository (`soft install github.com/someone/viewer`): Soft then lists your `[[app]]` entries first, in their order, with their names, ids, comments and icons, and then your other `main` packages as command-line programs, and lets the user pick.
 - Soft's Open starts a program with `terminal = true`, or one without an `[[app]]`, in a terminal window, so that a command-line program shows its output. Set `terminal = true` on an `[[app]]` whose program reads or prints on a terminal; leave it out for one with a window.
 - `cmd` and `name` are required. Two applications may not share a `cmd` or an `id`.
+- `requires` names the other programs of your module that the application cannot work without: a window that starts your command-line program, for example. Write each like `cmd`. When a user installs the application, Soft installs those programs first, at the same version, and says why; while the application is installed, Soft does not remove them. Only programs of your own module can be named. A Soft older than 0.21 does not know the key and leaves it out with a warning.
 - A key Soft does not know is left out with a warning, so a manifest written for a newer Soft still works.
 
 The rules every value must keep (Soft refuses the application otherwise):
@@ -49,6 +51,7 @@ The rules every value must keep (Soft refuses the application otherwise):
 | `id` with `android` | required: an Android application ID, 1 to 100 characters, at least two parts separated by `.`, each starting with a letter and made of letters, digits and `_` |
 | `id` with `ios` | required: a bundle identifier, 1 to 100 letters, digits, `.` or `-`, at least two parts separated by `.`, none empty, none starting with `-`. An app for both `android` and `ios` keeps both rules (`io.github.someone.viewer` does) |
 | `android-permissions` | 32 at most, each 1 to 100 letters, digits, `.` or `_` |
+| `requires` | 8 at most, each written like `cmd` (`.` or `./` and a path of plain names), without `...`; not the application's own `cmd` |
 
 "On one line" means no control character, no format character (such as a bidirectional override) and no line separator.
 
@@ -157,6 +160,7 @@ soft review github.com/someone/viewer   # review a module before you install it
 - A program whose file was deleted is shown as `missing`; `soft update` installs it again.
 - Soft manages only the programs it installed. A program of the same name that `go install` put there is replaced, as `go install` would; one that Soft installed from another package is refused until you remove it.
 - If a menu entry or icon of the same name exists and Soft did not write it, the install stops before anything changes. Move the file away, or use `--no-desktop`.
+- **Programs that an application requires.** An application may need another program of its repository to work, and its `soft.toml` says so. The list of a repository's programs shows it (`[requires viewer-cli]`). When you install the application, Soft installs the required programs first, at the same version, and says `installed viewer-cli v1.4.2, which viewer requires`; if one of them cannot be installed, the application is not installed either. A required program that is already installed is left as it is; `soft update` keeps it up to date like any program. `soft remove viewer-cli` is refused while `viewer` is installed: remove `viewer` first, or both at once (`soft remove viewer viewer-cli`). `soft info viewer` says what it requires.
 
 ### Phones: installing on Android
 

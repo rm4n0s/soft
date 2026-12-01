@@ -64,6 +64,7 @@ func Programs() []app.Program {
 			Query: "latest", Toolchain: "go1.27.4", Path: "/home/user/go/bin/viewer",
 			InstalledAt: Now.Add(-20 * day), UpdatedAt: Now.Add(-20 * day), CheckedAt: Now.Add(-2 * time.Hour),
 			AvailableVersion: "v1.1.0",
+			Requires:         []string{"example.com/viewer/cmd/viewer-thumbs"},
 			Desktop:          &store.Desktop{ID: "viewer", Name: "Viewer", Comment: "Looks at pictures", Icon: "viewer"},
 			Files: []string{
 				"/home/user/.local/share/applications/viewer.desktop",

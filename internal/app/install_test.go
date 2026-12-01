@@ -238,7 +238,7 @@ func TestInstallFailuresChangeNothing(t *testing.T) {
 			f.go_.afterInstall = func(dir string) { _ = os.WriteFile(filepath.Join(dir, "app"), []byte("not fake"), 0o755) }
 		}, "App.readBuilt->fakeReadInfo.FakeReadInfoFailed"},
 		{"the module cannot be downloaded", func(f *fixture) { f.go_.failDownload["github.com/someone/app"] = true },
-			"App.installSteps->App.planMenus->fakeGo.Download.FakeGoDownloadFailed"},
+			"App.installSteps->App.readModule->fakeGo.Download.FakeGoDownloadFailed"},
 		{"the manifest is broken", func(f *fixture) {
 			f.go_.modules["github.com/someone/app"].files["v1.0.0"]["soft.toml"] = "[[app]]\nname = \"x\"\n"
 		}, "App.planMenus->For->Read->parse->readApp.ManifestCmdMissing"},

@@ -157,6 +157,7 @@ type programJSON struct {
 	CheckedAt        *string  `json:"checked_at"`
 	Files            []string `json:"files"`
 	Missing          bool     `json:"missing"`
+	Requires         []string `json:"requires"`
 }
 
 // timeText writes a time for JSON and info: RFC 3339 in UTC.
@@ -176,10 +177,13 @@ func (c *cli) list(ctx context.Context, a application, asJSON bool) error {
 			j := programJSON{
 				Name: p.Name, Package: p.Package, Module: p.Module, Version: p.Version, Query: p.Query, Toolchain: p.Toolchain, Kind: p.KindOrGo(),
 				Path: p.Path, InstalledAt: timeText(p.InstalledAt), UpdatedAt: timeText(p.UpdatedAt), NoDesktop: p.NoDesktop,
-				Files: p.Files, Missing: p.Missing,
+				Files: p.Files, Missing: p.Missing, Requires: p.Requires,
 			}
 			if j.Files == nil {
 				j.Files = []string{}
+			}
+			if j.Requires == nil {
+				j.Requires = []string{}
 			}
 			if d := p.Desktop; d != nil {
 				j.DesktopID, j.DesktopName, j.DesktopComment, j.DesktopTerminal, j.DesktopIcon = &d.ID, &d.Name, &d.Comment, &d.Terminal, &d.Icon
@@ -233,6 +237,9 @@ func (c *cli) info(ctx context.Context, a application, name string) error {
 		}
 		if p.Missing {
 			rows = append(rows, []string{"file:", "missing"})
+		}
+		if len(p.Requires) > 0 {
+			rows = append(rows, []string{"requires:", strings.Join(p.Requires, ", ")})
 		}
 		checked := "never"
 		if !p.CheckedAt.IsZero() {

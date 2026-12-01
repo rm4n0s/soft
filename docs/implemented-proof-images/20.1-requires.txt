@@ -1,0 +1,39 @@
+$ scripts/cli-proof.sh cmd/soft/testdata/proxy/requires -- soft\ install\ --app\ gduo\ example.com/duo soft\ list soft\ info\ gduo gduo\ \&\&\ duo soft\ remove\ duo\ \|\|\ echo\ \"exit\ status\ \$\?\" soft\ list soft\ remove\ gduo\ duo soft\ list
+$ soft install --app gduo example.com/duo
+installed duo v1.0.0, which gduo requires
+installed gduo v1.0.0 (menu entry: Duo)
+$ soft list
+NAME  VERSION  QUERY   MENU  STATE
+duo   v1.0.0   latest        up to date
+gduo  v1.0.0   latest  Duo   up to date
+$ soft info gduo
+name:       gduo
+package:    example.com/duo/cmd/gduo
+module:     example.com/duo
+version:    v1.0.0
+query:      latest
+built with: go1.27.3
+path:       <tmp>/bin/gduo
+installed:  2026-12-01T22:33:35Z
+updated:    2026-12-01T22:33:35Z
+requires:   example.com/duo/cmd/duo
+checked:    2026-12-01T22:33:35Z
+menu entry: Duo (com.example.gduo)
+comment:    Does the work in a window
+files:      <tmp>/data/applications/com.example.gduo.desktop
+            <tmp>/data/icons/hicolor/scalable/apps/com.example.gduo.svg
+$ gduo && duo
+gduo 1.0.0: the window
+duo 1.0.0: the command line
+$ soft remove duo || echo "exit status $?"
+soft: gduo requires duo, so duo was not removed. Remove gduo too, or first.
+exit status 1
+$ soft list
+NAME  VERSION  QUERY   MENU  STATE
+duo   v1.0.0   latest        up to date
+gduo  v1.0.0   latest  Duo   up to date
+$ soft remove gduo duo
+removed gduo
+removed duo
+$ soft list
+No programs are installed by Soft.

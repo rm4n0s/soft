@@ -2,7 +2,7 @@ Install  example.com/notes@v1.3.0
 
   example.com/notes v1.3.0 has 3 programs:
 
-  [x] Notes (io.example.Notes): Writes notes
+  [x] Notes (io.example.Notes): Writes notes [requires notes-sync]
   [ ] notes-sync: a command-line program
 > [x] gen: a command-line program
 

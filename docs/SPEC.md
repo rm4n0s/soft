@@ -74,6 +74,7 @@ Soft downloads, installs and updates applications written in Go. It does what `g
 | D53 | A device build is signed with the user's own Apple development team, as Xcode has it: a free Apple ID's Personal Team is enough. The team is read from the "Apple Development" certificates of the keychain (or the setting `ios.team`), and the provisioning profile is made by Xcode's automatic signing, which Soft runs (`xcodebuild -allowProvisioningUpdates`) on a small project it writes into the work folder. Soft keeps no Apple ID, password, certificate or key: they stay Xcode's and the keychain's | the user, 2026-11-28 (asked what a free Apple ID is, then "Ok make it for both"; "I connected ios and created certificate"); the way proposed here |
 | D54 | An app signed with a free team stops opening when its profile ends, 7 days after it was made. Soft keeps the end of each app's profile; a check says which apps end within 2 days, and an update renews them (builds and installs them again at the same version, with a new profile) | proposed here; follows D53 |
 | D55 | An application's own tool (`glutter-android`, `gomobile`, `glutter-ios`) is run inside the copy of the module, at the version the module requires (`go run -mod=mod <tool>`), not as `go run <tool>@<version>`: the Go command refuses `@version` for a tool whose module has a `replace` directive, and Glutter's has one. This replaces the command of §21.4 | found here, 2026-11-28: `go run github.com/rm4n0s/glutter/cmd/glutter-ios@v1.17.16` fails with "replace directives" |
+| D56 | An application may say which other programs of its own module it needs to work: `requires` in its `[[app]]`, written like `cmd`. An install of the application installs them first when they are not installed, at its version and with its query; without them it is not installed. Only programs of the same module can be named, so a module never makes Soft build somebody else's code. A program that an installed program requires is not removed, unless that one is removed with it or first | the user, 2026-12-02 ("when installing the project gtube from soft, it allowed to install it without tube which can't work without it. Can you fix it on soft.toml to have something like \"binary dependencies\""); asked, the user chose: install them too, the same module only, refuse the removal, the key `requires` |
 
 ## 3. Platforms and requirements
 
@@ -317,13 +318,15 @@ icon       = "packaging/logo.svg"            # optional: one icon file
 icons      = "packaging/icons/app-*.png"     # optional: more icon files, one string or a list
 platforms  = ["linux", "macos", "android", "ios"]  # optional: where the application runs; the computer Soft runs on when left out
 android-permissions = ["android.permission.INTERNET"]  # optional: what the Android app asks for (Glutter applications)
+requires   = ["./cmd/app-cli"]               # optional: other programs of this module that the application needs to work
 ```
 
 - One `[[app]]` for each desktop application of the module. A program of the module without an `[[app]]` is installed without a menu entry.
 - `cmd` and `name` are required. Two `[[app]]` with the same `cmd`, or with the same `id`, are an error.
 - `platforms` lists where the application runs: `linux`, `macos` (D48), `android` (D28) and `ios` (D50); another name is left out with a warning, so that a manifest written for a newer Soft still works. Left out, it is the computer's own (`linux` on Linux, `macos` on macOS). Without the computer's own, the application is installed on the computer without a menu entry. With `android`, `id` is required and is the Android application ID (§8.3), and the application can be installed on a phone (§21). With `ios`, `id` is required and is the bundle identifier (§8.3), and the application can be installed on an iOS device or Simulator (§23).
 - `android-permissions` are the permissions the APK asks for, given to `glutter-android`; a `gomobile` application takes its own from its `AndroidManifest.xml` (§21.4), and the key is then left out with a warning.
-- A key or a table that Soft does not know is left out with a warning, so that a manifest written for a newer Soft still works.
+- `requires` lists the other programs of the module that the application needs on a computer, each written like `cmd` (D56): Soft installs them with the application (§12.1) and does not remove them while it is installed (§12.4). A package given twice counts once. An app on a phone or an iOS device is one program: `requires` is not used there. The `packaging/` layout (§8.4) has no way to say it.
+- A key or a table that Soft does not know is left out with a warning, so that a manifest written for a newer Soft still works. A Soft older than 0.21 does that with `requires`: it installs the application without what it requires.
 - `icon` and `icons` name files of the module, with `/` between folders; in `icons`, a `*` stands for any characters inside the last name (the folders are plain), and every other character for itself. A pattern that matches nothing is a warning; a plain path that does not exist is an error. A pattern that is only `*` is refused (it would take every file of the folder). A pattern leaves links and folders out; a plain path to one is refused.
 
 ### 8.2 The part of TOML that Soft reads
@@ -339,6 +342,7 @@ Everything in a module is hostile (§17). An `[[app]]` is refused, with a Tag fo
 - each category is 1 to 40 characters of `A-Z a-z 0-9 -` (8 at most).
 - `id` is 1 to 100 characters of `A-Z a-z 0-9 . _ -`, starts with a letter or a digit and does not end in `.desktop`.
 - every icon path is a path of plain names inside the module (no `..`, not absolute, no backslash), 32 files at most.
+- each of at most 8 `requires` (`ManifestTooManyRequires`) is written like `cmd`, `.` or `./` and a path of plain names, and has no `...`, so that it names one package of the module, never another module, a pattern or a flag of the Go command (`ManifestRequiresInvalid`); none is the application's own `cmd` (`ManifestRequiresItself`).
 - with `android` in `platforms`: `id` is an Android application ID, 1 to 100 characters, at least two parts separated by `.`, each part starting with a letter and made of `A-Z a-z 0-9 _` (`ManifestAndroidIDInvalid`); each of at most 32 `android-permissions` is 1 to 100 characters of `A-Z a-z 0-9 . _` (`ManifestPermissionInvalid`).
 - with `ios` in `platforms`: `id` is a bundle identifier, 1 to 100 characters of `A-Z a-z 0-9 . -`, at least two parts separated by `.`, none empty, none starting with `-` (`ManifestIOSIDInvalid`); an `[[app]]` for `ios` without an `id` is `ManifestIOSIDMissing`. An app for both `android` and `ios` meets both rules.
 
@@ -350,7 +354,7 @@ When the module has no `soft.toml`, Soft looks, for each program `<name>` it bui
 - The `id` is the program's name.
 - Icons: every `packaging/icons/<name>-*.png` and `packaging/icons/<name>.png`, and the first that exists of `packaging/icons/<name>.svg`, `packaging/<name>.svg` and `packaging/logo.svg`.
 
-Both ways give the same thing to the rest of Soft: a `manifest.App` (the program's package, id, name, comment, categories, keywords, terminal, window class, icon files, platforms, Android permissions) and a list of warnings. The `packaging/` layout gives the computer's own platform only: an application goes to a phone only by its `soft.toml` (D28).
+Both ways give the same thing to the rest of Soft: a `manifest.App` (the program's package, id, name, comment, categories, keywords, terminal, window class, icon files, platforms, Android permissions, the packages it requires) and a list of warnings. The `packaging/` layout gives the computer's own platform only: an application goes to a phone only by its `soft.toml` (D28).
 
 ## 9. Icons (`internal/core/icons`)
 
@@ -438,7 +442,7 @@ App.app/Contents/Resources/<id>.icns           the icon
 `<state>/soft.db` is a SQLite database (D13), opened through `database/sql` with the driver `modernc.org/sqlite` (D14). Only this package knows that it is one (§4.2 rule 10).
 
 ```sql
-PRAGMA user_version = 6;
+PRAGMA user_version = 7;
 
 CREATE TABLE programs (
   name             TEXT PRIMARY KEY,   -- the name of the program's file
@@ -458,7 +462,8 @@ CREATE TABLE programs (
   desktop_icon     TEXT,
   available_version TEXT,              -- what the last check found (§12.2); NULL when up to date or never checked
   checked_at       TEXT,               -- when the program was last checked; NULL when never
-  kind             TEXT NOT NULL DEFAULT 'go'  -- go, the only kind (kept for kinds to come)
+  kind             TEXT NOT NULL DEFAULT 'go', -- go, the only kind (kept for kinds to come)
+  requires         TEXT NOT NULL DEFAULT ''    -- the packages of the programs it requires (D56), one on each line; empty for none
 ) STRICT;
 
 CREATE TABLE files (                   -- everything Soft wrote for a program's menu entry
@@ -559,13 +564,14 @@ CREATE TABLE profiles (                -- the GitHub profiles of Discover (§22.
 3. Make the staging folder in the programs folder and run `go install <argument>` with `GOBIN` set to it.
 4. Read every program in the staging folder (§7.3). None there is an error (`InstallNothingBuilt`).
 5. A program whose name the list holds for **another package** is refused (`ProgramNameTaken`): remove that one first. A file of that name that Soft's list does not hold is replaced, as `go install` would.
-6. Unless `--no-desktop`: find the module's folder (`Download`), read the manifest or the fallback (§8), read and check the icons (§9), and check that no file of somebody else is in the way (§10). All of it for every program of the argument, before anything is changed.
-7. For each program: move it into the programs folder; write its icons and its menu entry; remove the files of its previous menu entry that are not part of the new one; put it into the list, in one transaction.
-8. Remove the staging folder, release the lock.
+6. Find the module's folder (`Download`). Unless `--no-desktop`: read the manifest or the fallback (§8), read and check the icons (§9), and check that no file of somebody else is in the way (§10). Read what the manifest says each program requires (§8.1). All of it for every program of the argument, before anything is changed. With `--no-desktop` a program is installed whatever its module says, as `go install` does: a module that cannot be downloaded or read is then a warning ("the programs that this one requires are not known"), and the program keeps what the list said it required.
+7. **What the programs require** (D56): each required program that the list does not hold is installed now, by steps 3 to 8 of its own, as `<its package>@<the version that was built>`, with the query and `--no-desktop` of the program that requires it, before anything of the argument's programs is changed. One that the list holds is left as it is, whatever its version: an update keeps it up to date like any program. A program of the argument itself, or one whose own install waits for this one (two programs that require each other), is not installed a second time. At most 32 installs wait for one another this way (`InstallRequiresTooDeep`). When a required program cannot be installed, the failure is its own (a package that is no program of the module is `InstallNothingBuilt`; a name that the list holds for another package is `ProgramNameTaken`), and nothing of the argument's programs is changed; a required program that was installed before the failure stays, since it is a whole program by itself.
+8. For each program: move it into the programs folder; write its icons and its menu entry; remove the files of its previous menu entry that are not part of the new one; put it into the list, with the packages it requires, in one transaction.
+9. Remove the staging folder, release the lock.
 
-A failure in steps 1 to 6 changes nothing (the staging folder is removed). A failure in step 7 leaves the programs that were finished installed and listed, and says which one failed.
+A failure in steps 1 to 7 changes nothing of the argument's programs (the staging folder is removed). A failure in step 8 leaves the programs that were finished installed and listed, and says which one failed.
 
-The result of each program: its name, the version before (if any) and after, whether it has a menu entry, and the warnings.
+The result of each program: its name, the version before (if any) and after, whether it has a menu entry, the program that requires it when that is why it was installed, and the warnings. The required programs come before the program that requires them. An argument that names a program which an earlier argument already installed as required is not built again.
 
 ### 12.2 Check: how Soft looks for updates
 
@@ -599,11 +605,11 @@ Soft never checks from `soft install`, `soft list`, `soft info` or `soft remove`
 
 ### 12.3 Update
 
-`Update(names)` (all when none): for each program that `Check` calls `outdated` or `missing`, install `<package>@<the version found>` as in §12.1, keeping its query, `noDesktop` and `installedAt`. A program whose check or build failed does not stop the others; the failures come back joined. A pinned or up-to-date program is reported as such and not built.
+`Update(names)` (all when none): for each program that `Check` calls `outdated` or `missing`, install `<package>@<the version found>` as in §12.1, keeping its query, `noDesktop` and `installedAt`. A program that the new version requires and that the list does not hold is installed with it (§12.1 step 7), and reported before it, with the program that requires it; the list then holds what the new version requires. A program whose check or build failed does not stop the others; the failures come back joined. A pinned or up-to-date program is reported as such and not built.
 
 ### 12.4 Remove
 
-`Remove(names)`: takes the lock; each name must be in the list (`ProgramNotInstalled`, before anything is changed). For each program: remove its menu files (§10), remove the program's file, take it off the list, in one transaction.
+`Remove(names)`: takes the lock; each name must be in the list (`ProgramNotInstalled`, before anything is changed). A program that another program of the list requires (the `requires` the list holds for that one, D56) is refused, before anything is changed, unless that one is among the names too (`RemoveProgramRequired`, which names both): the program that stays would not work. For each program: remove its menu files (§10), remove the program's file, take it off the list, in one transaction.
 
 ### 12.5 Review
 
@@ -707,13 +713,13 @@ soft ios team
 soft version
 ```
 
-- `install` prints the Go command's output as it comes (not with `--quiet`), then one line for each program: `installed app v1.4.2 (menu entry: App)`, `updated app v1.4.1 -> v1.4.2`, `app v1.4.2 is already installed`. Warnings follow on `warning:` lines.
+- `install` prints the Go command's output as it comes (not with `--quiet`), then one line for each program: `installed app v1.4.2 (menu entry: App)`, `updated app v1.4.1 -> v1.4.2`, `app v1.4.2 is already installed`; a program that was installed because another requires it says so: `installed app-cli v1.4.2, which app requires`. Warnings follow on `warning:` lines.
 - `update` builds what is outdated and prints a line for each program; `update --check` only looks (§12.2) and prints the table of names, installed versions, versions found and states. `update --self` updates Soft's own programs (§12.8).
 - `list` prints a table: name, version, query, menu name, and what the last check found (`update available (v1.5.0)`, with no network use: §12.2). `--json` prints the programs as JSON, with the names of §11's columns.
-- `info` prints everything the list holds about one program, its files among it.
+- `info` prints everything the list holds about one program, its files and the packages it requires among it.
 - `remove` prints `removed app` for each.
 - `android ...` works on a phone (§21.6); `ios ...` on an iOS device or Simulator (§23.6).
-- **Picking** (§12.1): `install` with a module lists its programs and asks on a terminal (`Install which? (numbers separated by commas, or "all")`); `--app` (a program's name or an `id`, repeatable) and `--all` answer for scripts. Without a terminal and without them, a module of several programs fails with `InstallPickNeeded`, whose sentence lists them.
+- **Picking** (§12.1): `install` with a module lists its programs (an application that requires others says so: `[requires app-cli]`) and asks on a terminal (`Install which? (numbers separated by commas, or "all")`); `--app` (a program's name or an `id`, repeatable) and `--all` answer for scripts. Without a terminal and without them, a module of several programs fails with `InstallPickNeeded`, whose sentence lists them.
 - `open` starts an installed program (§12.7) and returns at once.
 - `search` without words lists the `soft-app` repositories of the profiles (§22.4); with words it searches (§22), among `soft-app` repositories, or all Go repositories with `--all`. It prints a table: stars, repository, description, and the apps and platforms its `soft.toml` gives. `--json` prints the results.
 - `github key` says whether a GitHub token is stored; `set` reads one from standard input, `remove` removes it. The token is never printed.
@@ -731,7 +737,7 @@ soft version
 One page with the list of installed programs (name, version, state, menu name) in the alternate screen, with the mouse off.
 
 - A header: "Soft", the number of programs and of available updates. A footer: the keys.
-- `i` install (asks `<package>[@<version>]` in a field), `c` check for updates, `u` update the selected program, `U` update all, `d` remove the selected program (asks), `Enter` details of the selected program (its files, package, query, times), `Esc` back, `s` settings, `?` every key, `q` or `Ctrl+C` quits (asks while an operation runs; quitting cancels it).
+- `i` install (asks `<package>[@<version>]` in a field), `c` check for updates, `u` update the selected program, `U` update all, `d` remove the selected program (asks), `Enter` details of the selected program (its files, package, query, times, the programs it requires), `Esc` back, `s` settings, `?` every key, `q` or `Ctrl+C` quits (asks while an operation runs; quitting cancels it).
 - While an operation runs, the lower part shows its stage and the last lines the Go command printed; one operation at a time, a second key says so. A failure stays on screen as a sentence until a key is pressed; `l` shows the whole output of the last operation; `y` copies the failure shown (`app.ErrorText`), and on a report's page the whole report (`app.ReportCopyText`), to the clipboard through the terminal (OSC 52) and says so (D42); `Ctrl+Y` does the same where `y` would be typed into a field.
 - Settings: every setting of §13.1 with its value and a one-line explanation; `Enter` or `Space` changes the selected one (a switch flips, a choice cycles, a text opens a field: `Enter` keeps it, an empty field goes back to the default), `Esc` goes back. The GitHub token has a row like the Claude key's. The settings that only the desktop app uses say so.
 - With `updates.check` on, the TUI looks for updates when it starts (and, for `daily` and `weekly`, when the time has come while it runs), like `c`.
@@ -749,7 +755,7 @@ Material 3, light and dark (`ui.theme`), one window (900×600 at first, at least
 
 - The list of installed programs: each row has the program's icon (the file of §11 `desktop_icon`; a placeholder for a program without one), its whole menu name (two lines at most) and program name, its version, its state as a coloured badge, and the buttons Update (when outdated or missing) and Remove (asks).
 - A bar above the list: "Install…" (a dialog with one field, `<package>[@<version>]`, and a switch "Without a menu entry"), "Check for updates", "Update all" (enabled when something is outdated).
-- Selecting a row shows the program's details beside or below the list: package, module, query, times, files.
+- Selecting a row shows the program's details beside or below the list: package, module, query, times, the programs it requires, files.
 - While an operation runs: a progress line with the stage, the last lines of the Go command's output in a panel that can be opened, and a Cancel button. One operation at a time; the buttons that start another are disabled.
 - A failure is shown as the sentence of `app.Message` in a dialog, with "Details", which shows `app.ErrorText` (the sentence, the Tag and route of each error, and the output). Like every text of `gsoft`, it is selected with the mouse and copied with a right click's "Copy" (D45).
 - An empty list says how to install the first program.
@@ -778,7 +784,8 @@ Soft reads files and text that anybody on the internet wrote. These rules come b
 
 - **A module never chooses what is run.** The menu entry starts the installed program, by its full path, with no arguments (D10). Nothing from a manifest or a `.desktop` file reaches `Exec`, `TryExec`, `Path` or an action.
 - **A module never chooses where a file goes.** Every file Soft writes has a name made from the checked `id` or the program's name, in a folder Soft chose. Every file Soft reads from a module is inside the module's folder: paths with `..`, absolute paths and links are refused.
-- **Everything is bounded**: the manifest, the `.desktop` file, each icon, the number of icons, the output kept of the Go command.
+- **A module never chooses what else is built.** What an application requires (`requires`, D56) is a package of the same module at the same version, written like `cmd`: no other module, no pattern, nothing that starts with `-` (§8.3). So an install builds only code of the module the user named, as `go install <module>/...` would, and the Go command gets one more argument of the form it already gets. Required programs are installed like any program: nothing of them is started.
+- **Everything is bounded**: the manifest, the `.desktop` file, each icon, the number of icons, the programs an application requires (8) and the installs that wait for one another (32), the output kept of the Go command.
 - **Text is checked before it is written** into a menu entry (§8.3): no control character can start a new line there.
 - **Text is made safe before it is shown or logged**: `sanitize.Display` replaces every control character, format character, line separator and invalid UTF-8 byte with U+FFFD and cuts to a length. This holds for the Go command's output, for everything of a manifest, and for the arguments the user typed when they come back in an error. The log file gets every record made safe at the end, whatever it holds; `soft list --json` escapes such characters as `\uXXXX` instead of replacing them, so that the data a script reads stays exact. `docs/SECURITY.md` names the test of each rule of this section.
 - **Arguments to the Go command, to the Android and iOS tools, to `adb` and to Xcode's programs** never start with `-` (§6, §7.4): a tool gets Soft's own flags with their values after `=`, and Xcode's programs get UDIDs, bundle identifiers and teams that Soft checked, and full paths of files Soft made.
@@ -997,3 +1004,4 @@ What the user wants Soft to do later with language models (the user, 2026-11-27:
 | M17 | Glutter 1.17.17 | The goldens of one window while others are open, without closing the report windows |
 | M18 | iOS | Xcode's programs, devices and Simulators, the team and the provisioning profile, the manifest's `ios`, the tools run inside the module (D55), the database version 6; installs, checks, updates (and renewals), removes and opens on an iOS device or Simulator in the three programs |
 | M19 | Glutter 1.17.18 | A Glutter app opens on a real iPhone or iPad; the iOS fixture on 1.17.18 |
+| M20 | Programs that require others | `requires` in an `[[app]]` (D56): the programs of the module that an application needs are installed with it and are not removed while it is installed; the database version 7 |

@@ -92,6 +92,8 @@ icons      = ["packaging/icons/viewer-*.png", "packaging/viewer.svg"]
 
 Set `terminal = true` on an `[[app]]` that runs in a terminal, so that Soft's Open starts it in one; a program without an `[[app]]` is taken for a command-line program.
 
+When an application cannot work without another program of your module, say so with `requires = ["./cmd/viewer-cli"]`: Soft installs that program with the application, and does not remove it while the application is installed.
+
 For an application that also runs on Android phones, add `platforms = ["linux", "macos", "android"]` and an `id` that is its Android application ID (`io.github.someone.viewer`); Soft builds it with `glutter-android` when your `go.mod` requires Glutter, or with `gomobile` when it requires `golang.org/x/mobile`. Add `ios` too, and the same `id` is its bundle identifier: Soft builds a Glutter application with `glutter-ios`.
 
 Without one, Soft reads `packaging/<program>.desktop` and the icons beside it. [docs/GUIDE.md](docs/GUIDE.md) has every key and rule.

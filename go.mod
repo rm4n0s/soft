@@ -10,7 +10,7 @@ require (
 	github.com/anthropics/anthropic-sdk-go/v2 v2.15.0
 	github.com/godbus/dbus/v5 v5.2.4
 	github.com/rm4n0s/errors v0.3.1
-	github.com/rm4n0s/glutter v1.17.18
+	github.com/rm4n0s/glutter v1.28.4
 	golang.org/x/sys v0.49.0
 	modernc.org/sqlite v1.63.0
 )
@@ -30,7 +30,6 @@ require (
 	github.com/ebitengine/purego v0.11.2 // indirect
 	github.com/go-logr/logr v1.4.2 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
-	github.com/go-text/typesetting v0.3.4 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/invopop/jsonschema v0.14.0 // indirect
 	github.com/lucasb-eyer/go-colorful v1.4.1 // indirect
